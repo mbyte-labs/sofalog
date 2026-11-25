@@ -23,11 +23,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -71,6 +71,7 @@ import ro.mbyte.sofalog.ui.common.TitleCard
 import ro.mbyte.sofalog.ui.common.attempt
 import ro.mbyte.sofalog.ui.common.repository
 import ro.mbyte.sofalog.ui.common.userMessage
+import ro.mbyte.sofalog.ui.details.parts.DetailIcons
 
 data class SearchState(
     val query: String = "",
@@ -135,7 +136,7 @@ fun SearchScreen(onOpen: (SearchHit) -> Unit, onMenu: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text("Search") },
-                navigationIcon = { TextButton(onClick = onMenu) { Text("☰") } },
+                navigationIcon = { IconButton(onClick = onMenu) { Icon(DetailIcons.Menu, "Menu") } },
             )
         },
     ) { padding ->

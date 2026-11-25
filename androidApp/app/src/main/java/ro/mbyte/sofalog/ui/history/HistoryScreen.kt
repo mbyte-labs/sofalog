@@ -1,6 +1,8 @@
 package ro.mbyte.sofalog.ui.history
 
 import androidx.compose.foundation.background
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import ro.mbyte.sofalog.domain.UserZone
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -217,7 +219,7 @@ fun HistoryScreen(
         topBar = {
             TopAppBar(
                 title = { Text("History") },
-                navigationIcon = { TextButton(onClick = onMenu) { Text("☰") } },
+                navigationIcon = { IconButton(onClick = onMenu) { Icon(DetailIcons.Menu, "Menu") } },
                 actions = {
                     TextButton(onClick = { filtersOpen = !filtersOpen }) {
                         Text(if (filtersOpen) "Filters ▴" else "Filters ▾")

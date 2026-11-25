@@ -19,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -69,6 +71,7 @@ import ro.mbyte.sofalog.ui.common.PosterShape
 import ro.mbyte.sofalog.ui.common.PosterTab
 import ro.mbyte.sofalog.ui.common.SegmentedChoice
 import ro.mbyte.sofalog.ui.common.repository
+import ro.mbyte.sofalog.ui.details.parts.DetailIcons
 import ro.mbyte.sofalog.ui.theme.FinaleBadge
 import ro.mbyte.sofalog.ui.theme.NeutralBadge
 import ro.mbyte.sofalog.ui.theme.OnBadge
@@ -131,7 +134,7 @@ fun UpcomingScreen(
             topBar = {
                 TopAppBar(
                     title = { Text("Upcoming") },
-                    navigationIcon = { TextButton(onClick = onMenu) { Text("☰") } },
+                    navigationIcon = { IconButton(onClick = onMenu) { Icon(DetailIcons.Menu, "Menu") } },
                     actions = {
                         if (!wide) {
                             TextButton(onClick = { filtersOpen = !filtersOpen }) {
