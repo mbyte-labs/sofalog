@@ -199,7 +199,7 @@ private sealed interface MovieOverlay {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MovieScreen(tmdbId: Long, onMenu: () -> Unit, onOpenMovie: (Long) -> Unit) {
+fun MovieScreen(tmdbId: Long, onMenu: () -> Unit, onOpenMovie: (Long) -> Unit, onOpenPerson: (Long) -> Unit) {
     val repo = repository()
     val vm: MovieViewModel = viewModel(factory = viewModelFactory { initializer { MovieViewModel(repo, tmdbId) } })
     val state by vm.state.collectAsStateWithLifecycle()
@@ -297,7 +297,7 @@ fun MovieScreen(tmdbId: Long, onMenu: () -> Unit, onOpenMovie: (Long) -> Unit) {
                         )
                     }
                     item(key = "cast") {
-                        CastSection(movie.title, details.cast, "TMDB lists no cast for this movie.", wide, page)
+                        CastSection(movie.title, details.cast, "TMDB lists no cast for this movie.", wide, page, onOpenPerson)
                     }
                     item(key = "media") {
                         MediaSection(

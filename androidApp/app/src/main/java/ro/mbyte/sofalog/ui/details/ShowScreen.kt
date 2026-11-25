@@ -282,7 +282,13 @@ private fun yearRange(firstAirDate: String?, details: ShowDetails): String? {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShowScreen(tmdbId: Long, onMenu: () -> Unit, onOpenSeason: (Int) -> Unit, onOpenShow: (Long) -> Unit) {
+fun ShowScreen(
+    tmdbId: Long,
+    onMenu: () -> Unit,
+    onOpenSeason: (Int) -> Unit,
+    onOpenShow: (Long) -> Unit,
+    onOpenPerson: (Long) -> Unit,
+) {
     val repo = repository()
     val vm: ShowViewModel = viewModel(factory = viewModelFactory { initializer { ShowViewModel(repo, tmdbId) } })
     val state by vm.state.collectAsStateWithLifecycle()
@@ -476,7 +482,7 @@ fun ShowScreen(tmdbId: Long, onMenu: () -> Unit, onOpenSeason: (Int) -> Unit, on
                         )
                     }
                     item(key = "cast") {
-                        CastSection(show.title, details.cast, "TMDB lists no cast for this show.", wide, page)
+                        CastSection(show.title, details.cast, "TMDB lists no cast for this show.", wide, page, onOpenPerson)
                     }
                     item(key = "seasons-label") {
                         Column(Modifier.fillMaxWidth().padding(start = page, end = page, top = 28.dp)) {

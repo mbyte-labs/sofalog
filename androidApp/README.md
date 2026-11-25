@@ -84,7 +84,8 @@ timeline entry asks before removing it. Everything beyond the row's columns is p
 out of the stored TMDB body (`domain/MovieSnapshot.kt`); a tracked movie refetches after 48 hours
 or when its body predates a section the page reads, and keeps rendering the old one when TMDB is
 down. Rating, watchlisting, favoriting and adding a copy are tracking actions — they store an
-untracked movie first. Cast cards are not links yet: there is no person page.
+untracked movie first. A cast card is a link to the person's page whenever the stored body names
+the person's TMDB id (TMDB always sends it), on all four detail pages, guest stars included.
 Its app bar lies over the hero — clear at the top, solid with the title once the hero has scrolled
 away — and carries the menu; leaving the page is the system back. Its right end reports the
 movie's state in up to three read-only marks — ✓ watched, a bookmark for the watchlist, a heart for
@@ -115,9 +116,9 @@ page; a long-press offers "Mark as watched" — the dated form, with a rating �
 it. The cast and the scores come from the season's own TMDB document (`aggregate_credits` and
 `credits` appended), kept in `seasons.metadata_json` compacted to what the season and episode
 pages read (`domain/SeasonSnapshot.kt`): the full body repeats the crew under every episode, so
-that is dropped and each guest star is kept as name, character, photo and billing order. A season
-stored before that column existed — or before the regulars and guests were kept — fills in on its
-first view, and refreshes on view after 48h.
+that is dropped and each guest star is kept as person id, name, character, photo and billing
+order. A season stored before that column existed — or before the regulars and guests, or the
+person ids, were kept — fills in on its first view, and refreshes on view after 48h.
 
 The episode page is the web's (`EpisodeDetailsPage.svelte`) in the same sections, and reads only
 what the season page already holds — it makes no TMDB call of its own. The episode's still is the
@@ -155,6 +156,20 @@ and language lists are read once per process, and their outage leaves the grid a
 filter working. The rules are pure functions in `domain/Discover.kt`, covered by `DiscoverTest`
 — Kotlin tests only, since the server side did not change. Not ported from the web page: the
 Today window, the other sorts, the year range, minimum votes and the streaming-service filter.
+
+The **person page** (`ui/person/`, reached from any cast or guest-star card) is SPEC D-027 on the
+device: the portrait (a tap opens it full screen, at TMDB's `h632`), the craft, the dates and place
+of birth, the biography folded behind "Read more", links to TMDB, IMDb and the person's site, then
+two grids of the Search card — **"Seen with"**, the credits the library has a watch for (a movie:
+any watch; a show: any episode, a dropped one included), and the **Filmography** with an All /
+Movies / Shows filter when both kinds exist. It is fetched live on every view
+(`/person/{id}` with `combined_credits,external_ids`) and never stored — there is no people table,
+so with TMDB unreachable the page is an error with a Retry, and the library is untouched. The
+rules are `domain/Person.kt`, a port of the server's `features/video/people`: cast credits only,
+one card per title with the parts joined " / ", a show's episode count the largest part's, undated
+first then newest first. Covered by `PersonTest`, which mirrors the Go test's cases. Unlike the
+web page, a card wears the device's own marks (Search's: a show's ✓ is started, not finished)
+rather than the server's "In library" chip.
 
 The **Stats** page (`ui/stats/`, in the menu) is SPEC D-039 on the device: every section of the
 web page — the headline numbers and the TV / movies split, the most watched show, the rating
@@ -196,7 +211,7 @@ is announced. Every tick ends with the local status sweep, a tick that finished 
 for fifteen minutes, three outages in a row abandon fetching until the next one, and leaving the
 app cancels it — this is not background work. Until the app is opened, nothing is fetched.
 
-Not yet: check-in, the person page, and everything about linking to a server.
+Not yet: check-in, and everything about linking to a server.
 
 ## TMDB key
 
@@ -255,7 +270,7 @@ androidApp/
   A schema change from now on bumps the version with a real `Migration` — never a destructive
   fallback.
 - The UI reads only the local database, through `VideoRepository`. TMDB is called for search, for the
-  Discover lists, for previews of untracked titles and to materialise a title when it is first tracked.
+  Discover lists, for a person's page, for previews of untracked titles and to materialise a title when it is first tracked.
 - `user_show_states` has one system writer: `VideoRepository.recompute`, in the same transaction
   as the watch-log change it follows. The only other write is the user's own drop / un-drop
   (`setShowDropped`): an UPDATE that never creates a row, and an un-drop that recomputes at once.

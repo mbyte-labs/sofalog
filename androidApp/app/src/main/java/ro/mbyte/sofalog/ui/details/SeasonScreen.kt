@@ -218,6 +218,7 @@ fun SeasonScreen(
     onMenu: () -> Unit,
     onOpenEpisode: (Int) -> Unit,
     onOpenShow: () -> Unit,
+    onOpenPerson: (Long) -> Unit,
 ) {
     val repo = repository()
     val vm: SeasonViewModel =
@@ -390,7 +391,7 @@ fun SeasonScreen(
                         )
                     }
                     item(key = "cast") {
-                        CastSection(show.title, state.details.cast, "TMDB lists no cast for this season.", wide, page)
+                        CastSection(show.title, state.details.cast, "TMDB lists no cast for this season.", wide, page, onOpenPerson)
                     }
                     fetchedDay(season?.fetchedAt ?: show.fetchedAt)?.let { day ->
                         item(key = "provenance") {

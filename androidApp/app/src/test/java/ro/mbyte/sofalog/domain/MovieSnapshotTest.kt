@@ -19,7 +19,7 @@ class MovieSnapshotTest {
           "credits": {
             "cast": [
               {"name": "Carrie-Anne Moss", "character": "Trinity", "profile_path": null, "order": 2},
-              {"name": "Keanu Reeves", "character": "Neo", "profile_path": "/k.jpg", "order": 0},
+              {"id": 6384, "name": "Keanu Reeves", "character": "Neo", "profile_path": "/k.jpg", "order": 0},
               {"name": "", "character": "Nobody", "order": 1}
             ],
             "crew": [{"name": "Someone", "job": "Producer"}, {"name": "Lana Wachowski", "job": "Director"}]
@@ -65,6 +65,8 @@ class MovieSnapshotTest {
         assertNull("TMDB's 0 means unknown", d.revenue)
         assertEquals(listOf("Keanu Reeves", "Carrie-Anne Moss"), d.cast.map { it.name })
         assertEquals("/k.jpg", d.cast.first().profilePath)
+        // The person id is what makes a cast card a link; a body without one leaves it a plain block.
+        assertEquals(listOf(6384L, null), d.cast.map { it.tmdbId })
     }
 
     @Test

@@ -6,6 +6,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /*
@@ -39,7 +41,8 @@ data class SeasonDetails(
  * Cuts a season document down to what [parseSeasonDetails] reads. TMDB repeats the crew and the
  * guest stars under every episode, so the full body of a long season runs to megabytes; the
  * episodes' own facts are stored as columns, the crew is dropped, and each guest is kept as the
- * four fields a cast card shows. A body that cannot be parsed is returned as is.
+ * fields a cast card reads — the person id that makes it a link among them. A body that cannot be
+ * parsed is returned as is.
  */
 fun compactSeasonBody(body: String): String = try {
     snapshotJson.encodeToString(snapshotJson.decodeFromString<SeasonSnapshot>(body))
@@ -93,9 +96,10 @@ private data class SnapScoreOnly(
 )
 
 /**
- * True when a stored season body predates the episode page's sections — the regulars and the
- * guest stars — and should be refetched whatever its age. [compactSeasonBody] always writes the
- * `credits` key, so its absence is what marks an older body.
+ * True when a stored season body predates what the pages read from it and should be refetched
+ * whatever its age: the episode page's sections — the regulars and the guest stars — or the
+ * person ids that make a cast card a link. [compactSeasonBody] always writes the `credits` key
+ * and every cast entry's `id`, so the absence of either is what marks an older body.
  */
 fun seasonSnapshotIncomplete(body: String): Boolean {
     val root = try {
@@ -105,13 +109,18 @@ fun seasonSnapshotIncomplete(body: String): Boolean {
     } catch (e: IllegalArgumentException) {
         null
     }
-    return root == null || "credits" !in root
+    if (root == null || "credits" !in root) return true
+    val casts = listOf(root["credits"].castOf(), root["aggregate_credits"].castOf()) +
+        (root["episodes"] as? JsonArray).orEmpty().map { (it as? JsonObject)?.get("guest_stars") as? JsonArray }
+    return casts.any { cast -> cast.orEmpty().any { it is JsonObject && "id" !in it } }
 }
+
+private fun JsonElement?.castOf(): JsonArray? = (this as? JsonObject)?.get("cast") as? JsonArray
 
 private fun billedCast(cast: List<SnapCast>): List<CastMember> = cast
     .filter { it.name.isNotBlank() }
     .sortedBy { it.order }
-    .map { CastMember(it.name, it.character.clean(), it.profilePath.clean()) }
+    .map { CastMember(it.name, it.character.clean(), it.profilePath.clean(), tmdbId = it.id.takeIf { id -> id > 0 }) }
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable

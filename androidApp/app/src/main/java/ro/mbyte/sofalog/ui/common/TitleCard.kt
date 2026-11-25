@@ -35,7 +35,7 @@ import ro.mbyte.sofalog.ui.theme.WatchlistItemColor
  * bottom-left and TMDB's score bottom-right.
  */
 @Composable
-fun TitleCard(hit: SearchHit, mark: LibraryMark, onClick: () -> Unit) {
+fun TitleCard(hit: SearchHit, mark: LibraryMark, sub: List<String> = emptyList(), onClick: () -> Unit) {
     val movie = hit.kind == MediaKind.MOVIE
     Column(Modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.clip(PosterShape)) {
@@ -85,6 +85,17 @@ fun TitleCard(hit: SearchHit, mark: LibraryMark, onClick: () -> Unit) {
         )
         hit.year?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        sub.forEach {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

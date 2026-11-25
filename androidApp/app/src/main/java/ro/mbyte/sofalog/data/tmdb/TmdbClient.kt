@@ -109,6 +109,13 @@ class TmdbClient(private val apiKey: String, private val http: OkHttpClient) {
         return Fetched(decode<TmdbSeason>(body), compactSeasonBody(body))
     }
 
+    /**
+     * A person with every title they are credited in (D-027). The body is handed on as it came:
+     * nothing about a person is stored, so the page's own parser reads it and it is dropped.
+     */
+    suspend fun person(tmdbId: Long): String =
+        get("person/$tmdbId", "append_to_response" to "combined_credits,external_ids")
+
     private inline fun <reified T> decode(body: String): T = try {
         json.decodeFromString<T>(body)
     } catch (e: SerializationException) {
@@ -233,5 +240,8 @@ class TmdbClient(private val apiKey: String, private val http: OkHttpClient) {
         /** The lightbox's variants: the largest TMDB serves short of the original. */
         fun posterFullUrl(path: String?): String? = path?.let { "$IMAGES/w780$it" }
         fun backdropFullUrl(path: String?): String? = path?.let { "$IMAGES/w1280$it" }
+
+        /** A person's portrait at TMDB's profile detail size — the profile ladder has no w500. */
+        fun profileFullUrl(path: String?): String? = path?.let { "$IMAGES/h632$it" }
     }
 }

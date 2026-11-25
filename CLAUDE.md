@@ -827,7 +827,13 @@ out listed and disabled until linking exists. **The Discover page is built** (`u
 drawer entry "Discover"): D-034's subset — the weekly Trending list and the Popular list
 (`/discover/*` by popularity, filtered by a minimum TMDB score (default 5.5), original language and genres), one
 All / Movies / Shows filter over both, live on every view and never stored; the rules are
-`domain/Discover.kt`, and the card is `ui/common/TitleCard.kt`, shared with Search. **The Stats page is built** (`ui/stats/`, drawer entry "Stats"): D-039 on
+`domain/Discover.kt`, and the card is `ui/common/TitleCard.kt`, shared with Search. **The person page is built**
+(`ui/person/`, route `person/{id}`): D-027 on the device — every cast and guest-star card whose
+`CastMember.tmdbId` is non-null opens it; live on every view and never stored, the rules are
+`domain/Person.kt` (a port of the server's `features/video/people`; change one, change the other),
+its credits are `TitleCard`s marked from `VideoRepository.observeAllLibraryMarks`, and a season
+body compacted before the person ids were kept reads as incomplete and refetches once
+(`seasonSnapshotIncomplete`). **The Stats page is built** (`ui/stats/`, drawer entry "Stats"): D-039 on
 the device — every section of the web page, for all time or one year in the user's zone, folded by
 `computeStats` in `domain/Stats.kt` (a port of the server's `features/video/stats`; change one,
 change the other and `fixtures/video-rules/stats.json`) from `VideoRepository.observeStats`' whole
