@@ -24,6 +24,9 @@ device's zone) or a picked date and time, never in the future.
 Pulling the Up Next grid down re-fetches from TMDB every show on the page and the season of each
 card's episode — closed seasons included, since the season's body is where the card's TMDB score
 comes from. A failure is said once in a snackbar and the stored list stays.
+Pulling the show page down re-fetches the show and every one of its seasons — closed ones and
+Specials included — so TMDB's scores for the show, its seasons and its episodes are all current;
+a show the library does not hold re-fetches its live preview and still stores nothing.
 With nothing in progress, Up Next shows the app's mark (gently animated), a line that tells a
 never-used library ("Your sofa is ready") from a caught-up one ("All caught up" — the log holds a
 watch), and three cards: Search, Trending on TMDB (the Discover page) and Settings.

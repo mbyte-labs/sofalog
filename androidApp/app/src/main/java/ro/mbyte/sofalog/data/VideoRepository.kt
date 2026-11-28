@@ -889,10 +889,19 @@ class VideoRepository(
     override suspend fun refreshShow(tmdbId: Long) = refreshShow(tmdbId, alsoSeasons = emptySet())
 
     /**
-     * [alsoSeasons] are re-fetched whether open or not: Up Next's pull-to-refresh names the season
-     * each card's episode is in, which is where the card's score lives.
+     * The show page's pull-to-refresh: the root — the show's own score and each season's live in
+     * its body — and EVERY season TMDB lists, closed ones and Specials included, since an
+     * episode's score and votes live in its season's body. Everything is fetched before anything
+     * is written, so a failure leaves the stored snapshot whole. An untracked show is a no-op.
      */
-    private suspend fun refreshShow(tmdbId: Long, alsoSeasons: Set<Int>) {
+    suspend fun refreshShowFully(tmdbId: Long) = refreshShow(tmdbId, alsoSeasons = emptySet(), everySeason = true)
+
+    /**
+     * [alsoSeasons] are re-fetched whether open or not: Up Next's pull-to-refresh names the season
+     * each card's episode is in, which is where the card's score lives. [everySeason] re-fetches
+     * them all.
+     */
+    private suspend fun refreshShow(tmdbId: Long, alsoSeasons: Set<Int>, everySeason: Boolean = false) {
         val show = dao.showByTmdbId(tmdbId) ?: return
         val root = tmdb.show(tmdbId)
         val reading = clock.read()
@@ -912,7 +921,7 @@ class VideoRepository(
             }
             .map { it.seasonNumber }.toSet()
         val wanted = root.value.seasons.map { it.seasonNumber }
-            .filter { it !in held || it == latest || it in open || it in alsoSeasons }
+            .filter { everySeason || it !in held || it == latest || it in open || it in alsoSeasons }
         val seasons = wanted.map { tmdb.season(tmdbId, it) }
         db.withTransaction {
             dao.updateShow(root.toEntity(id = show.id, now = reading.now))
