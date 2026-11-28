@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -149,18 +150,19 @@ fun TicketBoxRestoreScreen(
         onOpenMovie = onOpenMovie,
         onOpenShow = onOpenShow,
         onOpenSeason = onOpenSeason,
-    ) {
-        wide { TicketBoxStory() }
-        wide {
-            ActionCard(
-                "Ticket Box on GitHub",
-                "The source code of the app this backup comes from.",
-                onClick = { uri.openUri(TICKET_BOX_URL) },
-            ) { GitHubMark() }
-        }
-        wide { ImportedCard() }
-        wide { TmdbCard(onAbout) }
-    }
+        intro = listOf(
+            { TicketBoxStory() },
+            {
+                ActionCard(
+                    "Ticket Box on GitHub",
+                    "The source code of the app this backup comes from.",
+                    onClick = { uri.openUri(TICKET_BOX_URL) },
+                ) { GitHubMark() }
+            },
+            { ImportedCard() },
+            { TmdbCard(onAbout) },
+        ),
+    )
 }
 
 /**
@@ -185,15 +187,14 @@ fun SofalogRestoreScreen(
         onOpenMovie = onOpenMovie,
         onOpenShow = onOpenShow,
         onOpenSeason = onOpenSeason,
-    ) {
-        wide { BackupImportedCard() }
-        wide { TmdbCard(onAbout) }
-    }
+        intro = listOf({ BackupImportedCard() }, { TmdbCard(onAbout) }),
+    )
 }
 
 /**
  * The page both restores share: pick the file, see what it holds, confirm, watch it run, read the
- * report. [intro] is what the page says before a job starts.
+ * report. [intro] is what the page says before a job starts: one full-width grid item per entry,
+ * a list rather than a grid scope so the file card's index below them is known.
  */
 @Composable
 private fun RestoreFlow(
@@ -205,7 +206,7 @@ private fun RestoreFlow(
     onOpenMovie: (Long) -> Unit,
     onOpenShow: (Long) -> Unit,
     onOpenSeason: (Long, Int) -> Unit,
-    intro: LazyGridScope.() -> Unit,
+    intro: List<@Composable () -> Unit>,
 ) {
     val restore = restoreRepository()
     // A file picked on the other restore page is not this page's to import.
@@ -225,9 +226,26 @@ private fun RestoreFlow(
         onDispose { view.keepScreenOn = false }
     }
 
+    // What a step adds is not where the page is looking: a picked file's card lands under the intro
+    // (the first item after it), and a started import replaces the page from the top. Keyed on the
+    // phase alone, so a progress update or the finished report never moves the page.
+    val grid = rememberLazyGridState()
+    val phase = when (state) {
+        is RestoreState.Active -> 2
+        is RestoreState.Ready -> 1
+        else -> 0
+    }
+    LaunchedEffect(phase) {
+        when (phase) {
+            1 -> grid.animateScrollToItem(intro.size)
+            2 -> grid.scrollToItem(0)
+        }
+    }
+
     DetailScaffold(title, onMenu, null, {}) { modifier ->
         LazyVerticalGrid(
             columns = GridCells.Adaptive(340.dp),
+            state = grid,
             modifier = modifier,
             contentPadding = PaddingValues(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -237,7 +255,7 @@ private fun RestoreFlow(
                 is RestoreState.Active ->
                     job(s.job, source == RestoreSource.SOFALOG, { confirmStop = true }, restore::discard, onOpenMovie, onOpenShow, onOpenSeason)
                 else -> {
-                    intro()
+                    intro.forEach { wide(it) }
                     when (s) {
                         is RestoreState.Ready -> {
                             wide {
