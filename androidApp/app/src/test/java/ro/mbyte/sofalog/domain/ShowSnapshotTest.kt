@@ -24,7 +24,7 @@ class ShowSnapshotTest {
             {"name": "Second Billed", "order": 1, "total_episode_count": 18,
              "roles": [{"character": "Sam", "episode_count": 18}]},
             {"name": "", "order": 0, "total_episode_count": 3, "roles": []},
-            {"name": "Lead Actor", "order": 0, "total_episode_count": 12, "profile_path": "/lead.jpg",
+            {"id": 31, "name": "Lead Actor", "order": 0, "total_episode_count": 12, "profile_path": "/lead.jpg",
              "roles": [{"character": "Guest", "episode_count": 2}, {"character": "Hero", "episode_count": 10}, {"character": ""}]},
             {"name": "Same Billing", "order": 1, "total_episode_count": 20, "roles": []}
           ]},
@@ -70,7 +70,8 @@ class ShowSnapshotTest {
     fun aggregateCastIsInBillingOrderWithRolesJoinedMostEpisodesFirst() {
         val cast = parseShowDetails(body).cast
         assertEquals(listOf("Lead Actor", "Same Billing", "Second Billed"), cast.map { it.name })
-        assertEquals(CastMember("Lead Actor", "Hero / Guest", "/lead.jpg", 12), cast.first())
+        assertEquals(CastMember("Lead Actor", "Hero / Guest", "/lead.jpg", 12, tmdbId = 31), cast.first())
+        assertNull(cast[1].tmdbId)
         assertNull(cast[1].character)
         assertEquals(20, cast[1].episodes)
     }

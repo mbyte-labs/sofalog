@@ -306,6 +306,36 @@ private const val STATS_RATINGS =
         "FROM user_video_ratings r " +
         "ORDER BY r.updated_at, r.target_type, r.target_id"
 
+// The library-mark queries without their WHERE: one text for the id-list and whole-catalog reads.
+private const val MOVIE_MARKS =
+    "SELECT m.tmdb_id AS tmdb_id, " +
+        "(SELECT r.rating FROM user_video_ratings r " +
+        "WHERE r.target_type = 'movie' AND r.target_id = m.id) AS user_rating, " +
+        "EXISTS(SELECT 1 FROM user_watch_history w " +
+        "WHERE w.target_type = 'movie' AND w.target_id = m.id) AS watched, " +
+        "EXISTS(SELECT 1 FROM user_video_watchlist wl " +
+        "WHERE wl.target_type = 'movie' AND wl.target_id = m.id) AS watchlisted, " +
+        "EXISTS(SELECT 1 FROM user_video_favorites f " +
+        "WHERE f.target_type = 'movie' AND f.target_id = m.id) AS favorited, " +
+        "0 AS dropped " +
+        "FROM movies m"
+
+private const val SHOW_MARKS =
+    "SELECT sh.tmdb_id AS tmdb_id, " +
+        "(SELECT r.rating FROM user_video_ratings r " +
+        "WHERE r.target_type = 'show' AND r.target_id = sh.id) AS user_rating, " +
+        "(EXISTS(SELECT 1 FROM user_watch_history w JOIN episodes e ON e.id = w.target_id " +
+        "WHERE w.target_type = 'episode' AND e.show_id = sh.id) " +
+        "AND NOT EXISTS(SELECT 1 FROM user_show_states st " +
+        "WHERE st.show_id = sh.id AND st.status = 'dropped')) AS watched, " +
+        "EXISTS(SELECT 1 FROM user_video_watchlist wl " +
+        "WHERE wl.target_type = 'show' AND wl.target_id = sh.id) AS watchlisted, " +
+        "EXISTS(SELECT 1 FROM user_video_favorites f " +
+        "WHERE f.target_type = 'show' AND f.target_id = sh.id) AS favorited, " +
+        "EXISTS(SELECT 1 FROM user_show_states st " +
+        "WHERE st.show_id = sh.id AND st.status = 'dropped') AS dropped " +
+        "FROM shows sh"
+
 @Dao
 interface VideoDao {
     // ---- movies
@@ -339,38 +369,19 @@ interface VideoDao {
 
     // ---- library marks, for titles named by TMDB id (search results). The watch log is probed,
     // never joined, and every probe carries its target type: movie 5 and show 5 both exist.
-    @Query(
-        "SELECT m.tmdb_id AS tmdb_id, " +
-            "(SELECT r.rating FROM user_video_ratings r " +
-            "WHERE r.target_type = 'movie' AND r.target_id = m.id) AS user_rating, " +
-            "EXISTS(SELECT 1 FROM user_watch_history w " +
-            "WHERE w.target_type = 'movie' AND w.target_id = m.id) AS watched, " +
-            "EXISTS(SELECT 1 FROM user_video_watchlist wl " +
-            "WHERE wl.target_type = 'movie' AND wl.target_id = m.id) AS watchlisted, " +
-            "EXISTS(SELECT 1 FROM user_video_favorites f " +
-            "WHERE f.target_type = 'movie' AND f.target_id = m.id) AS favorited, " +
-            "0 AS dropped " +
-            "FROM movies m WHERE m.tmdb_id IN (:tmdbIds)",
-    )
+    @Query("$MOVIE_MARKS WHERE m.tmdb_id IN (:tmdbIds)")
     fun observeMovieMarks(tmdbIds: List<Long>): Flow<List<LibraryMarkRow>>
 
-    @Query(
-        "SELECT sh.tmdb_id AS tmdb_id, " +
-            "(SELECT r.rating FROM user_video_ratings r " +
-            "WHERE r.target_type = 'show' AND r.target_id = sh.id) AS user_rating, " +
-            "(EXISTS(SELECT 1 FROM user_watch_history w JOIN episodes e ON e.id = w.target_id " +
-            "WHERE w.target_type = 'episode' AND e.show_id = sh.id) " +
-            "AND NOT EXISTS(SELECT 1 FROM user_show_states st " +
-            "WHERE st.show_id = sh.id AND st.status = 'dropped')) AS watched, " +
-            "EXISTS(SELECT 1 FROM user_video_watchlist wl " +
-            "WHERE wl.target_type = 'show' AND wl.target_id = sh.id) AS watchlisted, " +
-            "EXISTS(SELECT 1 FROM user_video_favorites f " +
-            "WHERE f.target_type = 'show' AND f.target_id = sh.id) AS favorited, " +
-            "EXISTS(SELECT 1 FROM user_show_states st " +
-            "WHERE st.show_id = sh.id AND st.status = 'dropped') AS dropped " +
-            "FROM shows sh WHERE sh.tmdb_id IN (:tmdbIds)",
-    )
+    @Query("$SHOW_MARKS WHERE sh.tmdb_id IN (:tmdbIds)")
     fun observeShowMarks(tmdbIds: List<Long>): Flow<List<LibraryMarkRow>>
+
+    // ---- the same marks for the whole catalog: the person page's read. A filmography runs to
+    // hundreds of titles, more than a bound list may hold, and the library is the smaller side.
+    @Query(MOVIE_MARKS)
+    fun observeAllMovieMarks(): Flow<List<LibraryMarkRow>>
+
+    @Query(SHOW_MARKS)
+    fun observeAllShowMarks(): Flow<List<LibraryMarkRow>>
 
     // ---- the catalog refresh's work list: every tracked title with what refers to it. The rule
     // that picks from it is Kotlin's (`dueForRefresh`); every probe carries its target type.

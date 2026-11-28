@@ -181,13 +181,17 @@ fun DetailHero(
     onOverline2: (() -> Unit)? = null,
     /** False for a title with no poster of its own — an episode; [posterPath] then only backs a missing band. */
     poster: Boolean = true,
+    /** True when [posterPath] is a person's portrait: it is read off TMDB's profile sizes, and a long biography folds on any width. */
+    portrait: Boolean = false,
+    /** Makes the poster a button — the person page opens the portrait full screen. */
+    onPoster: (() -> Unit)? = null,
 ) {
     val hue = remember(title) { hueFor(title) }
     // How much of the poster lies over the band; the rest hangs below it, beside the title.
     // Without a poster only the trail above the title reaches into the band's faded foot.
     val overlap = if (!poster) 48.dp else if (wide) 150.dp else 76.dp
     Box(Modifier.fillMaxWidth()) {
-        HeroBackdrop(posterPath, backdropPath, hue, wide, Modifier.fillMaxWidth().height(bandHeight))
+        HeroBackdrop(posterPath, backdropPath, hue, wide, portrait, Modifier.fillMaxWidth().height(bandHeight))
         Column(
             Modifier.padding(start = page, end = page, top = bandHeight - overlap, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -203,16 +207,16 @@ fun DetailHero(
                 HeroDescription(tagline, overview, noOverview, clamp = !wide, if (wide) Modifier.widthIn(max = 640.dp) else Modifier)
             } else if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                    HeroPoster(title, posterPath, hue, Modifier.width(220.dp))
+                    HeroPoster(title, posterPath, hue, portrait, onPoster, Modifier.width(220.dp))
                     Column(Modifier.weight(1f).padding(top = overlap + 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         HeroTitle(title, facts, byline, wide = true, overline, onOverline)
                         HeroChips(genres)
-                        HeroDescription(tagline, overview, noOverview, clamp = false, Modifier.padding(top = 6.dp).widthIn(max = 640.dp))
+                        HeroDescription(tagline, overview, noOverview, clamp = portrait, Modifier.padding(top = 6.dp).widthIn(max = 640.dp))
                     }
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Bottom) {
-                    HeroPoster(title, posterPath, hue, Modifier.width(112.dp))
+                    HeroPoster(title, posterPath, hue, portrait, onPoster, Modifier.width(112.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         HeroTitle(title, facts, byline, wide = false, overline, onOverline)
                     }
@@ -227,14 +231,14 @@ fun DetailHero(
 
 /** The title's own backdrop; without one, the blurred poster over the title's hue. */
 @Composable
-private fun HeroBackdrop(posterPath: String?, backdropPath: String?, hue: Float, wide: Boolean, modifier: Modifier) {
+private fun HeroBackdrop(posterPath: String?, backdropPath: String?, hue: Float, wide: Boolean, portrait: Boolean, modifier: Modifier) {
     val background = MaterialTheme.colorScheme.background
     Box(modifier.clipToBounds().background(hueBrush(hue, 0.38f, 0.18f, 0.08f))) {
         val backdrop = if (wide) TmdbClient.backdropFullUrl(backdropPath) else TmdbClient.backdropUrl(backdropPath)
         if (backdrop != null) {
             AsyncImage(backdrop, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
-            TmdbClient.posterUrl(posterPath)?.let {
+            (if (portrait) TmdbClient.profileUrl(posterPath) else TmdbClient.posterUrl(posterPath))?.let {
                 AsyncImage(
                     model = it,
                     contentDescription = null,
@@ -259,17 +263,19 @@ private fun HeroBackdrop(posterPath: String?, backdropPath: String?, hue: Float,
 }
 
 @Composable
-private fun HeroPoster(title: String, posterPath: String?, hue: Float, modifier: Modifier) {
+private fun HeroPoster(title: String, posterPath: String?, hue: Float, portrait: Boolean, onTap: (() -> Unit)?, modifier: Modifier) {
+    val url = if (portrait) TmdbClient.profileFullUrl(posterPath) else TmdbClient.posterUrl(posterPath)
     Box(
         modifier
             .aspectRatio(2f / 3f)
             .shadow(12.dp, TileShape)
             .clip(TileShape)
             .background(hueBrush(hue, 0.42f, 0.32f, 0.14f))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), TileShape),
+            .border(1.dp, Color.White.copy(alpha = 0.14f), TileShape)
+            // Nothing to enlarge without a picture.
+            .then(if (onTap != null && url != null) Modifier.clickable(onClickLabel = "View full screen", role = Role.Button, onClick = onTap) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        val url = TmdbClient.posterUrl(posterPath)
         if (url == null) {
             Text(initialsFor(title), fontSize = 36.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.55f))
         } else {
@@ -518,6 +524,8 @@ fun DetailsSection(
     facts: List<DetailFact>,
     wide: Boolean,
     page: Dp,
+    /** IMDb files a title under `title` and a person under `name`. */
+    imdbKind: String = "title",
 ) {
     val uri = LocalUriHandler.current
     Section("Details", page) {
@@ -529,7 +537,7 @@ fun DetailsSection(
                         Image(painterResource(R.drawable.tmdb_logo), contentDescription = null, modifier = Modifier.height(12.dp))
                     }
                     imdbId?.let { id ->
-                        LinkPill("IMDb", onClick = { uri.open("https://www.imdb.com/title/$id/") }) {
+                        LinkPill("IMDb", onClick = { uri.open("https://www.imdb.com/$imdbKind/$id/") }) {
                             Icon(DetailIcons.Imdb, null, Modifier.size(22.dp), tint = ImdbYellow)
                         }
                     }
@@ -1090,7 +1098,16 @@ private fun Toggle(
 private const val CAST_COLLAPSED = 20
 
 @Composable
-fun CastSection(title: String, cast: List<CastMember>, emptyNote: String, wide: Boolean, page: Dp, label: String = "Cast") {
+fun CastSection(
+    title: String,
+    cast: List<CastMember>,
+    emptyNote: String,
+    wide: Boolean,
+    page: Dp,
+    /** Opens a person's page by TMDB id. A card whose body names no id stays a plain block. */
+    onOpenPerson: (Long) -> Unit,
+    label: String = "Cast",
+) {
     RailSection(label, page) {
         if (cast.isEmpty()) {
             Note(emptyNote, Modifier.padding(horizontal = page))
@@ -1103,7 +1120,8 @@ fun CastSection(title: String, cast: List<CastMember>, emptyNote: String, wide: 
         val card = Modifier.width(if (wide) 132.dp else 108.dp)
         LazyRow(contentPadding = PaddingValues(horizontal = page), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(shown) { index, member ->
-                Column(card) {
+                val personId = member.tmdbId
+                Column(if (personId == null) card else card.clickable(role = Role.Button) { onOpenPerson(personId) }) {
                     Box(
                         Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(TileShape)
                             .background(hueBrush((base + index * 40) % 360, 0.2f, 0.26f, 0.13f)),

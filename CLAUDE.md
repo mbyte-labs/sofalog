@@ -819,7 +819,7 @@ widgets; no games; no Jellyfin or matching screens.** **The catalog refresh runs
 foreground** (`data/CatalogRefresher.kt`, started and stopped by `MainActivity.onStart` /
 `onStop`): D-025's two classes picked by `domain/CatalogRefresh.kt` from each row's `fetched_at`,
 ticked on coming on screen and every six hours while there — the aired-since arm included, in the
-user's zone — each tick ending with the local status sweep — it is what returns a finished show to Up Next when a new season is announced. **Up Next has a pull-to-refresh** (`VideoRepository.refreshUpNext`): user-triggered, foreground only, it re-fetches every listed show whatever its age plus the season of each card's episode — closed or not, because the card's TMDB score is read from that season's body. **Settings is built** (`ui/settings/`, drawer
+user's zone — each tick ending with the local status sweep — it is what returns a finished show to Up Next when a new season is announced. **Up Next has a pull-to-refresh** (`VideoRepository.refreshUpNext`): user-triggered, foreground only, it re-fetches every listed show whatever its age plus the season of each card's episode — closed or not, because the card's TMDB score is read from that season's body. **The show page has one too** (`VideoRepository.refreshShowFully`): the root and EVERY season, closed ones and Specials included, so the show's, the seasons' and the episodes' TMDB scores all move; an untracked show re-fetches its live preview and still stores nothing. **Settings is built** (`ui/settings/`, drawer
 entry "Settings"): About (the app's Data Sources: logo and version, the story, where the data lives, community links, and the one home of the TMDB notice), the time zone and the where-to-watch country (a `settings` table;
 `domain/UserZone.kt`'s `UserZone` and `WatchRegion` are the ONE place the rest of the app reads
 them — never `ZoneId.systemDefault()` or the `WATCH_REGION` default directly), with Users and Log
@@ -827,7 +827,13 @@ out listed and disabled until linking exists. **The Discover page is built** (`u
 drawer entry "Discover"): D-034's subset — the weekly Trending list and the Popular list
 (`/discover/*` by popularity, filtered by a minimum TMDB score (default 5.5), original language and genres), one
 All / Movies / Shows filter over both, live on every view and never stored; the rules are
-`domain/Discover.kt`, and the card is `ui/common/TitleCard.kt`, shared with Search. **The Stats page is built** (`ui/stats/`, drawer entry "Stats"): D-039 on
+`domain/Discover.kt`, and the card is `ui/common/TitleCard.kt`, shared with Search. **The person page is built**
+(`ui/person/`, route `person/{id}`): D-027 on the device — every cast and guest-star card whose
+`CastMember.tmdbId` is non-null opens it; live on every view and never stored, the rules are
+`domain/Person.kt` (a port of the server's `features/video/people`; change one, change the other),
+its credits are `TitleCard`s marked from `VideoRepository.observeAllLibraryMarks`, and a season
+body compacted before the person ids were kept reads as incomplete and refetches once
+(`seasonSnapshotIncomplete`). **The Stats page is built** (`ui/stats/`, drawer entry "Stats"): D-039 on
 the device — every section of the web page, for all time or one year in the user's zone, folded by
 `computeStats` in `domain/Stats.kt` (a port of the server's `features/video/stats`; change one,
 change the other and `fixtures/video-rules/stats.json`) from `VideoRepository.observeStats`' whole

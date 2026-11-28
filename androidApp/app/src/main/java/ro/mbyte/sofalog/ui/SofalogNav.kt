@@ -57,6 +57,7 @@ import ro.mbyte.sofalog.ui.search.SearchScreen
 import ro.mbyte.sofalog.ui.settings.AccountScreen
 import ro.mbyte.sofalog.ui.settings.BackupScreen
 import ro.mbyte.sofalog.ui.settings.RegionPickerScreen
+import ro.mbyte.sofalog.ui.person.PersonScreen
 import ro.mbyte.sofalog.ui.settings.DeleteDataScreen
 import ro.mbyte.sofalog.ui.settings.RestoreScreen
 import ro.mbyte.sofalog.ui.settings.SettingsScreen
@@ -105,6 +106,8 @@ fun SofalogNav() {
         navigate()
     }
     fun push(route: String) = nav.navigate(route) { launchSingleTop = true }
+    // A cast card's way to the person's page; people are addressed by TMDB id, like titles.
+    val openPerson: (Long) -> Unit = { id -> nav.navigate("person/$id") }
 
     // TMDB's approval page came back through the app's link: show the page that finishes it.
     val linkReturns by tmdbAccount().returns.collectAsStateWithLifecycle()
@@ -266,6 +269,15 @@ fun SofalogNav() {
                     it.arguments!!.getLong("id"),
                     onMenu = openMenu,
                     onOpenMovie = { id -> nav.navigate("movie/$id") },
+                    onOpenPerson = openPerson,
+                )
+            }
+            composable("person/{id}", listOf(navArgument("id") { type = NavType.LongType })) {
+                PersonScreen(
+                    it.arguments!!.getLong("id"),
+                    onMenu = openMenu,
+                    onOpenMovie = { id -> nav.navigate("movie/$id") },
+                    onOpenShow = { id -> nav.navigate("show/$id") },
                 )
             }
             composable("show/{id}", listOf(navArgument("id") { type = NavType.LongType })) {
@@ -275,6 +287,7 @@ fun SofalogNav() {
                     onMenu = openMenu,
                     onOpenSeason = { n -> nav.navigate("show/$id/season/$n") },
                     onOpenShow = { other -> nav.navigate("show/$other") },
+                    onOpenPerson = openPerson,
                 )
             }
             composable(
@@ -297,6 +310,7 @@ fun SofalogNav() {
                             nav.navigate("show/$id")
                         }
                     },
+                    onOpenPerson = openPerson,
                 )
             }
             composable(
@@ -325,6 +339,7 @@ fun SofalogNav() {
                             nav.navigate("show/$id/season/$n")
                         }
                     },
+                    onOpenPerson = openPerson,
                 )
             }
         }

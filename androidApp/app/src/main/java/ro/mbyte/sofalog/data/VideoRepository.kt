@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import ro.mbyte.sofalog.data.db.LibraryMarkRow
 import ro.mbyte.sofalog.data.db.AppDatabase
 import ro.mbyte.sofalog.data.db.CopyEntity
@@ -109,6 +110,8 @@ import ro.mbyte.sofalog.domain.storedInstant
 import ro.mbyte.sofalog.domain.EpisodeMarker
 import ro.mbyte.sofalog.domain.LibraryMark
 import ro.mbyte.sofalog.domain.LibraryMarks
+import ro.mbyte.sofalog.domain.PersonDetails
+import ro.mbyte.sofalog.domain.parsePerson
 import ro.mbyte.sofalog.domain.episodeMarker
 import ro.mbyte.sofalog.domain.upNextEpisode
 import ro.mbyte.sofalog.domain.STATS_MOVIE
@@ -481,6 +484,26 @@ class VideoRepository(
     }
 
     private fun LibraryMarkRow.toMark() = LibraryMark(userRating, watched, watchlisted, favorited, dropped)
+
+    /** The marks of every title the library holds — the person page's read, whose list is too long to name. */
+    fun observeAllLibraryMarks(): Flow<LibraryMarks> = combine(dao.observeAllMovieMarks(), dao.observeAllShowMarks()) { movies, shows ->
+        LibraryMarks(movies.associate { it.tmdbId to it.toMark() }, shows.associate { it.tmdbId to it.toMark() })
+    }
+
+    // ------------------------------------------------------------------ people (D-027)
+
+    /**
+     * A person's page, live on every view and never stored: there is no people table, so there is
+     * nothing to refresh and nothing to fall back to — TMDB being unreachable is the page's error.
+     */
+    suspend fun person(tmdbId: Long): PersonDetails {
+        val body = tmdb.person(tmdbId)
+        return try {
+            withContext(Dispatchers.Default) { parsePerson(body) }
+        } catch (e: SerializationException) {
+            throw TmdbException(TmdbException.Reason.UNAVAILABLE, e)
+        }
+    }
 
     // ------------------------------------------------------------------ movies
 
@@ -866,10 +889,19 @@ class VideoRepository(
     override suspend fun refreshShow(tmdbId: Long) = refreshShow(tmdbId, alsoSeasons = emptySet())
 
     /**
-     * [alsoSeasons] are re-fetched whether open or not: Up Next's pull-to-refresh names the season
-     * each card's episode is in, which is where the card's score lives.
+     * The show page's pull-to-refresh: the root — the show's own score and each season's live in
+     * its body — and EVERY season TMDB lists, closed ones and Specials included, since an
+     * episode's score and votes live in its season's body. Everything is fetched before anything
+     * is written, so a failure leaves the stored snapshot whole. An untracked show is a no-op.
      */
-    private suspend fun refreshShow(tmdbId: Long, alsoSeasons: Set<Int>) {
+    suspend fun refreshShowFully(tmdbId: Long) = refreshShow(tmdbId, alsoSeasons = emptySet(), everySeason = true)
+
+    /**
+     * [alsoSeasons] are re-fetched whether open or not: Up Next's pull-to-refresh names the season
+     * each card's episode is in, which is where the card's score lives. [everySeason] re-fetches
+     * them all.
+     */
+    private suspend fun refreshShow(tmdbId: Long, alsoSeasons: Set<Int>, everySeason: Boolean = false) {
         val show = dao.showByTmdbId(tmdbId) ?: return
         val root = tmdb.show(tmdbId)
         val reading = clock.read()
@@ -889,7 +921,7 @@ class VideoRepository(
             }
             .map { it.seasonNumber }.toSet()
         val wanted = root.value.seasons.map { it.seasonNumber }
-            .filter { it !in held || it == latest || it in open || it in alsoSeasons }
+            .filter { everySeason || it !in held || it == latest || it in open || it in alsoSeasons }
         val seasons = wanted.map { tmdb.season(tmdbId, it) }
         db.withTransaction {
             dao.updateShow(root.toEntity(id = show.id, now = reading.now))

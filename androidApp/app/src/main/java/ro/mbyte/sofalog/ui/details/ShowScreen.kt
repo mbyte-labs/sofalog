@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -37,6 +38,9 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -143,6 +147,8 @@ data class ShowUiState(
     val loadError: String? = null,
     val busy: Boolean = false,
     val message: String? = null,
+    /** True while a pull-to-refresh is fetching. */
+    val refreshing: Boolean = false,
 )
 
 /** What the view model keeps beside the database's own flows. */
@@ -152,6 +158,7 @@ private data class ShowExtras(
     val message: String? = null,
     /** The state a write in flight is expected to produce, shown until the database says so. */
     val optimistic: ShowUserState? = null,
+    val refreshing: Boolean = false,
 )
 
 /**
@@ -177,7 +184,7 @@ class ShowViewModel(private val repo: VideoRepository, private val tmdbId: Long)
     val state: StateFlow<ShowUiState> = combine(
         bundle, details, repo.observeShowUserState(tmdbId), extras,
     ) { show, parsed, user, extra ->
-        ShowUiState(show, parsed, extra.optimistic ?: user, extra.loadError, extra.busy, extra.message)
+        ShowUiState(show, parsed, extra.optimistic ?: user, extra.loadError, extra.busy, extra.message, extra.refreshing)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShowUiState())
 
     init {
@@ -200,6 +207,30 @@ class ShowViewModel(private val repo: VideoRepository, private val tmdbId: Long)
                     extras.value = extras.value.copy(optimistic = null, message = failure?.userMessage() ?: extras.value.message)
                 }
             }
+        }
+    }
+
+    /**
+     * The pull-to-refresh: a tracked show re-fetches its root and every season — the scores of the
+     * show, its seasons and its episodes with them; an untracked one fetches its preview again and
+     * still stores nothing. A failure is said once, in the snackbar; the page keeps what it had.
+     * It is not one of [act]'s writes, so it neither waits for one nor disables the page.
+     */
+    fun refresh() {
+        if (extras.value.refreshing) return
+        extras.value = extras.value.copy(refreshing = true)
+        viewModelScope.launch {
+            val failure = attempt {
+                if (repo.observeShow(tmdbId).first() != null) {
+                    repo.refreshShowFully(tmdbId)
+                } else {
+                    preview.value = repo.previewShow(tmdbId, null)
+                }
+            }.exceptionOrNull()
+            extras.value = extras.value.copy(
+                refreshing = false,
+                message = failure?.userMessage() ?: extras.value.message,
+            )
         }
     }
 
@@ -282,7 +313,13 @@ private fun yearRange(firstAirDate: String?, details: ShowDetails): String? {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShowScreen(tmdbId: Long, onMenu: () -> Unit, onOpenSeason: (Int) -> Unit, onOpenShow: (Long) -> Unit) {
+fun ShowScreen(
+    tmdbId: Long,
+    onMenu: () -> Unit,
+    onOpenSeason: (Int) -> Unit,
+    onOpenShow: (Long) -> Unit,
+    onOpenPerson: (Long) -> Unit,
+) {
     val repo = repository()
     val vm: ShowViewModel = viewModel(factory = viewModelFactory { initializer { ShowViewModel(repo, tmdbId) } })
     val state by vm.state.collectAsStateWithLifecycle()
@@ -293,6 +330,7 @@ fun ShowScreen(tmdbId: Long, onMenu: () -> Unit, onOpenSeason: (Int) -> Unit, on
 
     val snackbar = remember { SnackbarHostState() }
     val list = rememberLazyListState()
+    val pull = rememberPullToRefreshState()
     LaunchedEffect(state.message) {
         state.message?.let { snackbar.showSnackbar(it); vm.messageShown() }
     }
@@ -338,7 +376,11 @@ fun ShowScreen(tmdbId: Long, onMenu: () -> Unit, onOpenSeason: (Int) -> Unit, on
                 bundle == null && state.loadError != null -> CenteredMessage(state.loadError!!)
                 bundle == null || show == null -> CenteredLoading()
                 else -> LazyColumn(
-                    Modifier.fillMaxSize(),
+                    Modifier.fillMaxSize().pullToRefresh(
+                        isRefreshing = state.refreshing,
+                        state = pull,
+                        onRefresh = vm::refresh,
+                    ),
                     state = list,
                     contentPadding = PaddingValues(
                         bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 32.dp,
@@ -476,7 +518,7 @@ fun ShowScreen(tmdbId: Long, onMenu: () -> Unit, onOpenSeason: (Int) -> Unit, on
                         )
                     }
                     item(key = "cast") {
-                        CastSection(show.title, details.cast, "TMDB lists no cast for this show.", wide, page)
+                        CastSection(show.title, details.cast, "TMDB lists no cast for this show.", wide, page, onOpenPerson)
                     }
                     item(key = "seasons-label") {
                         Column(Modifier.fillMaxWidth().padding(start = page, end = page, top = 28.dp)) {
@@ -528,6 +570,16 @@ fun ShowScreen(tmdbId: Long, onMenu: () -> Unit, onOpenSeason: (Int) -> Unit, on
                         dropped = bundle.status == ShowStatus.DROPPED,
                     )
                 }
+            }
+            // The page runs under the bar, so the spinner starts below it rather than behind it.
+            if (show != null) {
+                PullToRefreshDefaults.Indicator(
+                    state = pull,
+                    isRefreshing = state.refreshing,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(
+                        top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp,
+                    ),
+                )
             }
         }
     }

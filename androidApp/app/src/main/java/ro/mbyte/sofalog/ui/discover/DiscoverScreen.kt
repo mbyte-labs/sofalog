@@ -2,6 +2,8 @@ package ro.mbyte.sofalog.ui.discover
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.draw.clipToBounds
@@ -95,6 +97,7 @@ import ro.mbyte.sofalog.ui.common.attempt
 import ro.mbyte.sofalog.ui.common.repository
 import ro.mbyte.sofalog.ui.common.userMessage
 import kotlin.math.roundToInt
+import ro.mbyte.sofalog.ui.details.parts.DetailIcons
 
 enum class DiscoverTab { TRENDING, POPULAR }
 
@@ -273,7 +276,7 @@ fun DiscoverScreen(onOpen: (SearchHit) -> Unit, onMenu: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text("Discover") },
-                navigationIcon = { TextButton(onClick = onMenu) { Text("☰") } },
+                navigationIcon = { IconButton(onClick = onMenu) { Icon(DetailIcons.Menu, "Menu") } },
                 actions = {
                     // Trending has the kind alone to filter by; Popular adds its own filters.
                     val count = (if (state.kind != null) 1 else 0) + (if (popular) state.filters.activeCount else 0)

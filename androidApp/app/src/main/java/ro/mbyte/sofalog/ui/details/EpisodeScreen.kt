@@ -221,6 +221,7 @@ fun EpisodeScreen(
     onMenu: () -> Unit,
     onOpenShow: () -> Unit,
     onOpenSeason: () -> Unit,
+    onOpenPerson: (Long) -> Unit,
 ) {
     val repo = repository()
     val vm: EpisodeViewModel = viewModel(
@@ -343,7 +344,7 @@ fun EpisodeScreen(
                         )
                     }
                     item(key = "cast") {
-                        CastSection(show.title, state.details.regulars, "TMDB lists no regular cast for this season.", wide, page)
+                        CastSection(show.title, state.details.regulars, "TMDB lists no regular cast for this season.", wide, page, onOpenPerson)
                     }
                     item(key = "guests") {
                         CastSection(
@@ -352,6 +353,7 @@ fun EpisodeScreen(
                             emptyNote = "TMDB lists no guest stars for this episode.",
                             wide = wide,
                             page = page,
+                            onOpenPerson = onOpenPerson,
                             label = "Guest stars",
                         )
                     }

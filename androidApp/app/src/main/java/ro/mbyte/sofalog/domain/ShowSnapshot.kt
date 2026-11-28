@@ -1,5 +1,7 @@
 package ro.mbyte.sofalog.domain
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -119,6 +121,7 @@ internal fun aggregateCast(cast: List<SnapAggregateCast>): List<CastMember> = ca
                 .mapNotNull { it.character.clean() }.joinToString(" / ").clean(),
             profilePath = member.profilePath.clean(),
             episodes = member.totalEpisodeCount.takeIf { it > 0 },
+            tmdbId = member.id.takeIf { it > 0 },
         )
     }
 
@@ -165,8 +168,11 @@ private data class SnapSeasonScore(
 @Serializable
 internal data class SnapAggregateCredits(val cast: List<SnapAggregateCast> = emptyList())
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 internal data class SnapAggregateCast(
+    /** The person's TMDB id; always written, like [SnapCast.id]. */
+    @EncodeDefault val id: Long = 0,
     val name: String = "",
     @SerialName("profile_path") val profilePath: String? = null,
     val order: Int = 0,

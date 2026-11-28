@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -151,20 +153,28 @@ fun AboutScreen(onMenu: () -> Unit) {
             ) {
                 BrandDisc(DetailIcons.Discord, background = DiscordBlurple, tint = Color.White, markSize = 24.dp)
             }
-            ActionCard(
-                "Privacy policy",
-                "What the app stores, what it sends, and to whom.",
-                onClick = { uri.open(PRIVACY_URL) },
-            ) {
-                AppLogo(size = 40.dp, corner = 10.dp)
-            }
-            ActionCard(
-                "Terms of Service",
-                "The terms the app is offered under.",
-                onClick = { uri.open(TERMS_URL) },
-            ) {
-                AppLogo(size = 40.dp, corner = 10.dp)
-            }
+        }
+
+        LegalLinks(onPrivacy = { uri.open(PRIVACY_URL) }, onTerms = { uri.open(TERMS_URL) })
+    }
+}
+
+/** The legal fine print: two muted text links on one line, with no card and no mark. */
+@Composable
+private fun LegalLinks(onPrivacy: () -> Unit, onTerms: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val colors = ButtonDefaults.textButtonColors(contentColor = muted)
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = onPrivacy, colors = colors) {
+            Text("Privacy policy", style = MaterialTheme.typography.labelMedium)
+        }
+        Text("·", style = MaterialTheme.typography.labelMedium, color = muted)
+        TextButton(onClick = onTerms, colors = colors) {
+            Text("Terms of Service", style = MaterialTheme.typography.labelMedium)
         }
     }
 }

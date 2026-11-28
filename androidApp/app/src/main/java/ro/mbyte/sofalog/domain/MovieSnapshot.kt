@@ -1,5 +1,7 @@
 package ro.mbyte.sofalog.domain
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -39,6 +41,8 @@ data class CastMember(
     val profilePath: String?,
     /** How many episodes the person is credited in — a show's aggregate cast only. */
     val episodes: Int? = null,
+    /** TMDB's id of the person — what makes the card a way to their page; null when the body names none. */
+    val tmdbId: Long? = null,
 )
 
 data class MovieVideo(
@@ -168,7 +172,7 @@ fun parseMovieDetails(body: String, region: String = WatchRegion.current): Movie
         popularity = snap.popularity.takeIf { it > 0 },
         trailerUrl = trailerOf(snap.videos?.results.orEmpty())?.let { "https://www.youtube.com/watch?v=${it.key}" },
         cast = snap.credits?.cast.orEmpty().sortedBy { it.order }.filter { it.name.isNotBlank() }
-            .map { CastMember(it.name, it.character.clean(), it.profilePath.clean()) },
+            .map { CastMember(it.name, it.character.clean(), it.profilePath.clean(), tmdbId = it.id.takeIf { id -> id > 0 }) },
         videos = videos.map {
             MovieVideo(it.key, it.name, it.type, it.official, it.publishedAt.take(10).takeIf { d -> d.length == 10 })
         },
@@ -261,8 +265,11 @@ private data class Snapshot(
 @Serializable
 internal data class SnapCredits(val cast: List<SnapCast> = emptyList(), val crew: List<SnapCrew> = emptyList())
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 internal data class SnapCast(
+    /** The person's TMDB id. Always written: a compacted season body without it predates the person page. */
+    @EncodeDefault val id: Long = 0,
     val name: String = "",
     val character: String? = null,
     @SerialName("profile_path") val profilePath: String? = null,
