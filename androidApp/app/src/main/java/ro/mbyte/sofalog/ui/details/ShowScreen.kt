@@ -408,29 +408,6 @@ fun ShowScreen(
                             bandHeight = bandHeight,
                         )
                     }
-                    item(key = "details") {
-                        DetailsSection(
-                            tmdbUrl = "https://www.themoviedb.org/tv/${show.tmdbId}",
-                            imdbId = details.imdbId,
-                            homepage = details.homepage,
-                            trailerUrl = details.trailerUrl,
-                            facts = listOfNotNull(
-                                details.originalLanguage?.let { DetailFact("Language", languageName(it)) },
-                                details.networks.takeIf { it.isNotEmpty() }?.let { DetailFact("Network", it.joinToString(", ")) },
-                                show.showStatus?.let { DetailFact("Status", it) },
-                                formatDay(show.firstAirDate)?.let { DetailFact("First aired", it) },
-                                formatDay(details.lastAirDate)?.let {
-                                    DetailFact(if (details.inProduction) "Latest" else "Last aired", it)
-                                },
-                                details.nextEpisode?.let {
-                                    DetailFact("Next episode", episodeCode(it.season, it.number), formatDay(it.airDate))
-                                },
-                                popularityFact(details.popularity, show.fetchedAt),
-                            ),
-                            wide = wide,
-                            page = page,
-                        )
-                    }
                     item(key = "ratings") {
                         RatingsSection(
                             voteAverage = show.voteAverage,
@@ -452,6 +429,29 @@ fun ShowScreen(
                                     emptyNote = "Rate episodes and their average appears here.",
                                 )
                             },
+                        )
+                    }
+                    item(key = "details") {
+                        DetailsSection(
+                            tmdbUrl = "https://www.themoviedb.org/tv/${show.tmdbId}",
+                            imdbId = details.imdbId,
+                            homepage = details.homepage,
+                            trailerUrl = details.trailerUrl,
+                            facts = listOfNotNull(
+                                details.originalLanguage?.let { DetailFact("Language", languageName(it)) },
+                                details.networks.takeIf { it.isNotEmpty() }?.let { DetailFact("Network", it.joinToString(", ")) },
+                                show.showStatus?.let { DetailFact("Status", it) },
+                                formatDay(show.firstAirDate)?.let { DetailFact("First aired", it) },
+                                formatDay(details.lastAirDate)?.let {
+                                    DetailFact(if (details.inProduction) "Latest" else "Last aired", it)
+                                },
+                                details.nextEpisode?.let {
+                                    DetailFact("Next episode", episodeCode(it.season, it.number), formatDay(it.airDate))
+                                },
+                                popularityFact(details.popularity, show.fetchedAt),
+                            ),
+                            wide = wide,
+                            page = page,
                         )
                     }
                     item(key = "watch-now") {
