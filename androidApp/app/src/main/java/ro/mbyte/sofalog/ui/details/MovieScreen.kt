@@ -249,6 +249,9 @@ fun MovieScreen(tmdbId: Long, onMenu: () -> Unit, onOpenMovie: (Long) -> Unit, o
                             bandHeight = bandHeight,
                         )
                     }
+                    item(key = "ratings") {
+                        RatingsSection(movie.voteAverage, details.votes, state.user.rating, vm::rate, wide, page)
+                    }
                     item(key = "details") {
                         DetailsSection(
                             tmdbUrl = "https://www.themoviedb.org/movie/${movie.tmdbId}",
@@ -264,9 +267,6 @@ fun MovieScreen(tmdbId: Long, onMenu: () -> Unit, onOpenMovie: (Long) -> Unit, o
                             wide = wide,
                             page = page,
                         )
-                    }
-                    item(key = "ratings") {
-                        RatingsSection(movie.voteAverage, details.votes, state.user.rating, vm::rate, wide, page)
                     }
                     item(key = "watch-now") {
                         WatchNowSection(

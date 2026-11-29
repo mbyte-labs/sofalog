@@ -513,7 +513,7 @@ internal fun popularityFact(popularity: Double?, fetchedAt: String): DetailFact?
     DetailFact("Popularity", "%.1f".format(Locale.ENGLISH, it), fetchedDay(fetchedAt)?.let { d -> "as of $d" })
 }
 
-/** Outbound links, then the facts TMDB publishes about the production. */
+/** The facts TMDB publishes about the production, then the outbound links. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DetailsSection(
@@ -532,6 +532,13 @@ fun DetailsSection(
         Paired(
             wide && facts.isNotEmpty(),
             first = {
+                if (facts.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        facts.forEach { Fact(it.label, it.value, it.note) }
+                    }
+                }
+            },
+            second = {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LinkPill("TMDB", onClick = { uri.open(tmdbUrl) }) {
                         Image(painterResource(R.drawable.tmdb_logo), contentDescription = null, modifier = Modifier.height(12.dp))
@@ -545,20 +552,23 @@ fun DetailsSection(
                         LinkPill("Website", onClick = { uri.open(url) }) { Icon(DetailIcons.Globe, null, Modifier.size(18.dp)) }
                     }
                     trailerUrl?.let { url ->
-                        LinkPill("Trailer", onClick = { uri.open(url) }) { Icon(DetailIcons.Play, null, Modifier.size(20.dp)) }
-                    }
-                }
-            },
-            second = {
-                if (facts.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        facts.forEach { Fact(it.label, it.value, it.note) }
+                        LinkPill("Trailer", onClick = { uri.open(url) }) {
+                            if (isYouTubeUrl(url)) {
+                                Image(painterResource(R.drawable.youtube_logo), contentDescription = null, modifier = Modifier.height(18.dp))
+                            } else {
+                                Icon(DetailIcons.Play, null, Modifier.size(20.dp))
+                            }
+                        }
                     }
                 }
             },
         )
     }
 }
+
+/** Whether a trailer link leads to YouTube, which is what earns the pill YouTube's own mark. */
+private fun isYouTubeUrl(url: String) =
+    url.startsWith("https://www.youtube.com/") || url.startsWith("https://youtu.be/")
 
 @Composable
 private fun LinkPill(label: String, onClick: () -> Unit, icon: @Composable () -> Unit) {

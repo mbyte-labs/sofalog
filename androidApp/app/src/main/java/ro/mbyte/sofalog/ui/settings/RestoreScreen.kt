@@ -23,9 +23,12 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,6 +56,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ro.mbyte.sofalog.R
 import ro.mbyte.sofalog.data.RestoreSource
 import ro.mbyte.sofalog.data.RestoreState
+import ro.mbyte.sofalog.data.tmdbaccount.TmdbLinkStatus
+import ro.mbyte.sofalog.domain.ImportToTmdb
 import ro.mbyte.sofalog.domain.RESTORE_DONE
 import ro.mbyte.sofalog.domain.RESTORE_RUNNING
 import ro.mbyte.sofalog.domain.RestoreJob
@@ -69,6 +75,7 @@ import ro.mbyte.sofalog.ui.common.ConfirmDialog
 import ro.mbyte.sofalog.ui.common.GitHubMark
 import ro.mbyte.sofalog.ui.common.formatInstant
 import ro.mbyte.sofalog.ui.common.restoreRepository
+import ro.mbyte.sofalog.ui.common.tmdbAccount
 import ro.mbyte.sofalog.ui.details.DetailScaffold
 import ro.mbyte.sofalog.ui.details.parts.DetailIcons
 
@@ -212,6 +219,7 @@ private fun RestoreFlow(
     // A file picked on the other restore page is not this page's to import.
     LaunchedEffect(source) { restore.enter(source) }
     val state by restore.state.collectAsStateWithLifecycle()
+    val tmdb by tmdbAccount().status.collectAsStateWithLifecycle(TmdbLinkStatus())
     var confirmImport by remember { mutableStateOf(false) }
     var confirmStop by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { restore.pick(it, source) } }
@@ -312,15 +320,51 @@ private fun RestoreFlow(
     }
 
     if (confirmImport) {
-        ConfirmDialog(
-            title = "Import this file?",
-            text = confirmText,
-            confirm = "Yes, import",
-            onConfirm = {
-                confirmImport = false
-                restore.start()
+        // Asked only of a working, set-up link, and only for the kinds this file holds. The
+        // choice is the import's own: a "keep in sync" switch that is off does not hide a kind.
+        val ready = state as? RestoreState.Ready
+        val linked = tmdb.account?.setupDone == true && !tmdb.broken
+        val offerRatings = linked && (ready?.ratings ?: 0) > 0
+        val offerWatchlist = linked && (ready?.watchlist ?: 0) > 0
+        val offerFavorites = linked && (ready?.favorites ?: 0) > 0
+        // Scoped to the open dialog, so every import is asked afresh and starts unticked.
+        var sendRatings by remember { mutableStateOf(false) }
+        var sendWatchlist by remember { mutableStateOf(false) }
+        var sendFavorites by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { confirmImport = false },
+            title = { Text("Import this file?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(confirmText)
+                    if (offerRatings || offerWatchlist || offerFavorites) {
+                        Column {
+                            Text("Also send to my TMDB account", fontWeight = FontWeight.Medium)
+                            if (offerRatings) SendToTmdbRow("Ratings", sendRatings) { sendRatings = it }
+                            if (offerWatchlist) SendToTmdbRow("Watchlist", sendWatchlist) { sendWatchlist = it }
+                            if (offerFavorites) SendToTmdbRow("Favorites", sendFavorites) { sendFavorites = it }
+                            Text(
+                                "Adds or updates only. Nothing is removed on TMDB.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             },
-            onDismiss = { confirmImport = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmImport = false
+                    restore.start(
+                        ImportToTmdb(
+                            ratings = offerRatings && sendRatings,
+                            watchlist = offerWatchlist && sendWatchlist,
+                            favorites = offerFavorites && sendFavorites,
+                        ),
+                    )
+                }) { Text("Yes, import") }
+            },
+            dismissButton = { TextButton(onClick = { confirmImport = false }) { Text("Cancel") } },
         )
     }
     if (confirmStop) {
@@ -334,6 +378,19 @@ private fun RestoreFlow(
             },
             onDismiss = { confirmStop = false },
         )
+    }
+}
+
+/** One kind of the import's "also send to TMDB" choice. */
+@Composable
+private fun SendToTmdbRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Text(label, modifier = Modifier.padding(start = 12.dp))
     }
 }
 

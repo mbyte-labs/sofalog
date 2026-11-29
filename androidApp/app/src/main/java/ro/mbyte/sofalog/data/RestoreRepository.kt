@@ -18,6 +18,7 @@ import ro.mbyte.sofalog.data.tmdb.TmdbException
 import ro.mbyte.sofalog.domain.BackupParse
 import ro.mbyte.sofalog.domain.Clock
 import ro.mbyte.sofalog.domain.DumpParse
+import ro.mbyte.sofalog.domain.ImportToTmdb
 import ro.mbyte.sofalog.domain.ProviderBreaker
 import ro.mbyte.sofalog.domain.RESTORE_CANCELLED_MESSAGE
 import ro.mbyte.sofalog.domain.RESTORE_DONE
@@ -199,9 +200,13 @@ class RestoreRepository(
         )
     }
 
-    /** Starts the import of the file that is ready. False when there is none, or a job already runs. */
+    /**
+     * Starts the import of the file that is ready. False when there is none, or a job already runs.
+     * [toTmdb] is the user's answer to "also send this file to TMDB", per kind: what the import adds
+     * or updates of a picked kind is queued for the linked account; nothing else is.
+     */
     @Synchronized
-    fun start(): Boolean {
+    fun start(toTmdb: ImportToTmdb = ImportToTmdb.NONE): Boolean {
         val (plan, skips) = held ?: return false
         if (_state.value !is RestoreState.Ready) return false
         held = null
@@ -213,7 +218,7 @@ class RestoreRepository(
         )
         _state.value = RestoreState.Active(job)
         running = scope.launch {
-            runRestore(plan, writes, clock) { change ->
+            runRestore(plan, writes, clock, toTmdb) { change ->
                 _state.update { if (it is RestoreState.Active) RestoreState.Active(change(it.job)) else it }
             }
         }
@@ -245,6 +250,7 @@ internal suspend fun runRestore(
     plan: RestorePlan,
     writes: RestoreWrites,
     clock: Clock,
+    toTmdb: ImportToTmdb = ImportToTmdb.NONE,
     update: ((RestoreJob) -> RestoreJob) -> Unit,
 ) {
     val breaker = ProviderBreaker()
@@ -287,7 +293,7 @@ internal suspend fun runRestore(
             val target = resolve(true, group.tmdbId) { reason -> update { it.copy(report = it.report.withSkips(group.skips(reason))) } }
             if (target != null) {
                 update { it.copy(progress = it.progress.copy(current = RestoreCurrent("movie", group.tmdbId, target.title))) }
-                val counts = writes.writeRestoreMovie(target, group)
+                val counts = writes.writeRestoreMovie(target, group, toTmdb)
                 update {
                     it.copy(report = (it.report + counts).copy(moviesMaterialised = it.report.moviesMaterialised + if (target.materialised) 1 else 0))
                 }
@@ -300,7 +306,7 @@ internal suspend fun runRestore(
             val target = resolve(false, group.tmdbId) { reason -> update { it.copy(report = it.report.withSkips(group.skips(reason))) } }
             if (target != null) {
                 update { it.copy(progress = it.progress.copy(current = RestoreCurrent("show", group.tmdbId, target.title))) }
-                val (counts, skips) = writes.writeRestoreShow(target, group)
+                val (counts, skips) = writes.writeRestoreShow(target, group, toTmdb)
                 update {
                     it.copy(
                         report = (it.report + counts).withSkips(skips)

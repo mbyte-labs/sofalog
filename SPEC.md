@@ -2659,8 +2659,18 @@ what a person arriving from Trakt or TMDB needs on day one.
   and `schemaVersion`, then a strict decode; same materialise-outside-the-transaction, one
   transaction and one recompute per title, breaker, skip-and-report) with the group marked
   *exact*. A show's status is rebuilt from the restored log by the single writer, then the file's
-  drop is stamped with its own instant. Ratings and list changes still queue for a linked TMDB
-  account, as every local write does; a removal queues only when the row was really there.
+  drop is stamped with its own instant.
+- **An import asks before it touches TMDB, and never removes there.** Both restores — the backup
+  file's and Ticket Box's — are the one local write that does not mirror on its own: with a
+  linked, working, set-up account the confirm asks "Also send to my TMDB account" **per kind** —
+  Ratings, Watchlist, Favorites, each unticked and offered only when the file holds that kind. A
+  ticked kind queues what the import **adds or updates** of it — every rating it writes (movie,
+  show, episode), every watchlist or favorite row it newly adds — through the ordinary outbox.
+  The choice is the import's own, like the setup's Push: it is sent once **whatever that kind's
+  "keep in sync" switch says** (the link guard still applies). An unticked kind queues nothing.
+  No answer ever queues a removal: what an exact restore takes off the device (a rating or a listing the file lacks) stays
+  on TMDB. A file is a bulk statement about the library, and a bulk delete on someone's account is
+  not something to infer from it. The server's restore is unchanged and mirrors as it always did.
 - **The Ticket Box restore** ([D-023](#d-023--a-ticket-box-dump-is-the-one-import-path)) keeps the
   server's rules too — version 5 only with the lenient probe before the strict decode, replace
   only for a group the file has watches for, skip and report with the 200 cap, the breaker after
@@ -2668,7 +2678,7 @@ what a person arriving from Trakt or TMDB needs on day one.
   it calls nobody but TMDB, for the titles it names. An episode is resolved by its own TMDB id
   first through the device's `episodes.tmdb_id` column, which it has always had. It adds a
   **Stop** action (the job ends as cancelled; committed groups stay), since the only alternative
-  on a phone is killing the app.
+  on a phone is killing the app. What it sends to TMDB is the import rule above.
 
 Both write through the tracking gate like any other action, and both must be revisited when
 linking ships: with a server as the source of truth their writes have to become commands, or the
