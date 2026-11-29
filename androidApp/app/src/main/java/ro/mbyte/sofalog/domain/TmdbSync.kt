@@ -11,6 +11,19 @@ import java.time.Instant
  * keeps the two in step.
  */
 
+/**
+ * What one import is to send to the linked TMDB account, chosen per kind in its confirm. It is the
+ * import's own answer, like the setup's Push: a kind picked here is sent once whether or not its
+ * "keep in sync" switch is on. Only additions and updates are ever sent — never a removal.
+ */
+data class ImportToTmdb(val ratings: Boolean = false, val watchlist: Boolean = false, val favorites: Boolean = false) {
+    val any: Boolean get() = ratings || watchlist || favorites
+
+    companion object {
+        val NONE = ImportToTmdb()
+    }
+}
+
 /** TMDB rates in halves; sofalog in whole numbers 1..10. Half rounds up. */
 fun roundTmdbRating(value: Double): Int = Math.floor(value + 0.5).toInt().coerceIn(1, 10)
 

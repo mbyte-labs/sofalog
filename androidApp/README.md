@@ -42,7 +42,8 @@ every page, each one carries the menu button in its top bar; going back is the s
   `sofalog://tmdb-link`; if it does not, coming back to the app finishes the link), answer once
   per kind whether to Pull, Push or Skip, and choose which of ratings, watchlist and favorites are
   kept in sync, one way. Changes queue in `user_tmdb_sync` and are sent **only while the app is
-  open**. The session id is not in the database: `TmdbSessionStore` keeps it encrypted in
+  open**. An import is the exception: it sends nothing unless you say so (see Backup & Restore).
+  The session id is not in the database: `TmdbSessionStore` keeps it encrypted in
   no-backup storage, so it rides no backup — and the app's own backup file leaves
   `user_tmdb_accounts` and `user_tmdb_sync` out too.
 - **Backup & Restore** — two sections. *Restore backup*: import a Ticket Box version-5 export
@@ -52,6 +53,12 @@ every page, each one carries the menu button in its top bar; going back is the s
   again converges. A **sofalog backup** — the app's own file — restores through the same page and
   the same run, with one difference: each movie and show in the file is replaced by the file's
   state (what the file lacks is removed), and titles the file does not name are left alone.
+  With a linked TMDB account, the confirm for either file asks **"Also send to my TMDB
+  account"** per kind — Ratings, Watchlist, Favorites, each unticked and shown only when the file
+  has that kind. A ticked kind queues the ratings the import writes, or the watchlist or favorite
+  entries it newly adds, once — whether or not that kind's "keep in sync" switch is on; an
+  unticked kind queues nothing. An import never removes anything on TMDB, whatever it removes on
+  the device.
   *Create backup* writes that file: one JSON document (`sofalog-backup-YYYY-MM-DD.json`,
   `"format": "sofalog-backup"`, version 1) with the watch history, ratings, watchlist, favorites,
   dropped shows and copies, grouped per title and TMDB-addressed. **Save to device** writes it

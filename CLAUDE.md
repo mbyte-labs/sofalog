@@ -850,7 +850,13 @@ TMDB-addressed outbox filled by `VideoRepository.mirror` inside each write's tra
 only while the app is on screen, the setup's pull through the no-enqueue `pull*` methods, and the
 session id kept OUT of Room in `TmdbSessionStore` (encrypted, no-backup storage; never logged) —
 and `data/RestoreRepository.kt` ports D-023 over the pure rules in `domain/TicketBoxDump.kt` and
-`domain/RestorePlan.kt`. Their shared cases are `tmdb-sync.json` and `ticket-box-restore.json`. **The app's own backup file is built** (D-040): `domain/Backup.kt` is the format
+`domain/RestorePlan.kt`. **An import is the one write that does not mirror on its own**: the
+restore confirm asks "Also send to my TMDB account" per kind (Ratings / Watchlist / Favorites,
+unticked, only with a working set-up link and only for kinds the file holds), the answer travels
+as `domain/TmdbSync.kt`'s `ImportToTmdb` through `RestoreRepository.start` → `runRestore` →
+`RestoreWrites`, and a ticked kind queues only what the import adds or updates — with
+`enqueue(force = true)`, so like the setup's Push it ignores that kind's switch but not the link
+guard — and **never a `SYNC_DELETE`**, even where an exact restore removes the row locally. Their shared cases are `tmdb-sync.json` and `ticket-box-restore.json`. **The app's own backup file is built** (D-040): `domain/Backup.kt` is the format
 (`sofalog-backup`, version 1 — history, ratings, watchlist, favorites, dropped shows and copies,
 grouped per title, TMDB-addressed, never the settings or the TMDB link) with its reader and
 `validateSofalogBackup`, and `data/BackupRepository.kt` writes it to a picked document or, for

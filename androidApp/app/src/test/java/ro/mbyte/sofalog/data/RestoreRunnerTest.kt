@@ -9,6 +9,7 @@ import org.junit.Test
 import ro.mbyte.sofalog.data.tmdb.TmdbException
 import ro.mbyte.sofalog.domain.Clock
 import ro.mbyte.sofalog.domain.ClockReading
+import ro.mbyte.sofalog.domain.ImportToTmdb
 import ro.mbyte.sofalog.domain.MovieGroup
 import ro.mbyte.sofalog.domain.PlannedCopy
 import ro.mbyte.sofalog.domain.PlannedEpisodeWatch
@@ -44,6 +45,9 @@ class RestoreRunnerTest {
         val fetched = mutableListOf<Long>()
         val written = mutableListOf<Long>()
 
+        /** The answer each write was handed, in order. */
+        val sentToTmdb = mutableListOf<ImportToTmdb>()
+
         override suspend fun resolveRestoreMovie(tmdbId: Long, mayFetch: Boolean): RestoreResolved? {
             if (tmdbId in held) return RestoreResolved(tmdbId, "Movie $tmdbId", materialised = false)
             if (!mayFetch) return null
@@ -55,29 +59,32 @@ class RestoreRunnerTest {
         override suspend fun resolveRestoreShow(tmdbId: Long, mayFetch: Boolean) =
             RestoreResolved(tmdbId, "Show $tmdbId", materialised = false)
 
-        override suspend fun writeRestoreMovie(target: RestoreResolved, group: MovieGroup): RestoreCounts {
+        override suspend fun writeRestoreMovie(target: RestoreResolved, group: MovieGroup, toTmdb: ImportToTmdb): RestoreCounts {
             onWrite()
+            sentToTmdb += toTmdb
             written += group.tmdbId
             return RestoreCounts(historyInserted = group.watches.size)
         }
 
-        override suspend fun writeRestoreShow(target: RestoreResolved, group: ShowGroup): Pair<RestoreCounts, List<RestoreSkip>> =
-            RestoreCounts(historyInserted = 1) to
+        override suspend fun writeRestoreShow(target: RestoreResolved, group: ShowGroup, toTmdb: ImportToTmdb): Pair<RestoreCounts, List<RestoreSkip>> {
+            sentToTmdb += toTmdb
+            return RestoreCounts(historyInserted = 1) to
                 listOf(RestoreSkip(RESTORE_HISTORY, "episode", null, group.tmdbId, 1, 9, SKIP_EPISODE_NOT_FOUND, "Show ${group.tmdbId}"))
+        }
 
         override suspend fun restoreTitle(movie: Boolean, tmdbId: Long): String? = if (tmdbId in held) "Held $tmdbId" else null
     }
 
     private fun movie(id: Long, watches: Int = 1) = MovieGroup(id, List(watches) { "2026-01-01T00:00:00Z" }, null, null, null)
 
-    private fun run(plan: RestorePlan, writes: RestoreWrites): RestoreJob {
+    private fun run(plan: RestorePlan, writes: RestoreWrites, toTmdb: ImportToTmdb = ImportToTmdb.NONE): RestoreJob {
         var job = RestoreJob(
             state = RESTORE_RUNNING,
             startedAt = clock.read().now,
             progress = RestoreProgress(plan.groups),
             report = RestoreReport(moviesTotal = plan.movies.size, showsTotal = plan.shows.size),
         )
-        runBlocking { runRestore(plan, writes, clock) { change -> job = change(job) } }
+        runBlocking { runRestore(plan, writes, clock, toTmdb) { change -> job = change(job) } }
         return job
     }
 
@@ -104,12 +111,30 @@ class RestoreRunnerTest {
     }
 
     @Test
+    fun theAnswerAboutTmdbReachesEveryWrite() {
+        val plan = RestorePlan(
+            listOf(movie(1)),
+            listOf(ShowGroup(10, listOf(PlannedEpisodeWatch(1, 9, null, "2026-01-01T00:00:00Z")), null, emptyList(), null, null)),
+        )
+        // A per-kind choice arrives intact at the movie's write and the show's.
+        val choice = ImportToTmdb(ratings = true, favorites = true)
+        val yes = FakeWrites(held = setOf(1))
+        run(plan, yes, choice)
+        assertEquals(listOf(choice, choice), yes.sentToTmdb)
+        // Not asked, or nothing ticked: nothing of the import is to be queued.
+        val no = FakeWrites(held = setOf(1))
+        run(plan, no)
+        assertEquals(listOf(ImportToTmdb.NONE, ImportToTmdb.NONE), no.sentToTmdb)
+        assertEquals(false, ImportToTmdb.NONE.any)
+    }
+
+    @Test
     fun copiesAndDropsAreCountedInTheReport() {
         val writes = object : RestoreWrites by FakeWrites(held = setOf(1)) {
-            override suspend fun writeRestoreMovie(target: RestoreResolved, group: MovieGroup) =
+            override suspend fun writeRestoreMovie(target: RestoreResolved, group: MovieGroup, toTmdb: ImportToTmdb) =
                 RestoreCounts(copiesInserted = group.copies.size)
 
-            override suspend fun writeRestoreShow(target: RestoreResolved, group: ShowGroup) =
+            override suspend fun writeRestoreShow(target: RestoreResolved, group: ShowGroup, toTmdb: ImportToTmdb) =
                 RestoreCounts(copiesInserted = group.seasonCopies.size, showsDropped = if (group.droppedAt != null) 1 else 0) to
                     emptyList<RestoreSkip>()
         }

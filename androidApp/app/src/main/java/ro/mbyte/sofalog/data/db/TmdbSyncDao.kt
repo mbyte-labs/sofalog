@@ -59,6 +59,10 @@ interface TmdbSyncDao {
     )
     suspend fun syncEnabled(kind: String): Boolean
 
+    /** Linked and not broken, whatever the switches say: the guard of a send the user asked for once. */
+    @Query("SELECT EXISTS(SELECT 1 FROM user_tmdb_accounts WHERE id = 1 AND broken_at IS NULL)")
+    suspend fun syncLinked(): Boolean
+
     @Query(
         "SELECT id FROM user_tmdb_sync WHERE kind = :kind AND target_type = :targetType AND tmdb_id = :tmdbId " +
             "AND season_number = :season AND episode_number = :episode",
@@ -163,7 +167,8 @@ interface TmdbSyncDao {
 /**
  * Queues one change for TMDB, replacing whatever was queued for the same target. Call it inside
  * the transaction of the local write it mirrors; an unlinked or broken account, or a kind whose
- * switch is off, queues nothing.
+ * switch is off, queues nothing. [force] is a one-off send the user asked for (an import's
+ * per-kind choice): the switch is not consulted, the link still is.
  */
 suspend fun TmdbSyncDao.enqueue(
     kind: String,
@@ -174,8 +179,9 @@ suspend fun TmdbSyncDao.enqueue(
     op: String,
     rating: Int?,
     now: String,
+    force: Boolean = false,
 ) {
-    if (!syncEnabled(kind)) return
+    if (!(if (force) syncLinked() else syncEnabled(kind))) return
     val held = syncRowId(kind, targetType, tmdbId, season, episode)
     if (held == null) {
         insertSync(

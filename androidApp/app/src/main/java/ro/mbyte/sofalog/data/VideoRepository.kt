@@ -27,6 +27,7 @@ import ro.mbyte.sofalog.data.db.RatingEntity
 import ro.mbyte.sofalog.data.db.SETTING_TIMEZONE
 import ro.mbyte.sofalog.data.db.SETTING_WATCH_REGION
 import ro.mbyte.sofalog.data.db.SYNC_DELETE
+import ro.mbyte.sofalog.domain.ImportToTmdb
 import ro.mbyte.sofalog.data.db.SYNC_FAVORITE
 import ro.mbyte.sofalog.data.db.SYNC_RATING
 import ro.mbyte.sofalog.data.db.SYNC_SET
@@ -179,8 +180,15 @@ data class RestoreResolved(val localId: Long, val title: String, val materialise
 interface RestoreWrites {
     suspend fun resolveRestoreMovie(tmdbId: Long, mayFetch: Boolean): RestoreResolved?
     suspend fun resolveRestoreShow(tmdbId: Long, mayFetch: Boolean): RestoreResolved?
-    suspend fun writeRestoreMovie(target: RestoreResolved, group: MovieGroup): RestoreCounts
-    suspend fun writeRestoreShow(target: RestoreResolved, group: ShowGroup): Pair<RestoreCounts, List<RestoreSkip>>
+
+    /**
+     * [toTmdb] is the user's answer for this import, per kind: the ratings the group writes and
+     * the watchlist and favorite rows it newly adds are queued for the linked TMDB account when
+     * their kind was picked — whatever that kind's "keep in sync" switch says — and not otherwise.
+     * An import never queues a removal there.
+     */
+    suspend fun writeRestoreMovie(target: RestoreResolved, group: MovieGroup, toTmdb: ImportToTmdb): RestoreCounts
+    suspend fun writeRestoreShow(target: RestoreResolved, group: ShowGroup, toTmdb: ImportToTmdb): Pair<RestoreCounts, List<RestoreSkip>>
     suspend fun restoreTitle(movie: Boolean, tmdbId: Long): String?
 }
 
@@ -386,9 +394,14 @@ class VideoRepository(
         )
     }
 
-    /** Queues one change for the linked TMDB account. Must run inside the local write's transaction. */
-    private suspend fun mirror(kind: String, type: String, tmdbId: Long, op: String, rating: Int?, now: String, season: Int = 0, episode: Int = 0) =
-        sync.enqueue(kind, type, tmdbId, season, episode, op, rating, now)
+    /**
+     * Queues one change for the linked TMDB account. Must run inside the local write's transaction.
+     * [force] skips the kind's switch: an import's own per-kind choice.
+     */
+    private suspend fun mirror(
+        kind: String, type: String, tmdbId: Long, op: String, rating: Int?, now: String,
+        season: Int = 0, episode: Int = 0, force: Boolean = false,
+    ) = sync.enqueue(kind, type, tmdbId, season, episode, op, rating, now, force)
 
     // ------------------------------------------------------------------ search
 
@@ -1465,29 +1478,27 @@ class VideoRepository(
 
     /**
      * One list row of a restore group. A Ticket Box group adds the row when absent. An exact group
-     * replaces it — the file's date wins — and removes one the file does not have; TMDB is told
-     * only about a change of membership, never about a row that was there before and after.
+     * replaces it — the file's date wins — and removes one the file does not have. TMDB is told
+     * only when [toTmdb] — the import's choice for this list — says so, and then only about a row the group newly added: never about one
+     * that was there before and after, and never about a removal — that stays on the device.
      * Returns whether the group wrote a row. Must run inside the group's transaction.
      */
     private suspend fun restoreListed(
-        favorite: Boolean, type: String, localId: Long, tmdbId: Long, at: String?, exact: Boolean, now: String,
+        favorite: Boolean, type: String, localId: Long, tmdbId: Long, at: String?, exact: Boolean, now: String, toTmdb: Boolean,
     ): Boolean {
         val kind = if (favorite) SYNC_FAVORITE else SYNC_WATCHLIST
         val had = exact && (if (favorite) dao.deleteFavorite(type, localId) else dao.deleteWatchlist(type, localId)) > 0
-        if (at == null) {
-            if (had) mirror(kind, type, tmdbId, SYNC_DELETE, null, now)
-            return false
-        }
+        if (at == null) return false
         val inserted = if (favorite) {
             dao.insertFavorite(FavoriteEntity(type, localId, at))
         } else {
             dao.insertWatchlist(WatchlistEntity(type, localId, at))
         } != -1L
-        if (inserted && !had) mirror(kind, type, tmdbId, SYNC_SET, null, now)
+        if (toTmdb && inserted && !had) mirror(kind, type, tmdbId, SYNC_SET, null, now, force = true)
         return inserted
     }
 
-    override suspend fun writeRestoreMovie(target: RestoreResolved, group: MovieGroup): RestoreCounts {
+    override suspend fun writeRestoreMovie(target: RestoreResolved, group: MovieGroup, toTmdb: ImportToTmdb): RestoreCounts {
         val now = clock.read().now
         val movieId = target.localId
         val counts = db.withTransaction {
@@ -1502,15 +1513,16 @@ class VideoRepository(
             val rating = group.rating
             if (rating != null) {
                 dao.upsertRating(RatingEntity(TARGET_MOVIE, movieId, rating.value, rating.at))
-                mirror(SYNC_RATING, TARGET_MOVIE, group.tmdbId, SYNC_SET, rating.value, now)
+                if (toTmdb.ratings) mirror(SYNC_RATING, TARGET_MOVIE, group.tmdbId, SYNC_SET, rating.value, now, force = true)
                 c = c.copy(ratingsUpserted = 1)
-            } else if (group.exact && dao.deleteRating(TARGET_MOVIE, movieId) > 0) {
-                mirror(SYNC_RATING, TARGET_MOVIE, group.tmdbId, SYNC_DELETE, null, now)
+            } else if (group.exact) {
+                // Gone from the device only: an import never removes a rating on TMDB.
+                dao.deleteRating(TARGET_MOVIE, movieId)
             }
-            if (restoreListed(false, TARGET_MOVIE, movieId, group.tmdbId, group.watchlistAt, group.exact, now)) {
+            if (restoreListed(false, TARGET_MOVIE, movieId, group.tmdbId, group.watchlistAt, group.exact, now, toTmdb.watchlist)) {
                 c = c.copy(watchlistInserted = 1)
             }
-            if (restoreListed(true, TARGET_MOVIE, movieId, group.tmdbId, group.favoriteAt, group.exact, now)) {
+            if (restoreListed(true, TARGET_MOVIE, movieId, group.tmdbId, group.favoriteAt, group.exact, now, toTmdb.favorites)) {
                 c = c.copy(favoritesInserted = 1)
             }
             // Copies are a shelf label of this device's library: never mirrored anywhere.
@@ -1518,11 +1530,11 @@ class VideoRepository(
             group.copies.forEach { dao.insertCopy(CopyEntity(TARGET_MOVIE, movieId, it.kind, it.at)) }
             c.copy(copiesInserted = group.copies.size)
         }
-        onSyncWrite()
+        if (toTmdb.any) onSyncWrite()
         return counts
     }
 
-    override suspend fun writeRestoreShow(target: RestoreResolved, group: ShowGroup): Pair<RestoreCounts, List<RestoreSkip>> {
+    override suspend fun writeRestoreShow(target: RestoreResolved, group: ShowGroup, toTmdb: ImportToTmdb): Pair<RestoreCounts, List<RestoreSkip>> {
         val showId = target.localId
         val resolver = EpisodeResolver(dao.episodeKeys(showId).map { EpisodeKey(it.id, it.seasonNumber, it.episodeNumber, it.tmdbId) })
         val skips = mutableListOf<RestoreSkip>()
@@ -1563,29 +1575,30 @@ class VideoRepository(
             val showRating = group.showRating
             if (showRating != null) {
                 dao.upsertRating(RatingEntity(TARGET_SHOW, showId, showRating.value, showRating.at))
-                mirror(SYNC_RATING, TARGET_SHOW, group.tmdbId, SYNC_SET, showRating.value, reading.now)
+                if (toTmdb.ratings) mirror(SYNC_RATING, TARGET_SHOW, group.tmdbId, SYNC_SET, showRating.value, reading.now, force = true)
                 c = c.copy(ratingsUpserted = c.ratingsUpserted + 1)
-            } else if (group.exact && dao.deleteRating(TARGET_SHOW, showId) > 0) {
-                mirror(SYNC_RATING, TARGET_SHOW, group.tmdbId, SYNC_DELETE, null, reading.now)
+            } else if (group.exact) {
+                // Gone from the device only: an import never removes a rating on TMDB.
+                dao.deleteRating(TARGET_SHOW, showId)
             }
             if (group.exact) {
-                // Episode ratings the file does not have go, each named to TMDB by its position.
+                // Episode ratings the file does not have go — from the device, not from TMDB.
                 val kept = ratings.map { it.first.targetId }.toSet()
                 for (old in dao.ratedEpisodeKeys(showId)) {
-                    if (old.id in kept) continue
-                    dao.deleteRating(TARGET_EPISODE, old.id)
-                    mirror(SYNC_RATING, TARGET_EPISODE, group.tmdbId, SYNC_DELETE, null, reading.now, old.seasonNumber, old.episodeNumber)
+                    if (old.id !in kept) dao.deleteRating(TARGET_EPISODE, old.id)
                 }
             }
             for ((row, planned) in ratings) {
                 dao.upsertRating(row)
-                mirror(SYNC_RATING, TARGET_EPISODE, group.tmdbId, SYNC_SET, row.rating, reading.now, planned.season, planned.episode)
+                if (toTmdb.ratings) {
+                    mirror(SYNC_RATING, TARGET_EPISODE, group.tmdbId, SYNC_SET, row.rating, reading.now, planned.season, planned.episode, force = true)
+                }
             }
             c = c.copy(ratingsUpserted = c.ratingsUpserted + ratings.size)
-            if (restoreListed(false, TARGET_SHOW, showId, group.tmdbId, group.watchlistAt, group.exact, reading.now)) {
+            if (restoreListed(false, TARGET_SHOW, showId, group.tmdbId, group.watchlistAt, group.exact, reading.now, toTmdb.watchlist)) {
                 c = c.copy(watchlistInserted = 1)
             }
-            if (restoreListed(true, TARGET_SHOW, showId, group.tmdbId, group.favoriteAt, group.exact, reading.now)) {
+            if (restoreListed(true, TARGET_SHOW, showId, group.tmdbId, group.favoriteAt, group.exact, reading.now, toTmdb.favorites)) {
                 c = c.copy(favoritesInserted = 1)
             }
             if (group.exact) dao.deleteShowCopies(showId)
@@ -1609,7 +1622,7 @@ class VideoRepository(
             }
             c
         }
-        onSyncWrite()
+        if (toTmdb.any) onSyncWrite()
         return counts to skips
     }
 
