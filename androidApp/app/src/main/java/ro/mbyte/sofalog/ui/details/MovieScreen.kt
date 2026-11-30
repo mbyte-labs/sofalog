@@ -250,7 +250,7 @@ fun MovieScreen(tmdbId: Long, onMenu: () -> Unit, onOpenMovie: (Long) -> Unit, o
                         )
                     }
                     item(key = "ratings") {
-                        RatingsSection(movie.voteAverage, details.votes, state.user.rating, vm::rate, wide, page)
+                        RatingsSection(movie.voteAverage, details.votes, state.user.rating, vm::rate, wide, page, imdbSlot = true)
                     }
                     item(key = "details") {
                         DetailsSection(

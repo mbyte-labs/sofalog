@@ -1,18 +1,35 @@
 # <img src="docs/logo.svg" alt="" width="36" align="top"> sofalog
 
-**A self-hosted, multi-user tracker for the movies, shows and games you watch and play.**
+**A tracker for the movies, shows and games you watch and play — as a self-hosted, multi-user
+server and as a standalone Android app.**
 
 **Website:** <https://mbyte-labs.github.io/sofalog/>
 
-One Go binary with an embedded Svelte web app and a SQLite database, run behind your own reverse
-proxy. Metadata comes from [TMDB](https://www.themoviedb.org/) (and Steam for games), but your
-library — the text *and* the artwork — is stored on your own server, so it keeps working even when
-the provider doesn't. Nothing is shared between accounts unless a user opts in.
+sofalog is two applications:
 
-> Status: work in progress. Movies and TV are usable today; games (Steam) are the current milestone.
-> See [SPEC.md §8](SPEC.md#8-milestones) for the plan.
+- **The self-hosted server** — one Go binary with an embedded Svelte web app and a SQLite
+  database, run behind your own reverse proxy, with an account for everyone in the household.
+  Most of this README is about it.
+- **The Android app** — for one person and one phone, with no server to run: the library lives in
+  the app's own database and the app talks to TMDB itself. See [Android app](#android-app).
+
+**The two are not connected today.** Each keeps its own library and nothing syncs between them,
+so deploy what fits: the server, the app, or both side by side. The plan is for the Android app to
+keep working standalone *and*, in a future release, to link to your server as a client.
+
+In both, metadata comes from [TMDB](https://www.themoviedb.org/) (and Steam for games, on the
+server), but your library — the text *and* the artwork — is stored where you are, so it keeps
+working even when the provider doesn't. On the server, nothing is shared between accounts unless a
+user opts in.
+
+> Status: work in progress. Movies and TV are usable today, on the server and in the Android app
+> (1.0.1, standalone). Games (Steam) are the server's current milestone; linking the Android app to
+> a server is planned. See [SPEC.md §8](SPEC.md#8-milestones) for the plan.
 
 ## What it does
+
+The list below is the server's web app; the Android app covers the same movie and TV features
+except the server-only ones (multi-user and sign-in, Jellyfin).
 
 - **Up Next** — every show you have started, with the next unwatched episode one tap away.
 - **Upcoming** — a calendar of the episodes and movies you are waiting for, in your time zone.
@@ -47,6 +64,7 @@ the provider doesn't. Nothing is shared between accounts unless a user opts in.
 <p>
   <img src="docs/screenshots/lists.jpg" alt="Lists: watchlist, favorites and dropped shows" width="49%">
   <img src="docs/screenshots/mobile-up-next.jpg" alt="Up Next on a phone" width="24%">
+  <img src="docs/screenshots/android-up-next.jpg" alt="Up Next in the Android app" width="24%">
 </p>
 
 ## Run it with Docker Compose
@@ -98,6 +116,21 @@ The container speaks plain HTTP and publishes port `9871` on every interface. Pu
 reverse proxy (Caddy, nginx, Traefik) in front of it — HTTPS is what makes the PWA installable —
 and set `TRUSTED_PROXIES` to the proxy's address.
 
+## Android app
+
+A native app for Android phones and tablets (Kotlin, Jetpack Compose), movies and TV only. It needs
+no server: the library is stored in the app's own database, the app fetches metadata from TMDB
+directly, and a backup file you write from *Settings → Backup & Restore* is the safety net. It can
+also restore a Ticket Box export and mirror ratings, watchlist and favorites to your TMDB account.
+
+Get it from [Google Play](https://play.google.com/store/apps/details?id=ro.sofalog) or as a signed
+APK from the [GitHub releases](https://github.com/mbyte-labs/sofalog/releases) (tags
+`android-v*`); both are signed with the same key, so an install can move between the two.
+
+It does not talk to a sofalog server yet. Linking — the app as a client of your own server, while
+still usable on its own — is planned ([SPEC.md](SPEC.md), D-040). Building it and everything else
+about it: [`androidApp/README.md`](androidApp/README.md).
+
 ## Development
 
 ### Repository layout
@@ -108,6 +141,7 @@ frontend/   Svelte 5 + Vite SPA — built to static files that get embedded into
 api/        openapi.yaml, the contract for /api/v1
 docs/       architecture overview, configuration reference, release notes, screenshots
 site/       the GitHub Pages landing page (deployed by .github/workflows/pages.yml)
+androidApp/ the Android app — its own Gradle project (Kotlin + Jetpack Compose)
 data/       runtime volume (SQLite DB, artwork, provider cache) — created at runtime, never committed
 ```
 
