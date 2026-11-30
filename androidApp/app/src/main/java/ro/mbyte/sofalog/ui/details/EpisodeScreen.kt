@@ -312,6 +312,7 @@ fun EpisodeScreen(
                             wide = wide,
                             page = page,
                             scoreCaption = "episode score".takeIf { votes == null },
+                            dimVotes = true,
                         )
                     }
                     item(key = "watch-now") {

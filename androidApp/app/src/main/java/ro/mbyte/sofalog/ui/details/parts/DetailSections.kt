@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +38,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedIconToggleButton
@@ -634,6 +637,10 @@ fun RatingsSection(
     extra: (@Composable () -> Unit)? = null,
     /** Said under the score instead of the vote count, where TMDB publishes none. */
     scoreCaption: String? = null,
+    /** The IMDb stack beside TMDB's — the movie and show pages, as on the web. */
+    imdbSlot: Boolean = false,
+    /** Dims even a real vote count — the episode page, as on the web. */
+    dimVotes: Boolean = false,
 ) {
     Column(Modifier.fillMaxWidth().padding(start = page, end = page, top = 28.dp)) {
         Paired(
@@ -641,19 +648,27 @@ fun RatingsSection(
             first = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SectionLabel("Ratings")
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Image(painterResource(R.drawable.tmdb_logo), contentDescription = "TMDB", modifier = Modifier.height(14.dp))
-                        Column {
-                            Text(
-                                voteAverage?.let { "%.1f".format(Locale.ENGLISH, it) } ?: "—",
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                scoreCaption ?: votes?.let { "%,d votes".format(Locale.ENGLISH, it) } ?: "no votes",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                    // The web's `.scores` row: one centred stack per provider, a hairline between.
+                    val dim = MaterialTheme.colorScheme.onSurfaceVariant
+                    Row(
+                        Modifier.height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(if (wide) 40.dp else 24.dp),
+                    ) {
+                        ScoreStack(
+                            value = voteAverage?.let { "%.1f".format(Locale.ENGLISH, it) } ?: "—",
+                            caption = scoreCaption ?: votes?.let { "%,d votes".format(Locale.ENGLISH, it) } ?: "no votes",
+                            valueColor = MaterialTheme.colorScheme.onSurface,
+                            // Only a real vote count reads at full strength, as on the web.
+                            captionColor = if (dimVotes || scoreCaption != null || votes == null) dim else MaterialTheme.colorScheme.onSurface,
+                        ) {
+                            Image(painterResource(R.drawable.tmdb_logo_square), contentDescription = "TMDB", modifier = Modifier.height(36.dp))
+                        }
+                        if (imdbSlot) {
+                            Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+                            // A placeholder, exactly as on the web: there is no IMDb score to show yet.
+                            ScoreStack(value = "—", caption = "coming soon", valueColor = dim, captionColor = dim) {
+                                Icon(DetailIcons.Imdb, contentDescription = "IMDb", modifier = Modifier.size(36.dp), tint = ImdbYellow)
+                            }
                         }
                     }
                 }
@@ -674,6 +689,26 @@ fun RatingsSection(
             Spacer(Modifier.height(20.dp))
             extra()
         }
+    }
+}
+
+/** One provider's score, the web's `.score`: the mark, the number, a caption — stacked and centred. */
+@Composable
+private fun ScoreStack(
+    value: String,
+    caption: String,
+    valueColor: Color,
+    captionColor: Color,
+    logo: @Composable () -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Box(Modifier.height(36.dp), contentAlignment = Alignment.Center) { logo() }
+        Text(
+            value,
+            color = valueColor,
+            style = LocalTextStyle.current.copy(fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+        )
+        Text(caption, style = MaterialTheme.typography.bodySmall, color = captionColor)
     }
 }
 

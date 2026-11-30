@@ -416,6 +416,7 @@ fun ShowScreen(
                             onRate = vm::rate,
                             wide = wide,
                             page = page,
+                            imdbSlot = true,
                             extra = {
                                 val rated = state.user.episodeRatings.size
                                 EpisodeAverage(
