@@ -240,6 +240,9 @@ p {
   gap: 1rem;
   margin-top: 1.75rem;
 }
+.cards.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .cards.three {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -266,6 +269,25 @@ p {
   font-size: 0.95rem;
 }
 .card em {
+  color: var(--text);
+}
+.card .card-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin-top: 0.9rem;
+  font-weight: 600;
+}
+.apps-note,
+.section-note {
+  max-width: 46rem;
+  color: var(--text-dim);
+}
+.apps-note {
+  margin-top: 1.5rem;
+}
+.apps-note strong,
+.apps-note em {
   color: var(--text);
 }
 
@@ -405,6 +427,7 @@ footer nav {
   .feature:nth-of-type(even) .feature-copy {
     order: 0;
   }
+  .cards.two,
   .cards.three {
     grid-template-columns: minmax(0, 1fr);
   }

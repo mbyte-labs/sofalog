@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>sofalog — self-hosted movie, TV and game tracker</title>
+    <title>sofalog — a self-hosted media tracker and an Android app</title>
     <meta
       name="description"
-      content="sofalog is a self-hosted, multi-user tracker for the movies, shows and games you watch and play. One Go binary, your own server, your library stored locally — text and artwork."
+      content="sofalog tracks the movies, shows and games you watch and play. Two applications: a self-hosted, multi-user server with a web app, and a standalone Android app. Your library is stored where you are — text and artwork."
     />
     <meta name="theme-color" content="#1f1e1d" />
     <meta name="color-scheme" content="dark" />
@@ -24,11 +24,11 @@
     <meta property="og:site_name" content="sofalog" />
     <meta
       property="og:title"
-      content="sofalog — self-hosted movie, TV and game tracker"
+      content="sofalog — a self-hosted media tracker and an Android app"
     />
     <meta
       property="og:description"
-      content="A self-hosted, multi-user tracker for the movies, shows and games you watch and play. Your library stays on your own server."
+      content="Two applications for tracking what you watch: a self-hosted, multi-user server with a web app, and a standalone Android app. Your library stays with you."
     />
     <meta property="og:url" content="https://mbyte-labs.github.io/sofalog/" />
     <meta
@@ -128,17 +128,18 @@
             <span class="pill-dot" aria-hidden="true"></span>Work in progress ·
             movies &amp; TV usable today · games next
           </p>
-          <h1>Your watch history, on your own server.</h1>
+          <h1>Your watch history, on your own server or your own phone.</h1>
           <p class="lede">
-            sofalog is a self-hosted, multi-user tracker for the movies, shows
-            and games you watch and play. One Go binary with an embedded Svelte
-            web app and a SQLite database, run behind your own reverse proxy.
-            Metadata comes from TMDB (and Steam for games), but your library —
-            the text <em>and</em> the artwork — is stored where you are, so it
-            keeps working even when the provider doesn't.
+            sofalog tracks the movies, shows and games you watch and play, and
+            it comes as two applications: a self-hosted, multi-user server with
+            a web app, and a standalone Android app. Metadata comes from TMDB
+            (and Steam for games), but your library — the text
+            <em>and</em> the artwork — is stored where you are, so it keeps
+            working even when the provider doesn't.
           </p>
           <div class="actions">
-            <a class="btn btn-primary" href="#run">Get started</a>
+            <a class="btn btn-primary" href="#run">Run the server</a>
+            <a class="btn btn-ghost" href="#apps">Get the Android app</a>
             <a
               class="btn btn-ghost"
               href="https://github.com/mbyte-labs/sofalog"
@@ -160,6 +161,54 @@
     </header>
 
     <main>
+      <section class="band" id="apps" aria-labelledby="apps-h">
+        <div class="wrap">
+          <p class="kicker">Two applications</p>
+          <h2 id="apps-h">Run one, or both</h2>
+          <div class="cards two">
+            <article class="card">
+              <h3>The self-hosted server</h3>
+              <p>
+                For a household. One Go binary with an embedded web app and a
+                SQLite database, run behind your own reverse proxy. Every person
+                gets an account with their own history, ratings and lists, and
+                the web app installs to any phone or desktop as a PWA. Movies
+                and TV today, games next.
+              </p>
+              <p class="card-links">
+                <a href="#run">Run it with Docker</a>
+              </p>
+            </article>
+            <article class="card">
+              <h3>The Android app</h3>
+              <p>
+                For one person and one phone, with no server to run. The library
+                lives in the app's own database, the app talks to TMDB itself,
+                and a backup file you write when you like is the safety net.
+                Movies and TV only.
+              </p>
+              <p class="card-links">
+                <a
+                  href="https://play.google.com/store/apps/details?id=ro.sofalog"
+                  >Google Play</a
+                >
+                <a href="https://github.com/mbyte-labs/sofalog/releases"
+                  >APK on GitHub</a
+                >
+              </p>
+            </article>
+          </div>
+          <p class="apps-note">
+            <strong>The two are not connected today.</strong> Each keeps its own
+            library and nothing syncs between them, so deploy what fits: the
+            server for everyone at home, the app for yourself, or both side by
+            side. The plan is for the Android app to keep working on its own
+            <em>and</em>, in a future release, to link to your server as a
+            client.
+          </p>
+        </div>
+      </section>
+
       <section class="band" id="local-first" aria-labelledby="local-first-h">
         <div class="wrap">
           <p class="kicker">Local-first</p>
@@ -200,6 +249,10 @@
         <div class="wrap">
           <p class="kicker">Features</p>
           <h2 id="features-h">What it does</h2>
+          <p class="section-note">
+            The screenshots below are the server's web app. The Android app
+            covers the same movie and TV features, laid out for a phone.
+          </p>
         </div>
 
         <div class="wrap feature">
@@ -363,10 +416,10 @@
           <div class="feature-copy">
             <h3>In your pocket</h3>
             <p>
-              sofalog is a progressive web app. It installs to a phone's home
-              screen from your own address, lays out for every width from a
-              phone to a wide desktop, and keeps the one tracking button sized
-              for a thumb.
+              The server's web app is a progressive web app. It installs to a
+              phone's home screen from your own address, lays out for every
+              width from a phone to a wide desktop, and keeps the one tracking
+              button sized for a thumb.
             </p>
           </div>
           <a class="shot shot-phone" href="screenshots/mobile-up-next.jpg">
@@ -380,12 +433,40 @@
             />
           </a>
         </div>
+
+        <div class="wrap feature feature-phone">
+          <div class="feature-copy">
+            <h3>Or a native Android app</h3>
+            <p>
+              The same tracking without a server: Up Next, Upcoming, lists,
+              stats, Discover and the detail pages, all read from a database on
+              the phone. It can restore a Ticket Box export, mirror ratings,
+              watchlist and favorites to your TMDB account, and write its whole
+              library to a backup file.
+            </p>
+          </div>
+          <a class="shot shot-phone" href="screenshots/android-up-next.jpg">
+            <img
+              src="screenshots/android-up-next.jpg"
+              width="780"
+              height="1740"
+              loading="lazy"
+              decoding="async"
+              alt="Up Next in the Android app: two columns of show posters, each labelled with the next episode to watch."
+            />
+          </a>
+        </div>
       </section>
 
       <section class="band" id="more" aria-labelledby="more-h">
         <div class="wrap">
           <p class="kicker">Also in the box</p>
           <h2 id="more-h">The rest of it</h2>
+          <p class="section-note">
+            What else the server does. Jellyfin, sign-in, scheduled refresh and
+            the single binary are the server's alone; the others are in the
+            Android app too.
+          </p>
           <div class="cards four">
             <article class="card">
               <h3>TMDB account sync</h3>
@@ -456,7 +537,7 @@
 
       <section class="run" id="run" aria-labelledby="run-h">
         <div class="wrap narrow">
-          <p class="kicker">Run it</p>
+          <p class="kicker">Run the server</p>
           <h2 id="run-h">Up in three commands</h2>
           <p>
             You need Docker with the Compose plugin and a free
@@ -472,7 +553,7 @@ cp env.example .env</code></pre>
           </p>
           <pre><code>docker compose up -d</code></pre>
           <p>
-            Browse to <code>http://localhost:8080</code>. The first visit is the
+            Browse to <code>http://localhost:9871</code>. The first visit is the
             setup page, which creates the admin account; everyone else is added
             under <em>Settings → Users</em>. Everything the app stores lands in
             <code>./data</code> next to the compose file — back that directory
@@ -503,7 +584,7 @@ cp env.example .env</code></pre>
               <tr>
                 <td><code>TMDB_WATCH_REGION</code></td>
                 <td>
-                  Country for "where to watch" listings (<code>US</code> by
+                  Country for "where to watch" listings (<code>RO</code> by
                   default).
                 </td>
               </tr>
@@ -544,10 +625,13 @@ cp env.example .env</code></pre>
           <p class="kicker">Where it stands</p>
           <h2 id="status-h">Movies and TV today, games next</h2>
           <p>
-            Movies and TV are usable today. Games — your Steam library, hours
-            played and achievements — are the current milestone; an export
-            archive and API tokens follow. The whole plan, and the reasoning
-            behind each decision, is in
+            Movies and TV are usable today, on the server and in the Android
+            app. On the server, games — your Steam library, hours played and
+            achievements — are the current milestone, and an export archive
+            follows. The two applications are separate for now; linking the
+            Android app to your own server, so it can also run as its client, is
+            planned. The whole plan, and the reasoning behind each decision, is
+            in
             <a
               href="https://github.com/mbyte-labs/sofalog/blob/main/SPEC.md#8-milestones"
               >SPEC.md</a
@@ -572,6 +656,9 @@ cp env.example .env</code></pre>
           >
           <a href="https://github.com/mbyte-labs/sofalog/pkgs/container/sofalog"
             >ghcr.io/mbyte-labs/sofalog</a
+          >
+          <a href="https://play.google.com/store/apps/details?id=ro.sofalog"
+            >Google Play</a
           >
           <a href="privacy/">Privacy policy</a>
           <a href="privacy-policy-android/">Android app privacy</a>
