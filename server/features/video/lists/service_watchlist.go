@@ -28,7 +28,11 @@ var (
 // reported as created=false. For a user with a working TMDB link the addition
 // is also queued for their TMDB watchlist, in the same transaction (D-029);
 // the enqueue decides that in its SQL, so there is no branch here.
-func (s *Service) WatchlistAdd(ctx context.Context, userID int64, p common.TrackParams) (common.TrackResult, error) {
+//
+// opts is empty for every caller but the device command batch (D-040), whose
+// instant becomes added_at — the row's own timestamp and nothing else.
+func (s *Service) WatchlistAdd(ctx context.Context, userID int64, p common.TrackParams, opts ...common.WriteOption) (common.TrackResult, error) {
+	o := common.ResolveWriteOptions(opts)
 	target, err := s.ResolveTrackedTarget(ctx, p, watchlistTargets)
 	if err != nil {
 		return common.TrackResult{}, err
@@ -37,8 +41,11 @@ func (s *Service) WatchlistAdd(ctx context.Context, userID int64, p common.Track
 	now := s.Now().UTC().Format(time.RFC3339)
 	var created bool
 	err = s.DB.InTx(ctx, func(tx db.Tx) error {
+		if txErr := o.Begin(ctx, tx); txErr != nil {
+			return txErr
+		}
 		var txErr error
-		created, txErr = common.InsertWatchlist(ctx, tx, userID, target.TargetType, target.TargetID, now)
+		created, txErr = common.InsertWatchlist(ctx, tx, userID, target.TargetType, target.TargetID, o.Stamp(now))
 		if txErr != nil {
 			return txErr
 		}
@@ -48,7 +55,9 @@ func (s *Service) WatchlistAdd(ctx context.Context, userID int64, p common.Track
 		return common.TrackResult{}, err
 	}
 	s.KickTMDBSync()
-	s.SyncTargetAssets(ctx, target)
+	if !o.DeferAssets {
+		s.SyncTargetAssets(ctx, target)
+	}
 	return common.TrackResult{Created: created, TargetType: target.TargetType, TargetID: target.TargetID}, nil
 }
 
@@ -58,14 +67,20 @@ func (s *Service) WatchlistAdd(ctx context.Context, userID int64, p common.Track
 // watchlist (D-029). The catalog row and its assets stay: untracking never
 // hard-deletes (D-008); the deferred sweep collects unreferenced rows once it
 // lands.
-func (s *Service) WatchlistRemove(ctx context.Context, userID int64, targetType, targetID string) error {
+//
+// opts is empty for every caller but the device command batch (D-040).
+func (s *Service) WatchlistRemove(ctx context.Context, userID int64, targetType, targetID string, opts ...common.WriteOption) error {
+	o := common.ResolveWriteOptions(opts)
 	id, err := common.ParsePathTarget(targetType, targetID, watchlistTargets)
 	if err != nil {
 		return err
 	}
 	now := s.Now().UTC().Format(time.RFC3339)
 	err = s.DB.InTx(ctx, func(tx db.Tx) error {
-		if err := deleteWatchlist(ctx, tx, userID, targetType, id); err != nil {
+		if err := o.Begin(ctx, tx); err != nil {
+			return err
+		}
+		if err := common.DeleteWatchlist(ctx, tx, userID, targetType, id); err != nil {
 			return err
 		}
 		return common.EnqueueTMDBSync(ctx, tx, userID, common.SyncKindWatchlist, targetType, id, "delete", nil, now)

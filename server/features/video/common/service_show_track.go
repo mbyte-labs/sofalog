@@ -145,20 +145,73 @@ func (s *Core) fetchSeasonForShow(ctx context.Context, showTMDBID int64, seasonN
 // roughly 1-3 s for a typical show and up to ~8 s for a twenty-season one, once
 // per show ever. The SPA shows a pending state rather than marking optimistically.
 func (s *Core) MaterialiseShow(ctx context.Context, tmdbID int64) (ShowRow, error) {
-	row, details, err := s.fetchShow(ctx, tmdbID)
+	fetched, err := s.FetchWholeShow(ctx, tmdbID)
 	if err != nil {
 		return ShowRow{}, err
+	}
+	return s.WriteFetchedShow(ctx, fetched)
+}
+
+// FetchedShow is a whole show as TMDB lists it — the root, every season and
+// every episode — fetched and not yet written. It exists for the one caller
+// that must look before it writes: the device command batch (D-040), which
+// refuses a command about a season or an episode TMDB does not list and must
+// then leave nothing in the catalog. Everyone else calls MaterialiseShow.
+type FetchedShow struct {
+	row     ShowRow
+	seasons []seasonMaterialisation
+}
+
+// ListsSeason reports whether the show has a season of that number.
+func (f FetchedShow) ListsSeason(number int) bool {
+	for _, season := range f.seasons {
+		if season.row.SeasonNumber == number {
+			return true
+		}
+	}
+	return false
+}
+
+// ListsEpisode reports whether the show has the episode: by its own TMDB id
+// anywhere in the show when one is given, else by its position — the two ways
+// an episode row is found once the show is written (GetEpisodeByShowTMDBID,
+// GetEpisodeByShowKey), so "listed" here is "resolvable" there.
+func (f FetchedShow) ListsEpisode(season, episode int, tmdbID *int64) bool {
+	for _, s := range f.seasons {
+		for _, e := range s.episodes {
+			if tmdbID != nil && e.ID > 0 && e.ID == *tmdbID {
+				return true
+			}
+			if s.row.SeasonNumber == season && e.EpisodeNumber == episode {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// FetchWholeShow is MaterialiseShow's first half: every call, no write. A
+// failure part-way returns the provider error and nothing else.
+func (s *Core) FetchWholeShow(ctx context.Context, tmdbID int64) (FetchedShow, error) {
+	row, details, err := s.fetchShow(ctx, tmdbID)
+	if err != nil {
+		return FetchedShow{}, err
 	}
 
 	seasons := make([]seasonMaterialisation, 0, len(details.Seasons))
 	for _, season := range details.Seasons {
 		fetched, err := s.fetchSeasonForShow(ctx, tmdbID, season.SeasonNumber)
 		if err != nil {
-			return ShowRow{}, err
+			return FetchedShow{}, err
 		}
 		seasons = append(seasons, fetched)
 	}
-	return s.writeShow(ctx, row, seasons)
+	return FetchedShow{row: row, seasons: seasons}, nil
+}
+
+// WriteFetchedShow is MaterialiseShow's second half: the one transaction.
+func (s *Core) WriteFetchedShow(ctx context.Context, f FetchedShow) (ShowRow, error) {
+	return s.writeShow(ctx, f.row, f.seasons)
 }
 
 // writeShow commits a show and the seasons and episodes it was fetched with.

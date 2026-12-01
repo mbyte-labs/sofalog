@@ -1,0 +1,367 @@
+{
+  "cases": [
+    {
+      "name": "movies come out by TMDB id with watches oldest first; a rewatch is another entry, even at the same instant",
+      "rows": {
+        "movie_watches": [
+          {
+            "tmdb_id": 603,
+            "title": "The Matrix",
+            "watched_at": "2025-03-01T20:00:00Z"
+          },
+          {
+            "tmdb_id": 27205,
+            "title": "Inception",
+            "watched_at": "2024-06-01T19:00:00Z"
+          },
+          {
+            "tmdb_id": 603,
+            "title": "The Matrix",
+            "watched_at": "2024-01-02T20:00:00Z"
+          },
+          {
+            "tmdb_id": 603,
+            "title": "The Matrix",
+            "watched_at": "2024-01-02T20:00:00Z"
+          }
+        ],
+        "ratings": [
+          {
+            "type": "movie",
+            "tmdb_id": 603,
+            "title": "The Matrix",
+            "rating": 9,
+            "at": "2024-01-02T21:00:00Z"
+          }
+        ]
+      },
+      "want": {
+        "movies": [
+          {
+            "tmdbId": 603,
+            "title": "The Matrix",
+            "watches": [
+              "2024-01-02T20:00:00Z",
+              "2024-01-02T20:00:00Z",
+              "2025-03-01T20:00:00Z"
+            ],
+            "rating": { "value": 9, "at": "2024-01-02T21:00:00Z" }
+          },
+          {
+            "tmdbId": 27205,
+            "title": "Inception",
+            "watches": ["2024-06-01T19:00:00Z"]
+          }
+        ],
+        "shows": []
+      }
+    },
+    {
+      "name": "episodes come out by position, Specials first; an episode keeps the TMDB id any of its rows carries; a rated, unwatched episode is listed",
+      "rows": {
+        "episode_watches": [
+          {
+            "show_tmdb_id": 1396,
+            "show_title": "Breaking Bad",
+            "season": 1,
+            "episode": 2,
+            "episode_tmdb_id": 62086,
+            "watched_at": "2024-02-02T20:00:00Z"
+          },
+          {
+            "show_tmdb_id": 1396,
+            "show_title": "Breaking Bad",
+            "season": 1,
+            "episode": 1,
+            "episode_tmdb_id": null,
+            "watched_at": "2025-02-01T20:00:00Z"
+          },
+          {
+            "show_tmdb_id": 1396,
+            "show_title": "Breaking Bad",
+            "season": 1,
+            "episode": 1,
+            "episode_tmdb_id": 62085,
+            "watched_at": "2024-02-01T20:00:00Z"
+          },
+          {
+            "show_tmdb_id": 1396,
+            "show_title": "Breaking Bad",
+            "season": 0,
+            "episode": 1,
+            "episode_tmdb_id": null,
+            "watched_at": "2024-03-01T20:00:00Z"
+          }
+        ],
+        "ratings": [
+          {
+            "type": "show",
+            "tmdb_id": 1396,
+            "title": "Breaking Bad",
+            "rating": 10,
+            "at": "2024-03-01T21:00:00Z"
+          }
+        ],
+        "episode_ratings": [
+          {
+            "show_tmdb_id": 1396,
+            "show_title": "Breaking Bad",
+            "season": 2,
+            "episode": 1,
+            "episode_tmdb_id": null,
+            "rating": 8,
+            "at": "2024-03-02T21:00:00Z"
+          },
+          {
+            "show_tmdb_id": 1396,
+            "show_title": "Breaking Bad",
+            "season": 1,
+            "episode": 2,
+            "episode_tmdb_id": 62086,
+            "rating": 7,
+            "at": "2024-02-02T21:00:00Z"
+          }
+        ]
+      },
+      "want": {
+        "movies": [],
+        "shows": [
+          {
+            "tmdbId": 1396,
+            "title": "Breaking Bad",
+            "rating": { "value": 10, "at": "2024-03-01T21:00:00Z" },
+            "episodes": [
+              {
+                "season": 0,
+                "episode": 1,
+                "watches": ["2024-03-01T20:00:00Z"]
+              },
+              {
+                "tmdbId": 62085,
+                "season": 1,
+                "episode": 1,
+                "watches": ["2024-02-01T20:00:00Z", "2025-02-01T20:00:00Z"]
+              },
+              {
+                "tmdbId": 62086,
+                "season": 1,
+                "episode": 2,
+                "watches": ["2024-02-02T20:00:00Z"],
+                "rating": { "value": 7, "at": "2024-02-02T21:00:00Z" }
+              },
+              {
+                "season": 2,
+                "episode": 1,
+                "rating": { "value": 8, "at": "2024-03-02T21:00:00Z" }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a title with nothing but a list entry or a drop still appears, and absent means not there",
+      "rows": {
+        "watchlist": [
+          {
+            "type": "show",
+            "tmdb_id": 1399,
+            "title": "Game of Thrones",
+            "at": "2024-05-03T10:00:00Z"
+          },
+          {
+            "type": "movie",
+            "tmdb_id": 27205,
+            "title": "Inception",
+            "at": "2024-05-01T10:00:00Z"
+          }
+        ],
+        "favorites": [
+          {
+            "type": "show",
+            "tmdb_id": 1396,
+            "title": "Breaking Bad",
+            "at": "2024-05-02T10:00:00Z"
+          }
+        ],
+        "dropped": [
+          {
+            "type": "show",
+            "tmdb_id": 1399,
+            "title": "Game of Thrones",
+            "at": "2024-06-01T10:00:00Z"
+          }
+        ]
+      },
+      "want": {
+        "movies": [
+          {
+            "tmdbId": 27205,
+            "title": "Inception",
+            "watchlistAt": "2024-05-01T10:00:00Z"
+          }
+        ],
+        "shows": [
+          {
+            "tmdbId": 1396,
+            "title": "Breaking Bad",
+            "favoriteAt": "2024-05-02T10:00:00Z"
+          },
+          {
+            "tmdbId": 1399,
+            "title": "Game of Thrones",
+            "watchlistAt": "2024-05-03T10:00:00Z",
+            "droppedAt": "2024-06-01T10:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a movie's copies come out by kind, a show's by season then kind",
+      "rows": {
+        "movie_copies": [
+          {
+            "tmdb_id": 603,
+            "title": "The Matrix",
+            "kind": "uhd",
+            "at": "2024-07-03T10:00:00Z"
+          },
+          {
+            "tmdb_id": 603,
+            "title": "The Matrix",
+            "kind": "bluray",
+            "at": "2024-07-01T10:00:00Z"
+          },
+          {
+            "tmdb_id": 603,
+            "title": "The Matrix",
+            "kind": "dvd",
+            "at": "2024-07-02T10:00:00Z"
+          }
+        ],
+        "season_copies": [
+          {
+            "show_tmdb_id": 1396,
+            "show_title": "Breaking Bad",
+            "season": 2,
+            "kind": "dvd",
+            "at": "2024-08-04T10:00:00Z"
+          },
+          {
+            "show_tmdb_id": 1396,
+            "show_title": "Breaking Bad",
+            "season": 1,
+            "kind": "uhd",
+            "at": "2024-08-03T10:00:00Z"
+          },
+          {
+            "show_tmdb_id": 1396,
+            "show_title": "Breaking Bad",
+            "season": 1,
+            "kind": "bluray",
+            "at": "2024-08-02T10:00:00Z"
+          },
+          {
+            "show_tmdb_id": 1396,
+            "show_title": "Breaking Bad",
+            "season": 0,
+            "kind": "digital",
+            "at": "2024-08-01T10:00:00Z"
+          }
+        ]
+      },
+      "want": {
+        "movies": [
+          {
+            "tmdbId": 603,
+            "title": "The Matrix",
+            "copies": [
+              { "kind": "bluray", "addedAt": "2024-07-01T10:00:00Z" },
+              { "kind": "dvd", "addedAt": "2024-07-02T10:00:00Z" },
+              { "kind": "uhd", "addedAt": "2024-07-03T10:00:00Z" }
+            ]
+          }
+        ],
+        "shows": [
+          {
+            "tmdbId": 1396,
+            "title": "Breaking Bad",
+            "seasonCopies": [
+              {
+                "season": 0,
+                "kind": "digital",
+                "addedAt": "2024-08-01T10:00:00Z"
+              },
+              {
+                "season": 1,
+                "kind": "bluray",
+                "addedAt": "2024-08-02T10:00:00Z"
+              },
+              { "season": 1, "kind": "uhd", "addedAt": "2024-08-03T10:00:00Z" },
+              { "season": 2, "kind": "dvd", "addedAt": "2024-08-04T10:00:00Z" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a movie and a show sharing a TMDB id are two titles",
+      "rows": {
+        "movie_watches": [
+          {
+            "tmdb_id": 5,
+            "title": "Five the Movie",
+            "watched_at": "2024-01-05T20:00:00Z"
+          }
+        ],
+        "ratings": [
+          {
+            "type": "show",
+            "tmdb_id": 5,
+            "title": "Five the Show",
+            "rating": 4,
+            "at": "2024-01-07T20:00:00Z"
+          },
+          {
+            "type": "movie",
+            "tmdb_id": 5,
+            "title": "Five the Movie",
+            "rating": 6,
+            "at": "2024-01-06T20:00:00Z"
+          }
+        ],
+        "favorites": [
+          {
+            "type": "show",
+            "tmdb_id": 5,
+            "title": "Five the Show",
+            "at": "2024-01-08T20:00:00Z"
+          }
+        ]
+      },
+      "want": {
+        "movies": [
+          {
+            "tmdbId": 5,
+            "title": "Five the Movie",
+            "watches": ["2024-01-05T20:00:00Z"],
+            "rating": { "value": 6, "at": "2024-01-06T20:00:00Z" }
+          }
+        ],
+        "shows": [
+          {
+            "tmdbId": 5,
+            "title": "Five the Show",
+            "rating": { "value": 4, "at": "2024-01-07T20:00:00Z" },
+            "favoriteAt": "2024-01-08T20:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no rows fold to two empty lists",
+      "rows": {},
+      "want": { "movies": [], "shows": [] }
+    }
+  ]
+}

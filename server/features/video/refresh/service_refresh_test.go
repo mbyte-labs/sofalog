@@ -686,3 +686,40 @@ func TestProviderBreakerIgnoresNotFound(t *testing.T) {
 		t.Error("404s tripped the breaker")
 	}
 }
+
+// Settled device commands are remembered for ninety days (D-040) and the
+// hourly tick forgets the rest — whatever the refresh intervals say, and with
+// no TMDB credential at all.
+func TestTickPrunesOldSyncCommands(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	svc, clock := detailsService(t, &videotest.ProviderStub{})
+	user := videotest.SeedUser(t, svc.DB, "alice")
+	record := func(id string, age time.Duration) {
+		t.Helper()
+		at := clock.Add(-age).UTC().Format(time.RFC3339)
+		err := svc.DB.InTx(ctx, func(tx db.Tx) error {
+			_, err := common.RecordSyncCommand(ctx, tx, user, id, common.SyncCommandApplied, "", "", at)
+			return err
+		})
+		if err != nil {
+			t.Fatalf("recording %s: %v", id, err)
+		}
+	}
+	record("fresh", time.Hour)
+	record("eighty-nine-days", 89*24*time.Hour)
+	record("ninety-one-days", 91*24*time.Hour)
+	record("a-year", 365*24*time.Hour)
+
+	svc.runRefreshTick(ctx)
+
+	for id, want := range map[string]bool{"fresh": true, "eighty-nine-days": true, "ninety-one-days": false, "a-year": false} {
+		_, found, err := common.GetSyncCommand(ctx, svc.DB, user, id)
+		if err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+		if found != want {
+			t.Errorf("%s: kept = %v, want %v", id, found, want)
+		}
+	}
+}

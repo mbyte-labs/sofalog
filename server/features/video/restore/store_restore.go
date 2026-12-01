@@ -10,7 +10,7 @@ import (
 // existing watch rows for it make way for the file's. Both predicates carry
 // target_type (D-013) and user_id, and both report how many rows went so the
 // report can say "replaced N". Nothing here writes pending_deletions — the
-// catalog row and its artwork stay, exactly as deleteWatchByID leaves them.
+// catalog row and its artwork stay, exactly as DeleteWatchByID leaves them.
 
 // deleteMovieWatches removes this user's watch rows for one movie.
 func deleteMovieWatches(ctx context.Context, tx db.Tx, userID, movieID int64) (int64, error) {
@@ -84,7 +84,8 @@ type seasonDocument struct {
 // seasonDocumentsByShow reads every stored season document of one show. The
 // restore decodes them to resolve a backup's episode TMDB ids. It predates
 // the episodes.tmdb_id column (D-040) and keeps reading the documents: they
-// are complete for a row the startup backfill has not reached yet.
+// name every id TMDB sent, including for a row written before the column
+// existed, which holds NULL until its season is next refreshed.
 func seasonDocumentsByShow(ctx context.Context, d *db.DB, showID int64) ([]seasonDocument, error) {
 	const q = `
 SELECT season_number, metadata_json

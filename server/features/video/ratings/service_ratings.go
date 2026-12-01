@@ -10,28 +10,13 @@ import (
 	"mbyte.ro/sofalog/httpx"
 )
 
-// RateParams is the body of PUT /video/ratings. It embeds TrackParams so the
-// target-resolution rules — the allowed target types, exactly one of tmdb_id
-// and target_id — are stated once and cannot drift from the other tracking
-// calls.
-// The embedded fields flatten in JSON, so the body stays
-// {target_type, tmdb_id|target_id, rating}.
-type RateParams struct {
-	common.TrackParams
-	// A pointer so an omitted rating is a validation error rather than a
-	// silent 0, which the column's CHECK would reject anyway.
-	Rating *int `json:"rating"`
-}
-
-// RatingResult reports the rating now stored. There is no created flag: a
-// re-rating overwrites (D-009), so "already existed" is not a distinction the
-// caller can act on. TargetID is the local catalog id — for a movie rated from
-// a live details view, the id its freshly materialised row received.
-type RatingResult struct {
-	TargetType string `json:"target_type"`
-	TargetID   int64  `json:"target_id"`
-	Rating     int    `json:"rating"`
-}
+// RateParams and RatingResult are PUT /video/ratings' body and answer; the
+// types live in common because devicesync replays commands through Rate
+// (D-040).
+type (
+	RateParams   = common.RateParams
+	RatingResult = common.RatingResult
+)
 
 // Rate stores this user's rating of a movie, a show or an episode, replacing
 // any previous one. A SEASON cannot be rated (D-020) — the refusal is one entry
@@ -46,7 +31,12 @@ type RatingResult struct {
 // Rating deliberately does NOT touch either status table: watch status is
 // derived from the watch log alone (D-010), and an opinion about something is
 // not a claim to have watched it.
-func (s *Service) Rate(ctx context.Context, userID int64, p RateParams) (RatingResult, error) {
+//
+// opts is empty for every caller but the device command batch (D-040), whose
+// instant becomes the rating's updated_at — the row's own timestamp and
+// nothing else; the TMDB outbox row keeps the real clock.
+func (s *Service) Rate(ctx context.Context, userID int64, p RateParams, opts ...common.WriteOption) (RatingResult, error) {
+	o := common.ResolveWriteOptions(opts)
 	if p.Rating == nil {
 		return RatingResult{}, fmt.Errorf("%w: rating is required", httpx.ErrValidation)
 	}
@@ -61,7 +51,10 @@ func (s *Service) Rate(ctx context.Context, userID int64, p RateParams) (RatingR
 
 	now := s.Now().UTC().Format(time.RFC3339)
 	err = s.DB.InTx(ctx, func(tx db.Tx) error {
-		if err := common.UpsertVideoRating(ctx, tx, userID, target.TargetType, target.TargetID, *p.Rating, now); err != nil {
+		if err := o.Begin(ctx, tx); err != nil {
+			return err
+		}
+		if err := common.UpsertVideoRating(ctx, tx, userID, target.TargetType, target.TargetID, *p.Rating, o.Stamp(now)); err != nil {
 			return err
 		}
 		// The one-way push to the user's TMDB account (D-029): queued in the
@@ -72,7 +65,9 @@ func (s *Service) Rate(ctx context.Context, userID int64, p RateParams) (RatingR
 		return RatingResult{}, err
 	}
 	s.KickTMDBSync()
-	s.SyncTargetAssets(ctx, target)
+	if !o.DeferAssets {
+		s.SyncTargetAssets(ctx, target)
+	}
 	return RatingResult{TargetType: target.TargetType, TargetID: target.TargetID, Rating: *p.Rating}, nil
 }
 
@@ -82,14 +77,20 @@ func (s *Service) Rate(ctx context.Context, userID int64, p RateParams) (RatingR
 // The catalog row and its stored artwork stay even when this was the last
 // reference: untracking never hard-deletes (D-008); the deferred sweep
 // collects unreferenced rows once it lands.
-func (s *Service) RatingRemove(ctx context.Context, userID int64, targetType, targetID string) error {
+//
+// opts is empty for every caller but the device command batch (D-040).
+func (s *Service) RatingRemove(ctx context.Context, userID int64, targetType, targetID string, opts ...common.WriteOption) error {
+	o := common.ResolveWriteOptions(opts)
 	id, err := common.ParsePathTarget(targetType, targetID, common.RateableTargets)
 	if err != nil {
 		return err
 	}
 	now := s.Now().UTC().Format(time.RFC3339)
 	err = s.DB.InTx(ctx, func(tx db.Tx) error {
-		if err := deleteVideoRating(ctx, tx, userID, targetType, id); err != nil {
+		if err := o.Begin(ctx, tx); err != nil {
+			return err
+		}
+		if err := common.DeleteVideoRating(ctx, tx, userID, targetType, id); err != nil {
 			return err
 		}
 		// Removing here removes there (D-029) — for a linked user.

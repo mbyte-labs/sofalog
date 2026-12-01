@@ -2,8 +2,40 @@ package common
 
 import (
 	"context"
+	"fmt"
 	"slices"
+	"strings"
+
+	"mbyte.ro/sofalog/httpx"
 )
+
+// CopyKinds is the copy kinds the UI offers, and the enforceable subset of the
+// kind CHECK in user_video_copies. The web's 422 message is generated from
+// this list, and the backup-file importer validates a file's copies against
+// it (D-040) — one list, so the two cannot drift.
+var CopyKinds = []string{"jellyfin", "dvd", "bluray", "uhd", "physical", "digital"}
+
+// JellyfinCopyKind is the one kind a library scan can own (D-033).
+const JellyfinCopyKind = "jellyfin"
+
+// AssertAllowedCopyKind refuses an unknown kind — and, while a Jellyfin server
+// is configured, the `jellyfin` kind itself: the scan owns it then (D-033), and
+// a hand-set row would be overwritten by the next scan anyway, so accepting it
+// would only lie for a few hours.
+//
+// On Core because two features apply it: the copies writes, and the device
+// command batch (D-040), which asks before it spends a TMDB call on a command
+// the write would refuse anyway.
+func (s *Core) AssertAllowedCopyKind(kind string) error {
+	if !slices.Contains(CopyKinds, kind) {
+		return fmt.Errorf("%w: kind must be one of %s", httpx.ErrValidation,
+			strings.Join(CopyKinds, ", "))
+	}
+	if kind == JellyfinCopyKind && s.JellyfinSynced() {
+		return fmt.Errorf("%w: the Jellyfin copy is managed by the Jellyfin library scan", httpx.ErrValidation)
+	}
+	return nil
+}
 
 // JellyfinSynced reports whether the scan owns the jellyfin copy kind — true
 // exactly when a server is configured. Nil-safe for a hand-built test Service.

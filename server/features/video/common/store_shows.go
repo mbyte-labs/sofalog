@@ -442,7 +442,7 @@ ORDER BY e.season_number, e.episode_number`
 // the future while the episode has somehow aired (provider dirt). seasonNumber
 // narrows the check to one season, mirroring the bulk insert's own filter. The
 // service turns a non-zero count with no fallback into a validation error; the
-// store stays error-code-agnostic, matching deleteWatchByID's found-bool shape.
+// store stays error-code-agnostic, matching DeleteWatchByID's found-bool shape.
 func CountEligibleWithoutSeasonDate(ctx context.Context, tx db.Tx, showTMDBID, showID int64, seasonNumber *int, today string) (int64, error) {
 	q := `
 SELECT COUNT(*)

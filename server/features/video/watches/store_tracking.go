@@ -2,8 +2,6 @@ package watches
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 
 	"mbyte.ro/sofalog/db"
 )
@@ -29,28 +27,25 @@ WHERE NOT EXISTS (
 	return n == 1, err
 }
 
-// deleteWatchByID removes ONE row from the watch log and reports what it
-// pointed at, so the caller can recompute the right status. Unlike the
-// watchlist and rating deletes this one is not idempotent: it addresses a
-// specific row rather than a set, and found=false is the caller's 404.
+// deleteOneWatchAt removes ONE of this user's watches of a target at one
+// instant, and reports whether a row went. It is the delete a linked device
+// asks for (D-040): it cannot name a row id, only what the row says. When
+// several rows match — the same target logged twice at one instant — they are
+// indistinguishable, and the lowest id is as good as any.
 //
-// Scoped by user_id as well as id, and not for tidiness: user_watch_history.id
-// is a global sequence, so without it one user could delete another's row.
-//
-// RETURNING gets the existence check and the recompute key in one statement,
-// inside the caller's transaction. It runs on both engines and is already used
-// by the catalog upserts.
-func deleteWatchByID(ctx context.Context, tx db.Tx, userID, watchID int64) (targetType string, targetID int64, found bool, err error) {
+// The inner SELECT picks the row and carries the whole scope; the outer
+// user_id repeats it so no reading of this statement reaches another user's
+// row.
+func deleteOneWatchAt(ctx context.Context, tx db.Tx, userID int64, targetType string, targetID int64, at string) (bool, error) {
 	const q = `
 DELETE FROM user_watch_history
-WHERE id = ? AND user_id = ?
-RETURNING target_type, target_id`
-	err = tx.QueryRow(ctx, q, watchID, userID).Scan(&targetType, &targetID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", 0, false, nil
-	}
+WHERE user_id = ? AND id = (
+    SELECT MIN(id) FROM user_watch_history
+    WHERE user_id = ? AND target_type = ? AND target_id = ? AND watched_at = ?)`
+	res, err := tx.Exec(ctx, q, userID, userID, targetType, targetID, at)
 	if err != nil {
-		return "", 0, false, err
+		return false, err
 	}
-	return targetType, targetID, true, nil
+	n, err := res.RowsAffected()
+	return n == 1, err
 }

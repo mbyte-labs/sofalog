@@ -113,6 +113,46 @@ func SetUserTimezone(t *testing.T, database *db.DB, userID int64, zone string) {
 	}
 }
 
+// TMDBLink is a user's TMDB account link as SeedTMDBLink stores it (D-029,
+// D-036). SessionID is the secret no response may carry; a test seeds a
+// recognisable one and asserts it never appears.
+type TMDBLink struct {
+	Username  string
+	SessionID string
+	Broken    bool
+	SetupDone bool
+	Sync      common.TMDBSyncKinds
+}
+
+// SeedTMDBLink writes a user's link row directly, the way the link callback
+// and the setup would have left it — for tests that only read the link and
+// have no business driving TMDB's approval flow.
+func SeedTMDBLink(t *testing.T, database *db.DB, userID int64, link TMDBLink) {
+	t.Helper()
+	var brokenAt any
+	if link.Broken {
+		brokenAt = "2026-08-17T00:00:00Z"
+	}
+	flag := func(b bool) int {
+		if b {
+			return 1
+		}
+		return 0
+	}
+	err := database.InTx(context.Background(), func(tx db.Tx) error {
+		_, err := tx.Exec(context.Background(), `
+INSERT INTO user_tmdb_accounts (user_id, tmdb_session_id, tmdb_account_id, tmdb_username, linked_at, broken_at,
+    setup_done, sync_ratings, sync_watchlist, sync_favorites)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			userID, link.SessionID, 4242, link.Username, "2026-08-16T00:00:00Z", brokenAt,
+			flag(link.SetupDone), flag(link.Sync.Ratings), flag(link.Sync.Watchlist), flag(link.Sync.Favorites))
+		return err
+	})
+	if err != nil {
+		t.Fatalf("seeding TMDB link: %v", err)
+	}
+}
+
 // LateEveningClock is 2026-08-18 22:30 UTC — still the 18th in UTC and New
 // York, already the 19th in Bucharest (UTC+3 in summer). The one instant the
 // D-038 tests need: where "today" ends depends on whose day it is.

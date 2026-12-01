@@ -1,4 +1,4 @@
-# <img src="docs/logo.svg" alt="" width="36" align="top"> sofalog
+# <img src="docs/logo.svg" alt="" width="36" align="top"> sofalog 
 
 **A tracker for the movies, shows and games you watch and play — as a self-hosted, multi-user
 server and as a standalone Android app.**

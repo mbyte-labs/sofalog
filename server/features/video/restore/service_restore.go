@@ -74,7 +74,7 @@ type TicketBoxFavoriteEntry struct {
 // RestoreJob is one user's restore: its state, how far along it is, and what
 // it has done so far. The report is partial while running and final after.
 type RestoreJob struct {
-	Kind       string          `json:"kind"`  // ticket_box
+	Kind       string          `json:"kind"`  // ticket_box | sofalog_backup
 	State      string          `json:"state"` // running | done | failed
 	StartedAt  string          `json:"started_at"`
 	FinishedAt *string         `json:"finished_at"`
@@ -98,25 +98,29 @@ type RestoreCurrent struct {
 }
 
 type RestoreReport struct {
-	MoviesTotal        int            `json:"movies_total"`
-	ShowsTotal         int            `json:"shows_total"`
-	MoviesMaterialised int            `json:"movies_materialised"`
-	ShowsMaterialised  int            `json:"shows_materialised"`
-	HistoryInserted    int            `json:"history_inserted"`
-	HistoryReplaced    int            `json:"history_replaced"`
-	RatingsUpserted    int            `json:"ratings_upserted"`
-	WatchlistInserted  int            `json:"watchlist_inserted"`
-	FavoritesInserted  int            `json:"favorites_inserted"`
-	SkippedTotal       int            `json:"skipped_total"`
-	SkippedByReason    map[string]int `json:"skipped_by_reason"`
-	Skipped            []RestoreSkip  `json:"skipped"` // the first restoreSkipCap only
+	MoviesTotal        int `json:"movies_total"`
+	ShowsTotal         int `json:"shows_total"`
+	MoviesMaterialised int `json:"movies_materialised"`
+	ShowsMaterialised  int `json:"shows_materialised"`
+	HistoryInserted    int `json:"history_inserted"`
+	HistoryReplaced    int `json:"history_replaced"`
+	RatingsUpserted    int `json:"ratings_upserted"`
+	WatchlistInserted  int `json:"watchlist_inserted"`
+	FavoritesInserted  int `json:"favorites_inserted"`
+	// The two counts only the app's own backup can move (D-040): a Ticket Box
+	// file carries neither copies nor a drop, so they stay 0 for one.
+	CopiesInserted  int            `json:"copies_inserted"`
+	ShowsDropped    int            `json:"shows_dropped"`
+	SkippedTotal    int            `json:"skipped_total"`
+	SkippedByReason map[string]int `json:"skipped_by_reason"`
+	Skipped         []RestoreSkip  `json:"skipped"` // the first restoreSkipCap only
 }
 
 // RestoreSkip names one entry the restore did not take and why. Reason is a
 // stable code the SPA maps to words; Hint narrows an episode_not_found to its
 // likely cause, again as a code — the SPA owns every sentence.
 type RestoreSkip struct {
-	Kind       string `json:"kind"` // history | rating | watchlist | favorite
+	Kind       string `json:"kind"` // history | rating | watchlist | favorite | copy | dropped | title
 	Type       string `json:"type"` // the entry's type as the file gave it
 	TMDBID     *int64 `json:"tmdb_id"`
 	ShowTMDBID *int64 `json:"show_tmdb_id"`
@@ -179,6 +183,29 @@ const (
 )
 
 const (
+	skipUnknownCopyKind = "unknown_copy_kind"
+)
+
+const (
+	skipSeasonNotFound = "season_not_found"
+)
+
+const (
+	// An episode or a season the backup importer could not place, in an entry
+	// stamped within common.NotListedGrace (D-040): more likely TMDB handing
+	// this server an older copy than the phone saw than a position that does
+	// not exist. Not "not found" — the app reads this reason as "upload again
+	// later", where a not-found entry lets it pull and lose the entry.
+	skipNotListedYet = "not_listed_yet"
+)
+
+const (
+	// A `jellyfin` copy in a file, while the library scan owns that kind
+	// (D-033): the server's answer is the scan's, never a file's.
+	skipCopyKindManaged = "copy_kind_managed"
+)
+
+const (
 	hintSpecialsNumbering = "specials_numbering"
 )
 
@@ -219,6 +246,11 @@ const (
 )
 
 const (
+	// The Android app's own backup file, imported for a linked device (D-040).
+	restoreKindSofalogBackup = "sofalog_backup"
+)
+
+const (
 	restoreGroupMovie = "movie"
 )
 
@@ -240,6 +272,21 @@ const (
 
 const (
 	restoreKindFavorite = "favorite"
+)
+
+// The app's own backup carries three more kinds of entry than a Ticket Box
+// file does: an owned copy, a show's drop, and — for a title with no usable
+// id — the title itself.
+const (
+	restoreKindCopy = "copy"
+)
+
+const (
+	restoreKindDropped = "dropped"
+)
+
+const (
+	restoreKindTitle = "title"
 )
 
 const (
@@ -314,21 +361,38 @@ type plannedEpisodeRating struct {
 	rating          plannedRating
 }
 
+type plannedCopy struct {
+	kind, at string
+}
+
+type plannedSeasonCopy struct {
+	season   int
+	kind, at string
+}
+
+// copies, seasonCopies and droppedAt are the app's own backup's (D-040); a
+// Ticket Box file never fills them. title is the file's own label for the
+// group, carried only so a skip can be named before the catalog is.
 type movieGroup struct {
 	tmdbID      int64
+	title       *string
 	watches     []plannedWatch
 	rating      *plannedRating
 	watchlistAt *string
 	favoriteAt  *string
+	copies      []plannedCopy
 }
 
 type showGroup struct {
 	tmdbID         int64
+	title          *string
 	watches        []plannedEpisodeWatch
 	showRating     *plannedRating
 	episodeRatings []plannedEpisodeRating
 	watchlistAt    *string
 	favoriteAt     *string
+	seasonCopies   []plannedSeasonCopy
+	droppedAt      *string
 }
 
 type restorePlan struct {
@@ -353,6 +417,12 @@ func (g *movieGroup) skips(reason string) []RestoreSkip {
 	if g.favoriteAt != nil {
 		out = append(out, RestoreSkip{Kind: restoreKindFavorite, Type: "movie", TMDBID: &id, Reason: reason})
 	}
+	for range g.copies {
+		out = append(out, RestoreSkip{Kind: restoreKindCopy, Type: "movie", TMDBID: &id, Reason: reason})
+	}
+	for i := range out {
+		out[i].Title = g.title
+	}
 	return out
 }
 
@@ -375,6 +445,16 @@ func (g *showGroup) skips(reason string) []RestoreSkip {
 	}
 	if g.favoriteAt != nil {
 		out = append(out, RestoreSkip{Kind: restoreKindFavorite, Type: "show", TMDBID: &id, Reason: reason})
+	}
+	for _, c := range g.seasonCopies {
+		s := c.season
+		out = append(out, RestoreSkip{Kind: restoreKindCopy, Type: "season", ShowTMDBID: &id, Season: &s, Reason: reason})
+	}
+	if g.droppedAt != nil {
+		out = append(out, RestoreSkip{Kind: restoreKindDropped, Type: "show", TMDBID: &id, Reason: reason})
+	}
+	for i := range out {
+		out[i].Title = g.title
 	}
 	return out
 }
@@ -629,7 +709,7 @@ func ValidateTicketBoxDump(d TicketBoxDump, now time.Time) (restorePlan, []Resto
 	return plan, b.skips
 }
 
-// The job runner: one restore per user, in memory, for as long as the process
+// The job runner: one restore per user and kind, in memory, for as long as the process
 // lives. A table would survive a restart, but resuming is the hard part of one
 // — which groups committed, whether a half-materialised show is whole — and
 // replace semantics already make "run it again" the correct recovery. So a
@@ -638,12 +718,21 @@ func ValidateTicketBoxDump(d TicketBoxDump, now time.Time) (restorePlan, []Resto
 
 type restoreRunner struct {
 	mu   sync.Mutex
-	jobs map[int64]*restoreJob
+	jobs map[jobKey]*restoreJob
 	wg   sync.WaitGroup
 }
 
+// jobKey is what a job is kept under. The kind is part of it so each kind has
+// its own status and last report — a backup import must not replace the
+// Ticket Box report its page is still showing — while start refuses across
+// kinds, because both rewrite the same titles.
+type jobKey struct {
+	userID int64
+	kind   string
+}
+
 func newRestoreRunner() *restoreRunner {
-	return &restoreRunner{jobs: map[int64]*restoreJob{}}
+	return &restoreRunner{jobs: map[jobKey]*restoreJob{}}
 }
 
 // restoreJob is the mutable record behind one RestoreJob snapshot. Every field
@@ -655,8 +744,12 @@ type restoreJob struct {
 }
 
 func NewRestoreJob(startedAt time.Time, plan restorePlan, skips []RestoreSkip) *restoreJob {
+	return newJob(restoreKindTicketBox, startedAt, plan, skips)
+}
+
+func newJob(kind string, startedAt time.Time, plan restorePlan, skips []RestoreSkip) *restoreJob {
 	j := &restoreJob{snap: RestoreJob{
-		Kind:      restoreKindTicketBox,
+		Kind:      kind,
 		State:     restoreStateRunning,
 		StartedAt: startedAt.Format(time.RFC3339),
 		Progress:  RestoreProgress{GroupsTotal: len(plan.movies) + len(plan.shows)},
@@ -715,6 +808,14 @@ func (j *restoreJob) finish(state string, at time.Time, jobErr *RestoreError) {
 	})
 }
 
+// kind never changes after the job is built, but it lives in the record, so it
+// is read under the same lock as everything else there.
+func (j *restoreJob) kind() string {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return j.snap.Kind
+}
+
 func (j *restoreJob) running() bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
@@ -751,22 +852,43 @@ func (j *restoreJob) Snapshot() RestoreJob {
 	return out
 }
 
-// start registers a job for the user, refusing while one is still running.
-// A finished job is replaced: the report is the SPA's to have read by then.
+// restoreKinds is every kind of job the runner keeps, for the cross-kind check.
+var restoreKinds = []string{restoreKindTicketBox, restoreKindSofalogBackup}
+
+// start registers a job for the user, refusing while one of ANY kind is still
+// running. A finished job of the same kind is replaced: the report is the
+// client's to have read by then.
 func (r *restoreRunner) start(userID int64, job *restoreJob) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if existing, ok := r.jobs[userID]; ok && existing.running() {
+	if r.runningLocked(userID) {
 		return fmt.Errorf("%w: a restore is already running for this account", httpx.ErrConflict)
 	}
-	r.jobs[userID] = job
+	r.jobs[jobKey{userID, job.kind()}] = job
 	return nil
 }
 
-func (r *restoreRunner) get(userID int64) (*restoreJob, bool) {
+// runningLocked reports whether a job of ANY kind is still running for the
+// user. The caller holds r.mu.
+func (r *restoreRunner) runningLocked(userID int64) bool {
+	for _, kind := range restoreKinds {
+		if existing, ok := r.jobs[jobKey{userID, kind}]; ok && existing.running() {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *restoreRunner) running(userID int64) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	job, ok := r.jobs[userID]
+	return r.runningLocked(userID)
+}
+
+func (r *restoreRunner) get(userID int64, kind string) (*restoreJob, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	job, ok := r.jobs[jobKey{userID, kind}]
 	return job, ok
 }
 
@@ -793,12 +915,21 @@ func (s *Service) StartTicketBoxRestore(ctx context.Context, userID int64, raw j
 	now := s.Now().UTC()
 	plan, skips := ValidateTicketBoxDump(dump, now)
 
+	job := NewRestoreJob(now, plan, skips)
+	return s.launch(ctx, userID, job, func(jobCtx context.Context) {
+		s.RunTicketBoxRestore(jobCtx, userID, plan, job)
+	})
+}
+
+// launch registers a validated job and runs it on its own goroutine, returning
+// its first snapshot. Both kinds of job start here, so the 409, the detached
+// context and the panic guard have one definition.
+func (s *Service) launch(ctx context.Context, userID int64, job *restoreJob, run func(ctx context.Context)) (RestoreJob, error) {
 	// The job outlives the request, so it must not inherit the request's
 	// cancellation — that fires the moment the 202 is written. WithoutCancel
 	// keeps the request's values (the request id in log lines) and drops the
 	// deadline; the runner's own cancel is what shutdown pulls.
 	jobCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	job := NewRestoreJob(now, plan, skips)
 	job.cancel = cancel
 	if err := s.restore.start(userID, job); err != nil {
 		cancel()
@@ -818,7 +949,7 @@ func (s *Service) StartTicketBoxRestore(ctx context.Context, userID int64, raw j
 					&RestoreError{Code: restoreErrInternal, Message: restoreInternalErrMessage})
 			}
 		}()
-		s.RunTicketBoxRestore(jobCtx, userID, plan, job)
+		run(jobCtx)
 	}()
 	return job.Snapshot(), nil
 }
@@ -827,7 +958,7 @@ func (s *Service) StartTicketBoxRestore(ctx context.Context, userID int64, raw j
 // last one's report. ErrNotFound when the user has started none since boot —
 // which is also what a restart leaves behind.
 func (s *Service) TicketBoxRestoreStatus(userID int64) (RestoreJob, error) {
-	job, ok := s.restore.get(userID)
+	job, ok := s.restore.get(userID, restoreKindTicketBox)
 	if !ok {
 		return RestoreJob{}, fmt.Errorf("%w: no restore has been started", httpx.ErrNotFound)
 	}
@@ -845,12 +976,41 @@ func (s *Service) TicketBoxRestoreStatus(userID int64) (RestoreJob, error) {
 // and D-012's aired predicate must not be a day behind by the end. The file's
 // timestamps move watched_at and nothing else.
 func (s *Service) RunTicketBoxRestore(ctx context.Context, userID int64, plan restorePlan, job *restoreJob) {
+	s.runPlan(ctx, userID, plan, job, groupWriters{
+		movie: func(ctx context.Context, movie common.MovieRow, g *movieGroup) error {
+			return s.restoreMovieGroup(ctx, userID, movie, g, job)
+		},
+		show: func(ctx context.Context, show common.ShowRow, _ bool, g *showGroup, _ *common.ProviderBreaker) error {
+			return s.restoreShowGroup(ctx, userID, show, g, job)
+		},
+	})
+}
+
+// groupWriters is what differs between the two kinds of job: how one resolved
+// title's rows are written. A Ticket Box group adds to what the server holds;
+// a backup group replaces it (service_backup.go). The show writer is told
+// whether the show was materialised a moment ago and is handed the run's
+// breaker, because the backup import may fetch one more season.
+type groupWriters struct {
+	movie func(ctx context.Context, movie common.MovieRow, g *movieGroup) error
+	show  func(ctx context.Context, show common.ShowRow, materialised bool, g *showGroup, breaker *common.ProviderBreaker) error
+}
+
+// runPlan is the run both kinds of job share: every group resolved outside any
+// transaction, written by its kind's writer, then reconciled with its artwork.
+func (s *Service) runPlan(ctx context.Context, userID int64, plan restorePlan, job *restoreJob, write groupWriters) {
 	var breaker common.ProviderBreaker
 	fail := func(code, message string) {
 		s.enrichRestoreSkips(ctx, job)
 		job.finish(restoreStateFailed, s.Now().UTC(), &RestoreError{Code: code, Message: message})
 	}
 	internal := func(stage string, err error) {
+		// A shutdown in the middle of a group surfaces as that group's error;
+		// it is still a cancellation, not a fault.
+		if ctx.Err() != nil {
+			fail(restoreErrCancelled, restoreCancelledErrMessage)
+			return
+		}
 		slog.Error("restore: "+stage, "user_id", userID, "err", err)
 		fail(restoreErrInternal, restoreInternalErrMessage)
 	}
@@ -875,7 +1035,7 @@ func (s *Service) RunTicketBoxRestore(ctx context.Context, userID int64, plan re
 		}
 		job.setCurrent(&RestoreCurrent{Type: restoreGroupMovie, TMDBID: g.tmdbID, Title: &movie.Title})
 
-		if err := s.restoreMovieGroup(ctx, userID, movie, g, job); err != nil {
+		if err := write.movie(ctx, movie, g); err != nil {
 			internal("writing movie", err)
 			return
 		}
@@ -906,7 +1066,7 @@ func (s *Service) RunTicketBoxRestore(ctx context.Context, userID int64, plan re
 		}
 		job.setCurrent(&RestoreCurrent{Type: restoreGroupShow, TMDBID: g.tmdbID, Title: &show.Title})
 
-		if err := s.restoreShowGroup(ctx, userID, show, g, job); err != nil {
+		if err := write.show(ctx, show, materialised, g, &breaker); err != nil {
 			internal("writing show", err)
 			return
 		}
@@ -1081,6 +1241,7 @@ func (s *Service) restoreMovieGroup(ctx context.Context, userID int64, movie com
 type episodeResolver struct {
 	ids     map[episodeKey]int64 // position → local id
 	byTMDB  map[int64]episodeKey // TMDB episode id → position, this show only
+	tmdbAt  map[episodeKey]int64 // position → the TMDB episode id listed there
 	seasons map[int][]int        // season → its episode numbers, ascending
 }
 
@@ -1104,6 +1265,7 @@ func (s *Service) newEpisodeResolver(ctx context.Context, showID int64) (episode
 		return episodeResolver{}, err
 	}
 	byTMDB := make(map[int64]episodeKey)
+	tmdbAt := make(map[episodeKey]int64)
 	for _, doc := range docs {
 		var snap restoreSeasonSnapshot
 		// An undecodable snapshot just resolves nothing by id; the position
@@ -1113,7 +1275,9 @@ func (s *Service) newEpisodeResolver(ctx context.Context, showID int64) (episode
 		}
 		for _, e := range snap.Episodes {
 			if e.ID > 0 {
-				byTMDB[e.ID] = episodeKey{doc.SeasonNumber, e.EpisodeNumber}
+				k := episodeKey{doc.SeasonNumber, e.EpisodeNumber}
+				byTMDB[e.ID] = k
+				tmdbAt[k] = e.ID
 			}
 		}
 	}
@@ -1124,7 +1288,7 @@ func (s *Service) newEpisodeResolver(ctx context.Context, showID int64) (episode
 	for _, numbers := range seasons {
 		slices.Sort(numbers)
 	}
-	return episodeResolver{ids: ids, byTMDB: byTMDB, seasons: seasons}, nil
+	return episodeResolver{ids: ids, byTMDB: byTMDB, tmdbAt: tmdbAt, seasons: seasons}, nil
 }
 
 // episodeSkipHint deduces why a position names no episode, from the numbers
@@ -1147,6 +1311,16 @@ func episodeSkipHint(numbers []int, season, episode int) (hint string, last *int
 	return hintNumberingGap, &highest
 }
 
+// notFound is the skip for an entry the resolver could not place, with the
+// hint the show's own numbering suggests.
+func (r episodeResolver) notFound(show common.ShowRow, kind string, season, episode int) RestoreSkip {
+	showID := show.TMDBID
+	hint, last := episodeSkipHint(r.seasons[season], season, episode)
+	return RestoreSkip{Kind: kind, Type: "episode",
+		ShowTMDBID: &showID, Season: &season, Episode: &episode, Reason: common.SkipEpisodeNotFound,
+		Title: &show.Title, Hint: &hint, TMDBLastEpisode: last}
+}
+
 // resolve returns the local episode id for one entry, or false when neither
 // the id nor the position names an episode the show has.
 func (r episodeResolver) resolve(tmdbID *int64, season, episode int) (int64, bool) {
@@ -1159,6 +1333,31 @@ func (r episodeResolver) resolve(tmdbID *int64, season, episode int) (int64, boo
 	}
 	id, ok := r.ids[episodeKey{season, episode}]
 	return id, ok
+}
+
+// settled reports whether an entry resolves without doubt: by its own TMDB id,
+// or by a position where the show's listing names no other episode. An entry
+// that resolves only by a position listed under a DIFFERENT id is one a refresh
+// of that season may still settle — the backup importer asks before it trusts
+// the position (D-040). resolve itself stays lenient: after that refresh, or
+// with no refresh to be had, the position is the fallback it always was.
+func (r episodeResolver) settled(tmdbID *int64, season, episode int) bool {
+	if tmdbID != nil {
+		if k, ok := r.byTMDB[*tmdbID]; ok {
+			if _, ok := r.ids[k]; ok {
+				return true
+			}
+		}
+	}
+	k := episodeKey{season, episode}
+	if _, ok := r.ids[k]; !ok {
+		return false
+	}
+	if tmdbID == nil {
+		return true
+	}
+	listed, known := r.tmdbAt[k]
+	return !known || listed == *tmdbID
 }
 
 // restoreShowGroup is restoreMovieGroup for a show. Episodes are resolved by
@@ -1181,12 +1380,8 @@ func (s *Service) restoreShowGroup(ctx context.Context, userID int64, show commo
 		rating    plannedRating
 	}
 	var skips []RestoreSkip
-	showID := g.tmdbID
 	notFound := func(kind string, season, episode int) {
-		hint, last := episodeSkipHint(resolver.seasons[season], season, episode)
-		skips = append(skips, RestoreSkip{Kind: kind, Type: "episode",
-			ShowTMDBID: &showID, Season: &season, Episode: &episode, Reason: common.SkipEpisodeNotFound,
-			Title: &show.Title, Hint: &hint, TMDBLastEpisode: last})
+		skips = append(skips, resolver.notFound(show, kind, season, episode))
 	}
 	watches := make([]resolvedWatch, 0, len(g.watches))
 	for _, w := range g.watches {

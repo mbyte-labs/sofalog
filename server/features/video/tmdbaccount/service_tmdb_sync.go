@@ -96,13 +96,10 @@ type TMDBLinkStatus struct {
 	Pull      *TMDBPullJob  `json:"pull"`
 }
 
-// TMDBSyncKinds is the three ongoing-sync switches (D-036): whether a local
-// write of that kind queues a push. They govern FUTURE writes only.
-type TMDBSyncKinds struct {
-	Ratings   bool `json:"ratings"`
-	Watchlist bool `json:"watchlist"`
-	Favorites bool `json:"favorites"`
-}
+// TMDBSyncKinds is the three ongoing-sync switches (D-036). The type lives in
+// common beside the link's public reading, which a linked device's
+// configuration read shares (D-040).
+type TMDBSyncKinds = common.TMDBSyncKinds
 
 // The three things the setup can do with one kind (D-036).
 const (
@@ -248,22 +245,24 @@ func (s *Service) UnlinkTMDB(ctx context.Context, userID int64) error {
 }
 
 // TMDBLinkStatus is a pure local read: the username was stored at link time,
-// so this never reaches TMDB.
+// so this never reaches TMDB. The link's own fields come from the one reading
+// common holds (TMDBLinkState), which a linked device's configuration read
+// projects too — the session id is never loaded here.
 func (s *Service) TMDBLinkStatus(ctx context.Context, userID int64) (TMDBLinkStatus, error) {
 	out := TMDBLinkStatus{Configured: s.TMDB != nil && s.TMDB.Configured()}
-	row, err := getTMDBAccount(ctx, s.DB, userID)
-	if errors.Is(err, httpx.ErrNotFound) {
-		return out, nil
-	}
+	link, err := s.TMDBLinkState(ctx, userID)
 	if err != nil {
 		return TMDBLinkStatus{}, err
 	}
+	if !link.Linked {
+		return out, nil
+	}
 	out.Linked = true
-	out.Broken = row.BrokenAt != nil
-	out.Username = &row.Username
-	out.LinkedAt = &row.LinkedAt
-	out.SetupDone = row.SetupDone
-	out.Sync = row.Sync
+	out.Broken = link.Broken
+	out.Username = link.Username
+	out.LinkedAt = link.LinkedAt
+	out.SetupDone = link.SetupDone
+	out.Sync = link.Sync
 	out.Pending, err = countTMDBSyncPending(ctx, s.DB, userID)
 	if err != nil {
 		return TMDBLinkStatus{}, err
@@ -272,7 +271,7 @@ func (s *Service) TMDBLinkStatus(ctx context.Context, userID int64) (TMDBLinkSta
 	// then linked again): its report would only confuse the fresh setup.
 	if job, ok := s.tmdbPull.get(userID); ok {
 		snap := job.snapshot()
-		if snap.StartedAt >= row.LinkedAt {
+		if snap.StartedAt >= *link.LinkedAt {
 			out.Pull = &snap
 		}
 	}

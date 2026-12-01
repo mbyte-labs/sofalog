@@ -50,6 +50,10 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/tokens", h.postToken)
 	mux.HandleFunc("GET /api/v1/auth/tokens", h.getTokens)
 	mux.HandleFunc("DELETE /api/v1/auth/tokens/{id}", h.deleteToken)
+	// Deliberately outside /api/v1/auth/: every path under that prefix answers
+	// an API token 403, and this is the one thing a token may do to a token —
+	// end itself (D-040).
+	mux.HandleFunc("DELETE /api/v1/token", h.deleteOwnToken)
 
 	// Browser-navigation endpoints: these answer with redirects, not JSON.
 	mux.HandleFunc("GET /api/v1/auth/oidc/start", h.getOIDCStart)

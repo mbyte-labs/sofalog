@@ -89,7 +89,7 @@ func TestTokenHandlers(t *testing.T) {
 	}
 
 	// The token authenticates an ordinary API route as its owner.
-	rec = call(h, "GET", "/api/v1/protected", "", "", secret)
+	rec = call(h, "GET", "/api/v1/video/protected", "", "", secret)
 	if rec.Code != http.StatusOK || int64(decodeBody(t, rec)["user_id"].(float64)) != userID {
 		t.Fatalf("bearer on a protected route: %d %s", rec.Code, rec.Body)
 	}
@@ -100,8 +100,72 @@ func TestTokenHandlers(t *testing.T) {
 	if rec := call(h, "DELETE", "/api/v1/auth/tokens/"+id, "", session, ""); rec.Code != http.StatusNotFound {
 		t.Errorf("second revoke: %d, want 404", rec.Code)
 	}
-	if rec := call(h, "GET", "/api/v1/protected", "", "", secret); rec.Code != http.StatusUnauthorized {
+	if rec := call(h, "GET", "/api/v1/video/protected", "", "", secret); rec.Code != http.StatusUnauthorized {
 		t.Errorf("revoked bearer: %d, want 401", rec.Code)
+	}
+}
+
+// DELETE /api/v1/token through the real middleware stack: a token ends itself
+// and only itself, a session is refused, and the /auth/ prefix stays shut.
+func TestDeleteOwnToken(t *testing.T) {
+	t.Parallel()
+	database := testDB(t)
+	userID := seedUserWithPassword(t, database, "mihai@example.test", "hunter2hunter2", false)
+	session := mintSession(t, database, userID)
+	h := chainedMux(t, database)
+
+	mint := func(name string) (secret, id string) {
+		t.Helper()
+		rec := call(h, "POST", "/api/v1/auth/tokens", `{"name":"`+name+`"}`, session, "")
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("mint %s: %d %s", name, rec.Code, rec.Body)
+		}
+		body := decodeBody(t, rec)
+		token := body["token"].(map[string]any)
+		return body["secret"].(string), strconv.FormatInt(int64(token["id"].(float64)), 10)
+	}
+	phone, phoneID := mint("phone")
+	tablet, _ := mint("tablet")
+
+	// No credential is a 401; a session presents no token and is a 403 that
+	// revokes nothing.
+	if rec := call(h, "DELETE", "/api/v1/token", "", "", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("no credential: %d, want 401", rec.Code)
+	}
+	rec := call(h, "DELETE", "/api/v1/token", "", session, "")
+	if rec.Code != http.StatusForbidden || decodeBody(t, rec)["error"].(map[string]any)["code"] != "forbidden" {
+		t.Errorf("session: %d %s, want 403 forbidden", rec.Code, rec.Body)
+	}
+	// A token still cannot revoke by id — not even itself: the prefix is shut.
+	if rec := call(h, "DELETE", "/api/v1/auth/tokens/"+phoneID, "", "", phone); rec.Code != http.StatusForbidden {
+		t.Errorf("bearer on the account route: %d, want 403", rec.Code)
+	}
+	for label, secret := range map[string]string{"phone": phone, "tablet": tablet} {
+		if rec := call(h, "GET", "/api/v1/video/protected", "", "", secret); rec.Code != http.StatusOK {
+			t.Fatalf("%s stopped working before any revoke: %d", label, rec.Code)
+		}
+	}
+
+	// The phone ends itself: no body, and the token is dead at once.
+	rec = call(h, "DELETE", "/api/v1/token", "", "", phone)
+	if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
+		t.Fatalf("self-revoke: %d %q, want 204 with no body", rec.Code, rec.Body)
+	}
+	if rec := call(h, "GET", "/api/v1/video/protected", "", "", phone); rec.Code != http.StatusUnauthorized {
+		t.Errorf("the revoked token on a protected route: %d, want 401", rec.Code)
+	}
+	// A repeat is a 401 from the middleware — "already gone" to the app.
+	if rec := call(h, "DELETE", "/api/v1/token", "", "", phone); rec.Code != http.StatusUnauthorized {
+		t.Errorf("second self-revoke: %d, want 401", rec.Code)
+	}
+
+	// The account's other device is untouched, and the Devices list shows it alone.
+	if rec := call(h, "GET", "/api/v1/video/protected", "", "", tablet); rec.Code != http.StatusOK {
+		t.Errorf("the other device stopped working: %d", rec.Code)
+	}
+	listed := call(h, "GET", "/api/v1/auth/tokens", "", session, "").Body.String()
+	if !strings.Contains(listed, `"name":"tablet"`) || strings.Contains(listed, `"name":"phone"`) {
+		t.Errorf("list after the self-revoke: %s", listed)
 	}
 }
 

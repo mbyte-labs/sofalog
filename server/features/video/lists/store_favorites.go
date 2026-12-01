@@ -7,16 +7,6 @@ import (
 	"mbyte.ro/sofalog/db"
 )
 
-// deleteFavorite removes the target from the user's favorites. Removing an
-// absent row is a no-op, not an error — the operation is idempotent.
-func deleteFavorite(ctx context.Context, tx db.Tx, userID int64, targetType string, targetID int64) error {
-	const q = `
-DELETE FROM user_video_favorites
-WHERE user_id = ? AND target_type = ? AND target_id = ?`
-	_, err := tx.Exec(ctx, q, userID, targetType, targetID)
-	return err
-}
-
 // favoritesFilter is one page of the favorites list: watchlistFilter without
 // the matching-users intersection, which is a watchlist-only feature (D-028).
 type favoritesFilter struct {

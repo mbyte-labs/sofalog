@@ -23,18 +23,9 @@ import (
 // there by the time either of these runs — which is why both address the show
 // by its local id, never a tmdb_id, and why no path here can 503.
 
-// DropResult is the answer to a drop or an un-drop. Changed says whether the
-// stored status actually moved, so a repeat of either operation is honest about
-// having done nothing — the WatchlistAdd created=false shape.
-//
-// Show carries the state AFTER the write, and it is the reason the un-drop
-// answers with a body at all: releasing a drop recomputes from the log, and
-// whether that lands on 'watched', 'watching' or no row at all is not something
-// the client can derive (D-010 — the label is the server's to state).
-type DropResult struct {
-	Changed bool             `json:"changed"`
-	Show    common.TrackShow `json:"show"`
-}
+// DropResult is the answer to a drop or an un-drop; the type lives in common
+// because devicesync replays commands through both (D-040).
+type DropResult = common.DropResult
 
 // parseShowPathID validates the {id} both drop routes carry. Not
 // ParsePathTarget: that one exists for the polymorphic (target_type, target_id)
@@ -63,7 +54,11 @@ func parseShowPathID(showID string) (int64, error) {
 //
 // Nothing is materialised and no artwork is synced, because nothing was
 // downloaded: this never leaves the local database.
-func (s *Service) DropShow(ctx context.Context, userID int64, showID string) (DropResult, error) {
+//
+// opts is empty for every caller but the device command batch (D-040), whose
+// instant becomes the drop's — the state row's updated_at, and nothing else.
+func (s *Service) DropShow(ctx context.Context, userID int64, showID string, opts ...common.WriteOption) (DropResult, error) {
+	o := common.ResolveWriteOptions(opts)
 	id, err := parseShowPathID(showID)
 	if err != nil {
 		return DropResult{}, err
@@ -95,8 +90,11 @@ func (s *Service) DropShow(ctx context.Context, userID int64, showID string) (Dr
 
 	var changed bool
 	err = s.DB.InTx(ctx, func(tx db.Tx) error {
+		if txErr := o.Begin(ctx, tx); txErr != nil {
+			return txErr
+		}
 		var txErr error
-		changed, txErr = common.SetShowDropped(ctx, tx, userID, show.ID, now)
+		changed, txErr = common.SetShowDropped(ctx, tx, userID, show.ID, o.Stamp(now))
 		return txErr
 	})
 	if err != nil {
@@ -114,7 +112,11 @@ func (s *Service) DropShow(ctx context.Context, userID int64, showID string) (Dr
 // success that changed nothing, and it deliberately skips the recompute — this
 // operation may only ever release the drop, never rewrite a status the user did
 // not set.
-func (s *Service) UndropShow(ctx context.Context, userID int64, showID string) (DropResult, error) {
+//
+// opts is empty for every caller but the device command batch (D-040). An
+// un-drop writes no dated row of its own, so only the hook is used.
+func (s *Service) UndropShow(ctx context.Context, userID int64, showID string, opts ...common.WriteOption) (DropResult, error) {
+	o := common.ResolveWriteOptions(opts)
 	id, err := parseShowPathID(showID)
 	if err != nil {
 		return DropResult{}, err
@@ -134,6 +136,9 @@ func (s *Service) UndropShow(ctx context.Context, userID int64, showID string) (
 
 	var changed bool
 	err = s.DB.InTx(ctx, func(tx db.Tx) error {
+		if txErr := o.Begin(ctx, tx); txErr != nil {
+			return txErr
+		}
 		var txErr error
 		changed, txErr = common.ClearShowDropped(ctx, tx, userID, show.ID, now)
 		if txErr != nil || !changed {

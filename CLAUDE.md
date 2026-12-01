@@ -167,7 +167,8 @@ mirrors what the household's Jellyfin server holds. Six rules hold it:
 - **The scan owns the kind while a server is configured.** `CopiesFor` / `SeasonCopiesFor` in
   `common/service_jellyfin.go` are what every details projection calls: the user's own kinds, a hand-set
   `jellyfin` row dropped, the scan's answer merged in (`MergeJellyfin` is the one rule).
-  `assertAllowedKind` is a Service method now and refuses `jellyfin` with a 422 when synced, on
+  `AssertAllowedCopyKind` is a `Core` method (the copies writes and the device command batch both
+  apply it, D-040) and refuses `jellyfin` with a 422 when synced, on
   add and remove, movie/season/show scopes alike. Unconfigured, nothing here runs and the label
   works exactly as before.
 - **`jellyfin_synced` (bool) rides `MovieDetails`, `ShowDetails`, `SeasonDetails` and
@@ -813,32 +814,60 @@ a backup file is the safety net) or **linked**, where the server is the source o
 to the local database plus an **outbox of commands** (client-generated id, TMDB-addressed targets),
 and each time it comes on screen the app **pushes the outbox, then replaces its user state with
 the server's full snapshot** — it never merges, and nothing on the wire is a local id. Pairing is
-an API token shown as a QR code on a SPA Devices page. **The linked protocol is settled in D-040
-and not built**; fourteen rules hold it:
+an API token shown as a QR code on a SPA Devices page. **The linked protocol is settled in D-040;
+its server half is built (phase 2, below) and the app's half is not**; fifteen rules hold it:
 
 - **Push on every foreground and shortly after each write while on screen; pull on foreground
   only.** Still no background work. **Push and pull never overlap**, and a command acknowledged
   after the snapshot in hand was fetched is kept until that apply has written its title, then
   re-applied on top like a queued one — or a stale snapshot would erase a mark just made.
-- **Every command that writes a dated row carries an instant, never "now"** (bulk `now` is sent
-  as `fixed`): marks, and also ratings, watchlist / favorite adds, copies and drops, through an
+- **A bulk mark is not a command.** The app sends one `watch` per episode it marked, each with
+  that episode's own instant. A rule-shaped command ("every aired episode") would be judged by
+  the server's catalog and the server's today, not the phone's, and the snapshot would then
+  rewrite the phone to match; do not add a `watchBulk` type. **A show-wide copy is the same
+  rule**: one `copyAdd` / `copyRemove` per season the app wrote — `show` is not a target of
+  those two types, because the web's show scope fans out over the seasons the *server* holds.
+- **Every command that writes a dated row carries an instant, never "now"**: marks, and also ratings, watchlist / favorite adds, copies and drops, through an
   **optional instant on the service functions that only the batch passes**. It moves the row's
   own timestamp and nothing else, and is a label, never a comparison — arrival order decides.
 - **On the batch path an instant up to ten minutes ahead of the server's clock is accepted as
-  sent** — never clamped. Every other route keeps the 422 on a future `watched_at`.
+  sent** — never clamped. Every other route keeps the 422 on a future `watched_at`. **Further
+  ahead, up to two days, the command is a retry (`clock_ahead`), never a refusal**: a phone's
+  fast clock must not cost a write, so it waits in the outbox and applies as sent once the
+  server's clock passes its instant (`commandClockAheadLimit`). Only past two days — a wrong
+  date — is it refused.
 - **A watch is deleted by title + `watched_at`**: one matching row goes, none is "already
   applied".
 - **Each command answers applied / already applied / refused / retry / unsupported.** A retry
   (TMDB down while materialising) holds back later commands **on the same title**, not the
   batch. **Unsupported** is an unknown command type: it stays queued and the app says the server
   needs updating — never refused, which would drop the write. A TMDB 404 is refused, not a retry.
+  **A failure nobody planned for is a retry too (`internal`), never a 500 for the batch**: the
+  app sends oldest first, so a 500 would be sent again unchanged and block everything behind it.
+- **No command applies while a file import runs for that user** — a Ticket Box restore or a
+  backup upload. Every command not already settled is a retry (`import_running`): the import
+  makes a title's state the file's when it reaches that title, and the file predates the
+  command, so applied to a title the job has not reached the write would be erased — and,
+  acknowledged, would then leave the phone at the next snapshot.
 - **An episode the server does not hold makes it refresh that one season once** and resolve
-  again, on the batch path only (applied / retry on an outage / refused if still unknown). Every
-  other caller's 404 for an unknown episode number stands.
+  again, on the batch path (applied / retry on an outage / still unknown: retry
+  `not_listed_yet` while the command's instant is under a day old, refused after — TMDB does not
+  hand every caller the same copy at the same moment, and a refusal drops the write) and in the
+  backup-file importer (skipped and reported if still unknown; a file has no retry). Every other
+  caller's 404 for an unknown episode number stands. **"Does not hold" includes a position the server lists under a
+  different TMDB id** than the one named: the position fallback is strict until that season is
+  current in the request (refreshed, or the show just materialised) and lenient after — the
+  snapshot names an episode by the row's id, so a stale one would move the watch on the phone.
 - **The batch is bounded**: the app sends at most 100 commands per request; the server starts no
-  new TMDB fetch after 20 seconds of a request and answers such commands retry.
-- **Applied command ids live in a per-user table** (a new migration), written **in the same
-  transaction as the command's effect**, pruned after 90 days by the hourly tick.
+  new TMDB fetch after 20 seconds of a request and answers such commands retry. **A fetch already
+  started outlives its request** (two-minute cap): a show is written in one transaction after its
+  last season, so one cancelled with a caller that gave up would keep nothing and be started over
+  at every sync, blocking the queue behind it.
+- **Settled command ids live in a per-user table** (`user_sync_commands`, migration `0004`),
+  written **in the same transaction as the command's effect**, pruned after 90 days by the
+  hourly tick. **A refused command and one that changed nothing are recorded too**: judged again
+  on a replayed batch, either could come out differently once a later command of that batch had
+  run. Retry and unsupported are never recorded.
 - **The snapshot is user state only, in the backup file's shape** — no settings, no catalog,
   nothing derived. **Its revision is a hash of the snapshot**, opaque to the app; an unchanged
   one answers with no body. Never a counter every writer must bump.
@@ -849,7 +878,7 @@ and not built**; fourteen rules hold it:
 - **A configuration read** returns the server's TMDB link for the user (state, username, setup
   done, the three sync switches — `GET /video/tmdb/link`'s fields), the server's
   **OMDb key** (the one key a client is ever handed), the user's effective time zone, the watch
-  region and the **protocol version**. **It answers a device token only**, never a session. Zone
+  region, whether the Jellyfin scan owns the `jellyfin` copy kind, the **protocol version**, and the **server's own clock** (`serverTime`, UTC) — the app compares it with the phone's and warns on a difference of more than a few minutes. **It answers a device token only**, never a session. Zone
   and region are read-only on a linked device.
 - **A server on plain `http://` is accepted, with a one-time confirm at pairing** that names the
   risk (the never-expiring token crosses the network unencrypted). Cleartext is permitted
@@ -866,8 +895,16 @@ and not built**; fourteen rules hold it:
   route. The app's own backup file is uploaded to a **server-side importer** — a job in the
   Ticket Box restore's shape, file-wins-per-title, never queueing a TMDB removal — which is also
   what linking's **"upload"** uses: never a run of commands, which would double every watch both
-  sides hold. Restoring a backup on the device is disabled while linked. **Unlinking revokes the
-  app's own token** through a route outside `/auth` that deletes the presenting token only.
+  sides hold. **A job that ends `done` is not a complete upload**: with any
+  `movie_unavailable`, `show_unavailable`, `provider_unavailable` or `not_listed_yet` skip in
+  its report the app uploads again later instead of pulling, or the snapshot drops what the
+  server never received.
+  **The app does not start an upload while its clock and `serverTime` differ by more than the
+  ten-minute tolerance**: a file entry stamped ahead of the server is skipped
+  (`future_timestamp`) and, the file winning per title, reads as absent. Restoring a backup on the device is
+  disabled while linked. **Unlinking revokes the
+  app's own token** through a route outside `/auth` that deletes the presenting token only
+  (`DELETE /api/v1/token`).
 
  The Up Next / status / aired / upcoming / stats rules exist in
 Go **and** Kotlin and are held together by shared JSON fixtures both test suites run: change a
@@ -935,16 +972,25 @@ phases — standalone app, then the server side (tokens, `episodes.tmdb_id`, sna
 batch, backup-file importer, token self-revoke), then linking. **Phase 2's first piece is built: `episodes.tmdb_id`** (migration `0003`),
 nullable and deliberately **not unique** — a second UNIQUE would fail the refresh upsert on a TMDB
 renumber, so `upsertEpisodes` releases an id from its old position instead, and every reader
-scopes by `show_id` (`GetEpisodeByShowTMDBID`). Existing rows are filled at startup by
-`Core.BackfillEpisodeTMDBIDs` out of the stored season documents — in Go, never in the migration,
-because JSON extraction is not portable SQL. Nothing reads the column yet. **Phase 2's second
+scopes by `show_id` (`GetEpisodeByShowTMDBID`). **There is no backfill**: `upsertEpisodes` writes
+the id with every season it stores, and a row written before the column existed holds NULL until
+its season is next refreshed (the startup pass that filled such rows was removed — nothing was
+released without the column; `0003`'s own comment still names it, because an applied migration
+is never edited). The snapshot emits it and the command batch
+resolves by it; the two file imports still resolve through the stored season documents
+(`episodeResolver`). **Phase 2's second
 piece is built too: API tokens** (`server/auth/*_tokens.go`, the baseline's `api_tokens` table —
 no migration). `POST` / `GET /auth/tokens` and `DELETE /auth/tokens/{id}` mint, list and revoke
 the signed-in user's own; the secret (`sfl_` + 32 random bytes) is returned once and only its
-SHA-256 is stored. `auth.Sessions` resolves `Authorization: Bearer …` before the cookie and
-**never falls back to it**, and **a token-authenticated request is a 403 on every
+SHA-256 is stored. `auth.Sessions` resolves `Authorization: Bearer sfl_…` before the cookie and
+**never falls back to it** — while a bearer credential WITHOUT the `sfl_` prefix is not a token
+request at all (`bearerToken`): a reverse proxy may forward its own, so it is ignored as if the
+header were absent, never answered 401 — and **a token-authenticated request is a 403 on every
 `/api/v1/auth/` path** — one prefix, no exceptions, so a token cannot mint, list or revoke tokens
-or touch the account. Tokens never expire, survive a password change, and die with the account
+or touch the account. **Beyond that a token reaches the video API only**: `tokenMayReach` in
+`auth/middleware.go` is an allow-list — `/api/v1/video/`, `/api/v1/health`, `/api/v1/token` —
+and every other `/api/` path is a 403, so a route added outside video (the games component) is
+closed to tokens until it is put on the list. Tokens never expire, survive a password change, and die with the account
 (cascade). **The Devices page is built too** (`features/auth/DevicesPage.svelte`, route
 `settings/devices`, a section on `SettingsPage.svelte`): the user's devices with their last use, a
 two-step Revoke, and a mint whose answer is shown **once** as a QR code plus the same two values
@@ -952,8 +998,189 @@ as text. The code holds `{"sofalog":1,"url":"<BASE_URL>","token":"sfl_…"}` —
 deliberately not a `sofalog://` link — and the `url` is the mint's additive **`base_url`**, which
 the handler takes from `BASE_URL`, never from the request or `document.baseURI`. The secret lives
 only in that component's state. `features/auth/qr.js` is the ONE importer of `qrcode-generator`
-and is itself imported lazily, like `stats/chartjs.js`. The snapshot, the configuration read, the
-command batch, the backup-file importer and the token's self-revoke are not built. **Phase 1's first slice is built** (Room database, TMDB client, Up Next,
+and is itself imported lazily, like `stats/chartjs.js`. **Phase 2's third piece is built too:
+the snapshot** — `GET /video/sync/snapshot` in `features/video/devicesync` (not `sync`, which
+would shadow the stdlib; the linked protocol's routes share the `/video/sync/` prefix). It
+answers `{revision, movies, shows}`: the two lists are the backup file's title groups
+(`common/backup.go`, **camelCase** like the file and unlike the rest of `/api/v1`; inside a
+title absent means not there, never null or `[]`), read in **one read transaction**
+(`db.ReadTx`) and folded by the pure `foldSnapshot`, the Kotlin `buildBackup`'s twin — change
+one, change the other and `fixtures/video-rules/backup-document.json`. The revision is a
+SHA-256 of the two lists as served, so nothing has to bump it and undoing a write returns to
+the earlier value; the app sends it back as **`?revision=` and a match is a 204** with no body
+(any other value, malformed included, is answered in full — never a 422). It carries no status
+but the drop, no season rating, no `show` / `episode` copy, nothing whose target is gone, and
+**no `jellyfin` copy while the scan owns that kind** (D-033). A pure local read: never a
+provider call, never a 503; it answers a session as well as a token. **Phase 2's fourth piece
+is built too: the command batch** — `POST /video/sync/commands`, also in `devicesync`, the
+fifteen rules above made code. Seven things hold it:
+
+- **A command is replayed through the web's own write function**, never a copy of its rules:
+  `MarkWatched`, `DropShow` / `UndropShow`, `Rate` / `RatingRemove`,
+  `WatchlistAdd` / `Remove`, `FavoriteAdd` / `Remove`, `CopyAdd` / `Remove`, plus
+  `watches.DeleteWatchAt` (delete one watch by target + instant — the batch's only caller, no
+  route). **Not `BulkMarkWatched`**, which takes no options: a bulk mark arrives as per-episode
+  `watch` commands. devicesync may not import those packages (D-037), so `devicesync/service.go` declares
+  four small interfaces over `common` types (`WatchWriter`, `RatingWriter`, `ListWriter`,
+  `CopyWriter`) and **`video.go` hands the four feature services in**. The request and result
+  structs both sides name (`WatchParams`, `RateParams`, `CopyParams`, and their results) live
+  in `common/service_writes.go` — the bulk mark's sit there with them — and each owning package
+  keeps an alias.
+- **Every one of those writes takes `opts ...common.WriteOption`**, empty for every caller but
+  the batch: `WriteAt` (the device's instant, on the row's own timestamp and nothing else — the
+  recompute and the TMDB outbox row keep the real clock), `WriteFutureTolerance` (ten minutes,
+  stored as sent), `WriteInTx` (a hook run as the FIRST statement of the write's own
+  transaction — where the command id is recorded) and `WriteDeferAssets` (the write skips its
+  `SyncTargetAssets`; the batch reconciles each title it tracked something on **once**, when the
+  request ends — `syncTouched` — because a bulk mark is a command per episode of one show). A new
+  write a command replays must call `o.Begin(ctx, tx)` first in its transaction, or its id is
+  recorded apart from its effect, and must guard its asset sync with `o.DeferAssets`.
+- **The batch resolves TMDB ids to local ids itself, then calls the writer by `target_id`**, so
+  the writer never fetches and every TMDB decision is in `devicesync/service_commands.go`:
+  `ResolveRestoreMovie` / `materialiseShow` with one `ProviderBreaker` per request, the
+  20-second budget (`mayFetch`), a 404 refused, an outage a retry, and one `RefreshSeason` per
+  (show, season) per request for an episode **or a season** the server does not hold — a season
+  TMDB answers 404 for counts as asked. A season or an episode still unknown after that is a
+  retry (`not_listed_yet`) while the command's `at` is within `common.NotListedGrace` (a day),
+  refused after. `findPart`'s `strict` is the stale-position rule above;
+  `locateLocal` never passes it. **Those three fetches run under `fetchContext`** — the
+  request's values without its cancellation, capped by `commandFetchTimeout` — so a caller that
+  stops waiting still leaves the title in the catalog; every local read and the write itself
+  stay on the request's own context. **A show the server does not hold is fetched whole BEFORE
+  it is written** (`Core.FetchWholeShow`, then `WriteFetchedShow` — `MaterialiseShow`'s two
+  halves, split for this one caller): a command about a season or an episode TMDB does not list,
+  past its grace, is refused with nothing written, because a refused command must not leave a
+  title nothing references. `FetchedShow.ListsSeason` / `ListsEpisode` are "what `findPart` would
+  resolve once written"; a command still within its grace keeps its show, so the retry costs one
+  season — which is the one case left open: refused only after waiting out its grace, it leaves
+  that show unreferenced. The unwritten fetch is kept for the request (`batchRun.unwritten`).
+  **The movie's lookup runs on the request's context and returns any error but "not here"**:
+  `ResolveRestoreMovie` repeats it on the detached one, where a request already gone would go on
+  to fetch, past the budget check. A type
+  that only removes (`commandKinds`' `adds` false) never calls TMDB: what the server does not
+  hold has nothing to remove and is answered already applied — except `drop`, refused.
+- **The check order is the protocol**: a settled id is answered from its record; then nothing
+  new applies while an import runs for the user (`ImportGate` — `restore.Service`, handed in by
+  `video.go` like the writers; asked per command, and the retry holds its title like any other);
+  then a held title waits; then an unknown type is `unsupported`. Only then is anything validated — and
+  **all of it before the target is located**: `checkPayload` refuses a `rate`'s rating and a
+  `copyAdd`'s kind by the writers' own rules (`common.AssertRatingInRange`,
+  `Core.AssertAllowedCopyKind`), because locating an untracked title fetches it and writes its
+  catalog rows, and a command refused only by the writer would leave a title nothing references.
+- **An error no rule names is that command's `retry` (`internal`)**, logged with its cause in
+  `ApplyCommands`, never recorded, its title held back; the rest of the batch applies. Only a
+  cancelled request is returned as an error.
+- **Commands are decoded one by one and leniently** (`[]json.RawMessage`), so a newer app's
+  extra field never fails the batch; the request as a whole is refused (422) only for more than
+  100 commands, a command with no usable `id` or no `type` (answered unsupported it would stay
+  queued for good), or an `id` used twice. **The envelope is lenient too**: the handler takes the
+  body raw and decodes it without `httpx.DecodeJSON`'s unknown-field rule, or one field a newer
+  app added beside `commands` would be a 400 at every push. **A command that cannot be read (a
+  field of the wrong JSON type) keeps the fields that did decode**, so it still names its title:
+  it waits behind a held title, and holds its own back when it is answered unsupported. **A
+  target that cannot be read counts as both the movie and the show of that `tmdbId`**
+  (`Command.titles`, the hold's key; `title` is for a validated command only).
+- **The wire is camelCase like the snapshot's** — `id`, `type`, `target` (movie | show | season
+  | episode), `tmdbId` (the movie's, else the SHOW's), `season`, `episode`, `episodeTmdbId`,
+  `at`, and the type's own `rating` / `kind`. A `watch` carries no rating: the app queues a
+  `rate` beside it. The answer is `{results:[{id, status, reason?, message?}]}`, always a 200 for a
+  well-formed batch. `fixtures/video-rules/sync-commands.json` holds one command of every type;
+  the Kotlin outbox joins it in phase 3.
+- **It answers a session as well as a token**, like the snapshot, and is never a 503.
+
+**Phase 2's fifth piece is built too: the configuration read** — `GET /video/sync/config`, also
+in `devicesync`. It answers
+`{protocolVersion, timezone, serverTime, watchRegion, omdbApiKey, jellyfinSynced, tmdbLink}`,
+camelCase, every field always present and null where there is none (settings, not log — the
+backup file's "absent means not there" does not apply here). Six things hold it:
+
+- **A session is a 403, refused before anything is read.** `auth.Sessions` stamps the presenting
+  token's id on the request (`httpx.WithTokenID`, bearer branch only), the handler passes
+  `httpx.TokenIDFrom(ctx) != 0` and `Service.Config` returns `ErrForbidden` without it. It is
+  the one route that answers a token **only** — the mirror image of a token on `/api/v1/auth/`.
+- **The link has one reading, in `common`.** `Core.TMDBLinkState` (`common/store_tmdb_sync.go`)
+  is what this route **and** `tmdbaccount`'s `TMDBLinkStatus` project, so the two cannot describe
+  a link differently; `TMDBSyncKinds` lives in `common` with an alias in `tmdbaccount`. Its query
+  **never selects `tmdb_session_id`**. A field added to one projection belongs in the reading.
+- **`timezone` is `ClockFor(...).Zone`** — the zone the server measures that user's day in
+  (D-038), not a second computation of the fallback. **`serverTime` is that same reading's
+  `Now`**, so a test's fixed clock is what the fixture holds.
+- **`provider.OMDb.APIKey()` has this route as its only caller.** Never log it, never put it in
+  an error or any other response; the answer is sent `Cache-Control: no-store`.
+- **`jellyfinSynced` is `Core.JellyfinSynced()`** (D-033): while true the snapshot carries no
+  `jellyfin` copy and a `copyAdd` / `copyRemove` of that kind is refused, so the app shows the
+  kind as not the user's to set.
+- **`ProtocolVersion` (1) is raised when a command type or a snapshot field is added.** The app
+  reads the configuration on every foreground sync, not once at pairing.
+
+`fixtures/video-rules/sync-config.json` holds the served document for each link state
+(`config_fixtures_test.go`); the Kotlin parser joins it in phase 3. Tests that only read a link
+seed it with `videotest.SeedTMDBLink`.
+
+**Phase 2's sixth piece is built too: the token's self-revoke** — `DELETE /api/v1/token`,
+registered by `auth` as its **one route outside `/api/v1/auth/`** (the prefix still answers a
+token 403 without exception; `accountAPIPrefix` has no carve-out and must not gain one). Three
+things hold it:
+
+- **It takes no id.** `Service.RevokePresentedToken` ends the token whose id the middleware
+  stamped (`httpx.TokenIDFrom`), so no other token — the same account's or another's — is in
+  reach. Zero means a session, which presents none: `ErrForbidden`, a 403.
+- **It revokes as the web's Revoke does** — it calls `RevokeToken`, so `revoked_at` is stamped
+  and the row kept. Never a second revoke rule, never a hard delete.
+- **It never answers 404.** A token revoked from the web between the middleware's check and the
+  handler is still a 204; a plain repeat is the middleware's 401.
+
+**Phase 2's seventh and last piece is built too: the backup-file importer** —
+`POST` / `GET /video/sync/backup`, in package **`restore`** (it is that package's runner and
+job; only the route sits under the linked protocol's prefix). The body is the app's backup file
+(`sofalog-backup`, version 1), the answer a `RestoreJob` of `kind` `sofalog_backup`. Eight
+things hold it:
+
+- **The file wins per title, and the write is a diff.** Every title the file names has its
+  whole state made the file's — watches, ratings, both lists with the file's dates, copies, the
+  drop, including the removal of what the file lacks; a title it does not name is untouched.
+  Each title's rows are read **in the transaction that changes them** (`store_backup.go`) and
+  only what differs is written: a watch the server already holds at that instant stays the same
+  row (its id and its `watch_type`), so the same file twice writes nothing. Never delete-all
+  then insert-all, and never recompute a status when the log did not change.
+- **The reader is not `common.Backup*`.** Those are the snapshot's writer structs with plain
+  ints; `SofalogBackup` in `service_backup_file.go` has pointer fields, so an absent `season`
+  is a skipped entry, never Specials. `ValidateSofalogBackup` is the Kotlin
+  `validateSofalogBackup` rule for rule; both run `fixtures/video-rules/backup-restore.json` —
+  change one, change the fixture and the other.
+- **A refused entry reads as absent**, as on the device: one bad rating beside good watches
+  removes the stored rating. Only a title with no entry at all is left alone.
+- **TMDB hears of what is new or changed, and never of a removal.** `applyRating` queues a
+  rating when the server had none or another **value**; `applyListed` queues a list row only
+  when it was not there. There is no `"delete"` call in the importer, and there must not be.
+- **The drop is stamped by `StampShowDropped`** in `common/status.go` — the one upsert of
+  `dropped`, taking the file's instant, called only here. The order is release
+  (`ClearShowDropped`, when the file has no `droppedAt`) → recompute (only if the log changed or
+  the release moved the row) → stamp. `SetShowDropped` stays the user command's UPDATE.
+- **A season the server does not hold is refreshed once** (`resolveShowGroup`), under the run's
+  breaker and never for a show materialised a moment ago; an entry still unknown is skipped
+  (`episode_not_found` / `season_not_found`), the rest of the title written. **A season TMDB
+  could not be asked about** — the refresh failed on an outage, or the breaker was already
+  open — skips its unplaced entries as `provider_unavailable` instead, never as not found: that
+  reason is what tells the app to upload again rather than pull. **An entry TMDB was asked
+  about and did not list is `not_listed_yet` while its own instant is under a day old**
+  (`common.NotListedGrace`, the batch's rule and the batch's day; `skipNotListedYet`) — the
+  app reads it the same way — and not found only after. A season
+  where an entry's position is listed under a different TMDB id (`episodeResolver.settled`) is
+  refreshed too; after that refresh, or with TMDB down, the position is accepted — it never
+  skips an entry.
+- **`jellyfin` copies are the scan's while it owns that kind** (D-033): `withoutManagedCopies`
+  turns a file's into `copy_kind_managed` skips and `applyCopies` leaves stored ones alone.
+  Validation runs against `now + 10 min` (`backupFutureTolerance`), the batch's allowance.
+- **The runner keeps one job per (user, kind) and refuses across kinds.** A backup import and a
+  Ticket Box restore each have their own status route and last report, and neither starts while
+  the other runs for that user. `runPlan` is the loop both share; `groupWriters` is the one
+  place they differ.
+
+The store primitives the importer shares moved to `common` and are exported there:
+`DeleteVideoRating`, `DeleteWatchlist`, `DeleteFavorite`, `InsertCopy`, `DeleteCopy`,
+`DeleteWatchByID`, and the `CopyKinds` list. **Phase 2 is complete; phase 3 (linking) is not
+built.** **Phase 1's first slice is built** (Room database, TMDB client, Up Next,
 search, movie/show/season/episode pages, marking and bulk marking, watch removal; the movie and show
 pages are at parity with the web's — rating, watchlist, favorite, copies, streaming, cast, media,
 similar, and for a show the season grid, drop / un-drop and the bulk mark's rewatch and
@@ -978,10 +1205,14 @@ asking first, like a Go module or an npm package.
   `go-backend` skill.)
 - **A component is split into one Go package per feature** (D-037): `features/video/upnext`,
   `…/upcoming`, `…/history`, `…/watches`, `…/ratings`, `…/lists`, `…/copies`, `…/jellyfin`,
-  `…/details`, `…/people`, `…/discover`, `…/media`, `…/restore`, `…/tmdbaccount`, `…/refresh`.
+  `…/details`, `…/people`, `…/discover`, `…/media`, `…/restore`, `…/tmdbaccount`, `…/refresh`,
+  `…/stats`, `…/imdb`, `…/devicesync`.
   **A feature package imports only `video/common`** (plus shared infrastructure) — **never a
   sibling feature**; anything two features need moves into `common`. `/verify` greps for it.
   Only test files may import a sibling (to set up state through another feature's service).
+  The one feature that needs other features' BEHAVIOUR rather than their data is `devicesync`,
+  whose command batch replays writes owned by four of them: it declares interfaces over `common`
+  types and `video.go` passes the services in — still no sibling import.
 - `video/common` holds what features share: the `Core` struct (the dependencies — `DB`, `TMDB`,
   `Now`, … — plus server-wide settings) whose methods are the shared catalog operations
   (tracking gate, snapshot refresh, asset sync), the catalog stores, `common/status.go`, the
@@ -1172,8 +1403,8 @@ asking first, like a Go module or an npm package.
 - Sessions are server-side rows in `sessions` + an HTTP-only `SameSite=Lax` cookie. Passwords are
   **argon2id**. No JWTs. **API tokens** (D-040) are the one other credential: opaque bearer
   secrets of which only the SHA-256 is stored, never logged and never in a response after the
-  mint, and refused on every `/api/v1/auth/` route (a token revokes itself through a route
-  outside that prefix — D-040, not built).
+  mint, good for the video API only, and refused on every `/api/v1/auth/` route (a token revokes
+  itself through a route outside that prefix, `DELETE /api/v1/token` — D-040).
 - **The email is the identity** (`users.email`, `NOT NULL UNIQUE`) — there is no `username` column.
   `display_name` is an optional, **non-unique** label; an empty one falls back to the email's local
   part in the client (D-019). Email is also what an OIDC sign-in matches on, so a sign-in with no

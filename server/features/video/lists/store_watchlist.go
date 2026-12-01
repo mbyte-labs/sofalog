@@ -9,16 +9,6 @@ import (
 	"mbyte.ro/sofalog/db"
 )
 
-// deleteWatchlist removes the target from the user's watchlist. Removing an
-// absent row is a no-op, not an error — the operation is idempotent.
-func deleteWatchlist(ctx context.Context, tx db.Tx, userID int64, targetType string, targetID int64) error {
-	const q = `
-DELETE FROM user_video_watchlist
-WHERE user_id = ? AND target_type = ? AND target_id = ?`
-	_, err := tx.Exec(ctx, q, userID, targetType, targetID)
-	return err
-}
-
 // watchlistTarget is one row of the ordered, paged watchlist: which target it
 // names and when it was listed. The catalog snapshot and this user's private
 // state for it are read per target afterwards, by Service.Watchlist.

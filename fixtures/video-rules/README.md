@@ -29,9 +29,48 @@ are the cases **both** test suites run, so a rule changed on one side fails the 
   `want_cards` is the clients' fold into cards (and an episode's `title` / `type` feed only that),
   so the Go runner ignores it. Titles stay ASCII: SQL and Kotlin case-fold differently beyond it.
 
+- `backup-document.json` — the backup document's fold (D-040): the flat rows of a user's state
+  in (each already joined to its title's TMDB id), the `movies` and `shows` title groups out,
+  compared as JSON. The server's device snapshot and the app's backup file are the same document
+  for the same rows: titles by TMDB id, episodes by position, watches oldest first, copies by
+  kind, and a field with nothing to say left out — never `null`, never `[]` (only the two
+  top-level lists are always named, which the Kotlin runner allows for).
+
+- `backup-restore.json` — reading a backup file back (D-040), on the device and in the server's
+  backup-file importer: which documents are a backup at all (`files`: each `file` with the
+  `refused` code it earns — `not_json` | `format` | `version` | `shape` — or none), and which
+  entries of one are skipped (`validate`: kind, type and reason, in order) with the title groups
+  that remain, each with the number of entries it carries. `copy_kinds` is the kinds both sides
+  know; each runner also asserts it is its own list. Cases stay clear of what the two JSON
+  decoders judge differently — a `null` where a list belongs is a refused file in Kotlin and an
+  empty list in Go.
+
+- `sync-commands.json` — the command batch's wire shape (D-040): the commands a linked app
+  queues and `POST /video/sync/commands` reads. Each case is one `command` as sent, with
+  `supported` (the server knows its `type`) and `valid` (its envelope is well-formed, so it goes
+  on to be located and written). There is at least one valid command of every type, so a field
+  renamed on either side fails the other. There is no bulk type: the app sends a bulk mark as
+  one `watch` per episode it marked, and the `watchBulk` case is there as a type the server does
+  not know. A show-wide copy is likewise one `copyAdd` / `copyRemove` per season, and the two
+  `show`-target copy cases are there as envelopes the server refuses. What only the write itself can refuse — a rating out of
+  range, an unknown copy kind, an instant too far ahead — is not here: it depends on the server.
+
+- `sync-config.json` — the configuration read's wire shape (D-040): for each state a user's
+  TMDB link can be in, the `document` `GET /video/sync/config` serves. A case's `zone` (the
+  user's own; absent = the server default, UTC in the tests), `omdbKey` (absent = the server has
+  none), `jellyfin` (true = the server's library scan owns the `jellyfin` copy kind) and `link`
+  (absent = not linked) are what the Go runner seeds; the Kotlin side parses
+  each `document`. `watchRegion` is the test servers' `US`, and `serverTime` their fixed clock.
+
 Every case is evaluated with `today` as the user's day. Go: `status_fixtures_test.go` in
 `video/common` and `fixtures_test.go` in `video/upnext`. Kotlin: `RuleFixturesTest`. The TMDB and
 Ticket Box cases: `rule_fixtures_test.go` in `video/tmdbaccount` and `ticketbox_fixtures_test.go`
 in `video/restore`; Kotlin: `TmdbSyncTest` and `TicketBoxRestoreTest`. The Stats cases:
 `stats_fixtures_test.go` in `video/stats`; Kotlin: `StatsFixturesTest`. The upcoming cases:
-`upcoming_fixtures_test.go` in `video/upcoming`; Kotlin: `UpcomingFixturesTest`.
+`upcoming_fixtures_test.go` in `video/upcoming`; Kotlin: `UpcomingFixturesTest`. The backup
+document cases: `snapshot_fixtures_test.go` in `video/devicesync`; Kotlin: `BackupFixturesTest`. The
+backup-restore cases: `backup_fixtures_test.go` in `video/restore`; Kotlin:
+`BackupRestoreFixturesTest`. The
+command cases: `command_fixtures_test.go` in `video/devicesync`; the Kotlin side joins when the
+app's outbox is built (D-040, phase 3). The configuration cases: `config_fixtures_test.go` in
+`video/devicesync`; the Kotlin side joins with linking, likewise.

@@ -165,6 +165,7 @@ CREATE INDEX idx_seasons_show ON seasons(show_id, season_number);
 -- deliberately NOT UNIQUE — a second UNIQUE would turn a TMDB renumber from a
 -- silent re-point into a failing refresh upsert. upsertEpisodes releases an id
 -- from its old position instead; every reader also scopes by show_id.
+-- Nothing backfills it: the writer stores it with every season it writes.
 -- No metadata_json either: an episode's score, vote count and episode_type are
 -- read out of its SEASON's snapshot.
 CREATE TABLE episodes (

@@ -12,7 +12,13 @@ servers:
 # Every operation requires a credential — the session cookie or an API token —
 # unless it opts out with `security: []`; the server enforces the same
 # fail-closed rule. The account operations under /auth name `sessionCookie`
-# alone: an API token is refused there with a 403.
+# alone: an API token is refused there with a 403 — as it is on every path
+# outside /video, /health and /token, the allow-list a token is held to (no
+# such operation exists yet; one added later must name `sessionCookie` alone
+# until it is put on that list). One operation is the mirror
+# image and names `bearerToken` alone — `GET /video/sync/config`, which hands
+# a paired device the server's OMDb key and refuses a session with a 403. So
+# does `DELETE /token`, where a token ends itself: a session presents none.
 security:
   - sessionCookie: []
   - bearerToken: []
@@ -715,7 +721,8 @@ paths:
         bypass).
 
 
-        SESSION ONLY: a token cannot revoke a token, itself included (403).
+        SESSION ONLY: a token cannot revoke a token here, itself included
+        (403). A token ends itself with `DELETE /token`.
       parameters:
         - name: id
           in: path
@@ -738,6 +745,42 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /token:
+    delete:
+      operationId: revokeOwnToken
+      summary: Revoke the API token this request presents
+      description: >
+        The one thing an API token may do to a token: end itself (D-040). It
+        is what the Android app calls when it unlinks from the server, and any
+        other token client may use it the same way. The token revoked is the
+        one in the `Authorization` header — the operation takes no id and no
+        body, so it can reach no other token, not even another of the same
+        account. It is revoked at once and exactly as `DELETE /auth/tokens/{id}`
+        revokes one: the device leaves the account's list, and the next
+        request carrying the token is a 401 — including a repeat of this one.
+
+
+        It lives outside `/auth` on purpose: every operation under that prefix
+        answers a token 403, without exception. **Answers an API token only**
+        — a session cookie presents no token and is refused with a 403; a
+        signed-in user revokes a device with `DELETE /auth/tokens/{id}`.
+      security:
+        - bearerToken: []
+      responses:
+        "204":
+          description: The presented token was revoked.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: >
+            The request came with a session cookie, not an API token (code
+            `forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /video/up-next:
     get:
       operationId: getUpNext
@@ -2593,6 +2636,319 @@ paths:
         "422":
           $ref: "#/components/responses/ValidationError"
 
+  /video/sync/snapshot:
+    get:
+      operationId: getSyncSnapshot
+      summary: The user's whole video state, for a linked device
+      description: >
+        Everything this user has recorded about movies and shows — watch
+        history, ratings, watchlist, favorites, dropped shows and hand-set
+        owned copies — grouped per title and addressed by TMDB id, in the
+        Android app's backup-file shape (D-040). A linked device replaces its
+        own state with it; it never merges. User state only: no catalog data,
+        no artwork, no settings and nothing derived — a show's status is not
+        sent (only the drop is), the device rebuilds it from the log.
+        `revision` is a hash of the snapshot and opaque to the caller: send
+        back the one last applied and an unchanged snapshot answers 204 with
+        no body. A value that matches nothing — absent, stale or malformed —
+        is answered in full, never refused. While the Jellyfin library scan
+        owns the `jellyfin` copy kind (`jellyfin_synced` on the details views)
+        that kind is left out: the scan's answer is a fact about the server,
+        not user state. A pure local read — never a provider call, never a
+        503, and never another user's state. Answers a session as well as an
+        API token.
+      parameters:
+        - name: revision
+          in: query
+          description: >
+            The revision of the snapshot the caller already holds. Opaque:
+            compare it for equality and nothing else.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The snapshot; the caller's revision was not the current one.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VideoSnapshot"
+        "204":
+          description: Nothing changed since `revision`; no body.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /video/sync/config:
+    get:
+      operationId: getSyncConfig
+      summary: The server's settings a linked device follows
+      description: >
+        The second read of the linked Android app (D-040), fetched with each
+        foreground sync beside the snapshot. It carries what is setting rather
+        than log: the protocol version this server speaks, the zone it
+        measures this user's day in (D-038), the watch region (D-022), the
+        server's OMDb key (D-042) and the state of the user's TMDB account
+        link (D-029, D-036) — the fields `GET /video/tmdb/link` answers, out
+        of the same reading. The zone and the region are read-only on a linked
+        device; the three link switches are changed with
+        `PUT /video/tmdb/link/sync`, which a token reaches.
+
+
+        **Answers an API token only.** This is the one operation that hands a
+        provider key to a client, so a session cookie — a browser — is refused
+        with a 403 before anything is read. The response is sent
+        `Cache-Control: no-store`. Any paired device of any account can read
+        the server's OMDb key; no other key and no TMDB session ever leaves
+        the server. A pure local read — never a provider call, never a 503,
+        and never another user's settings.
+      security:
+        - bearerToken: []
+      responses:
+        "200":
+          description: The configuration.
+          headers:
+            Cache-Control:
+              description: Always `no-store` — the body carries a key.
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncConfig"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: >
+            The request came with a session cookie, not an API token (code
+            `forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /video/sync/commands:
+    post:
+      operationId: postSyncCommands
+      summary: Replay a linked device's queued writes, in order
+      description: >
+        The push half of the linked Android app (D-040). The app writes to its
+        own database first and queues each write as a command; this replays
+        the queue in the order sent, each command through the same service
+        function the matching route here calls — so the tracking gate, the
+        validation and the status recompute are the ones every other caller
+        gets, and a write the server mirrors to the user's TMDB account
+        (D-029) is mirrored for a command too. Nothing merges: the server
+        applies what it is sent, and the app then replaces its state with
+        `GET /video/sync/snapshot`.
+
+
+        A well-formed batch is always a 200 with one result per command, in
+        the order sent. `applied` and `alreadyApplied` leave the app's queue.
+        `refused` leaves it too — the app drops the command and tells the user.
+        `retry` and `unsupported` stay queued, and **hold back their title**:
+        every later command of the same request on the same movie or show is
+        answered `retry` (`held_back`), so order is kept where it matters and
+        the rest of the batch is still applied. That holds for a command the
+        server cannot read too (a field of the wrong JSON type): its `target`
+        and `tmdbId` still name its title, and with a `target` the server
+        cannot read, the movie and the show of that `tmdbId` are both held.
+        **While a file import runs for the user** — `POST /video/sync/backup`
+        or `POST /video/restore/ticket-box` — every command not already
+        settled is answered `retry` (`import_running`): the import replaces
+        each title's state with the file's as it reaches it, and would erase
+        a command applied to a title it had not reached. A command the server fails on
+        in a way no rule names is answered `retry` (`internal`) the same way —
+        never a 500 for the request, which would be sent again unchanged and
+        keep everything queued behind that command from applying.
+
+
+        Every settled command — applied, already applied or refused — is
+        recorded by its `id`, in the same transaction as its effect, for 90
+        days. A batch sent again after a lost response therefore runs nothing
+        twice: each command is answered from its record. `retry` and
+        `unsupported` are never recorded.
+
+
+        A title the server does not hold is brought into the library the way
+        any tracking action does, which is the one place this route can call
+        TMDB. TMDB unreachable is a `retry`, never a 503; a title TMDB answers
+        404 for is `refused`. A `rate` or `copyAdd` the write would refuse for
+        its `rating` or its `kind` is refused before the title is looked for,
+        so it never calls TMDB and brings nothing into the library. An episode
+        the server's season snapshot predates
+        — one it does not hold, or one named by an id the server lists another
+        episode under at that position — makes it refresh that one season once
+        and look again. A season or an episode still unknown after that is
+        answered `retry` (`not_listed_yet`) while the command's `at` is less
+        than 24 hours old — TMDB may be handing the server an older copy than
+        the device saw — and `refused` (`not_found`) after; refused for a show
+        the server did not hold, it brings nothing into the library. Once a request
+        has run for 20 seconds it starts no new TMDB call: a command that
+        needs one is answered `retry` (`time_budget`), the others still apply.
+        A fetch already started is finished even when the caller stops
+        waiting, so the same batch sent again finds the title in the library
+        instead of starting the fetch over.
+
+
+        Send at most 100 commands per request. Field names are camelCase, like
+        the snapshot's. Answers a session as well as an API token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SyncCommandBatch"
+      responses:
+        "200":
+          description: One result per command, in the order sent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncCommandResults"
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          description: >
+            The request is wrong as a whole and nothing was applied: more than
+            100 commands, a command without a usable `id` or without a `type`,
+            or an `id` used twice in one request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /video/sync/backup:
+    post:
+      operationId: startBackupImport
+      summary: Import the Android app's own backup file, for a linked device
+      description: >
+        Takes the Android app's backup file — `"format": "sofalog-backup"`,
+        `schemaVersion` 1, the document `GET /video/sync/snapshot` serves under
+        an envelope — and makes the caller's state match it, **title by
+        title** (D-040). It is what a device sends when it links and chooses to
+        upload what it holds, and how a linked device restores a backup. It is
+        a file and not a run of commands because a dated watch always inserts:
+        a library both sides already hold would come out doubled, where a file
+        that wins per title converges.
+
+
+        **The file wins, per title.** Every movie and show the file names has
+        its whole state replaced by the file's: watch history, ratings, the
+        watchlist and favorite rows with the file's dates, owned copies, and
+        for a show the drop — including the removal of what the file lacks.
+        A title the file does not name is untouched. The replace is a diff:
+        a watch the server already holds at that instant stays the same row,
+        and the same file twice writes nothing. A show's status is never
+        taken from the file; it is rebuilt from the episode watches, and
+        `droppedAt` is then stamped with its own instant. A title with no
+        entry the import can take is left alone, like a title the file does
+        not name; within a title that has some, an entry that was refused
+        reads as absent.
+
+
+        Titles not yet in the catalog are materialised from TMDB the way every
+        tracking write materialises them (D-015). The device fetches TMDB
+        itself, so it can hold an episode this server does not yet: a season
+        with such an entry is refreshed once and the entry tried again.
+        Episodes are found by their own `tmdbId` first and by position as the
+        fallback.
+
+
+        **What reaches the user's TMDB account** (D-029) is what the import
+        adds or changes, under that user's own sync switches: a rating that is
+        new or has another value, a watchlist or favorite row that was not
+        there. A rating or a listing the file lacks is removed here and is
+        **never** removed on TMDB.
+
+
+        The request validates the file synchronously and answers 202 with the
+        job's first snapshot; poll the GET for progress and the report.
+        Entries the import cannot take are **skipped and reported, never a
+        failure**, with the Ticket Box restore's vocabulary and four more
+        reasons: `unknown_copy_kind`, `season_not_found`, `not_listed_yet`
+        (below), and `copy_kind_managed` — a `jellyfin` copy while the
+        Jellyfin library scan owns that kind (D-033), whose stored rows the
+        import also leaves alone. An instant up to ten minutes ahead of the server's clock is
+        accepted as sent, since a phone's clock stamped it; later ones are
+        skipped as `future_timestamp`. After three consecutive provider
+        outages the run stops asking TMDB.
+
+
+        **A job that ends `done` did not necessarily receive everything.** A
+        title TMDB could not be reached for is skipped as `movie_unavailable`
+        or `show_unavailable`, or as `provider_unavailable` once the run has
+        stopped asking; a held show's season that could not be refreshed has
+        its unplaced entries skipped as `provider_unavailable` too, never as
+        `episode_not_found` / `season_not_found`. And an episode or a season
+        TMDB was asked about and did not list is skipped as `not_listed_yet`
+        while the entry's own instant is less than 24 hours old — TMDB may
+        not have given this server the copy the device saw — and as not found
+        only after. A client that replaces its state with the snapshot
+        afterwards should upload again later when the report holds any of
+        those four reasons.
+
+
+        One job per user at a time, **across both kinds**: a start while this
+        user's Ticket Box restore runs is a 409 too. The job lives in server
+        memory; a restart forgets it, the titles it had committed stay, and
+        sending the file again converges. The body cap is 32 MiB. Answers a
+        session as well as an API token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SofalogBackup"
+      responses:
+        "202":
+          description: >
+            The file was accepted and the import started. The body is the
+            job's first snapshot, `kind` `sofalog_backup`; its
+            `report.skipped` already lists what validation refused.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestoreJob"
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          description: >
+            The body is JSON but not a backup this server reads: another
+            format (a Ticket Box export goes to its own route), a version
+            other than 1, or a field version 1 does not define. Nothing was
+            started.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      operationId: getBackupImport
+      summary: This user's running or most recent backup import
+      description: >
+        The poll target while an import runs, and the report afterwards. A
+        finished job stays readable until the same user starts another
+        backup import; the Ticket Box restore keeps its own under its own
+        route. 404 when this user has started none since the server booted —
+        which is also what a restart leaves behind. Answers a session as well
+        as an API token.
+      responses:
+        "200":
+          description: The job's current snapshot, `kind` `sofalog_backup`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestoreJob"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /video/jellyfin:
     get:
       operationId: getJellyfinStatus
@@ -2758,8 +3114,9 @@ paths:
         items already in the catalog still import.
 
 
-        One job per user at a time (a second start while one runs is a 409).
-        The job lives in server memory: a restart forgets it, the groups it had
+        One job per user at a time (a second start while one runs is a 409 —
+        and so is a start while this user's backup-file import,
+        `POST /video/sync/backup`, runs). The job lives in server memory: a restart forgets it, the groups it had
         committed stay, and re-running the same file converges on the same end
         state. The body cap is 32 MiB, well above any real export.
       requestBody:
@@ -5153,13 +5510,17 @@ components:
         done. `report` counts what has landed so far while `running` and is
         final once `done` or `failed`. `error` is set only when `failed` —
         `cancelled` when the server shut down mid-run, `internal` otherwise;
-        the groups committed before that stay committed.
+        the groups committed before that stay committed. Two routes answer
+        this shape, each with its own `kind`.
       type: object
       required: [kind, state, started_at, finished_at, progress, report, error]
       properties:
         kind:
           type: string
-          enum: [ticket_box]
+          enum: [ticket_box, sofalog_backup]
+          description: >
+            `ticket_box` from `/video/restore/ticket-box`, `sofalog_backup`
+            from `/video/sync/backup`. A route only ever answers its own.
         state:
           type: string
           enum: [running, done, failed]
@@ -5213,12 +5574,14 @@ components:
         What the import did. `history_replaced` is the number of this user's
         pre-existing watch rows removed to make way for the file's.
         `skipped` lists the first 200 refusals only; `skipped_total` and
-        `skipped_by_reason` always count every one.
+        `skipped_by_reason` always count every one. A `sofalog_backup` job
+        counts rows it actually wrote: a row the server already held as the
+        file states it is counted nowhere.
       type: object
       required:
         [movies_total, shows_total, movies_materialised, shows_materialised,
          history_inserted, history_replaced, ratings_upserted, watchlist_inserted,
-         favorites_inserted,
+         favorites_inserted, copies_inserted, shows_dropped,
          skipped_total, skipped_by_reason, skipped]
       properties:
         movies_total:
@@ -5244,6 +5607,16 @@ components:
         favorites_inserted:
           type: integer
           description: New favorite rows only; an item already favorited keeps its `added_at`.
+        copies_inserted:
+          type: integer
+          description: >
+            Owned copies the title did not hold before. Always 0 for a
+            `ticket_box` job, whose file carries none.
+        shows_dropped:
+          type: integer
+          description: >
+            Shows whose drop the file's `droppedAt` set or re-dated. Always 0
+            for a `ticket_box` job.
         skipped_total:
           type: integer
         skipped_by_reason:
@@ -5264,10 +5637,18 @@ components:
       properties:
         kind:
           type: string
-          enum: [history, rating, watchlist, favorite]
+          enum: [history, rating, watchlist, favorite, copy, dropped, title]
+          description: >
+            What kind of entry it was. `copy`, `dropped` and `title` come
+            from a `sofalog_backup` job only: an owned copy, a show's
+            `droppedAt`, and a title with no usable TMDB id (one skip for the
+            whole title).
         type:
           type: string
-          description: The entry's `type` as the file gave it.
+          description: >
+            The entry's `type` as a Ticket Box file gave it; for a
+            `sofalog_backup` job, what the entry belongs to — `movie`,
+            `show`, `season` (a season copy) or `episode`.
         tmdb_id:
           type: [integer, "null"]
           format: int64
@@ -5296,12 +5677,17 @@ components:
             - show_unavailable
             - provider_unavailable
             - episode_not_found
+            - unknown_copy_kind
+            - season_not_found
+            - not_listed_yet
+            - copy_kind_managed
         title:
           type: [string, "null"]
           description: >
             The movie's title, or for a show, season or episode entry the
             show's, when sofalog's catalog holds it; filled when the job
-            finishes. Null for an item TMDB never gave sofalog.
+            finishes. Null for an item TMDB never gave sofalog — except in a
+            `sofalog_backup` job, where the file's own `title` stands in.
         hint:
           type: [string, "null"]
           enum: [specials_numbering, season_missing, past_season_end, numbering_gap, null]
@@ -6958,6 +7344,444 @@ components:
           description: >
             Optional human label, used on setup and user creation and ignored
             on login. At most 64 characters. Not unique.
+    VideoSnapshot:
+      description: >
+        One user's whole video state (D-040). `movies` and `shows` are always
+        present and hold only titles the user has some state for, ordered by
+        TMDB id. Inside a title, an absent field means "not there" — the
+        document carries no nulls and no empty lists — and the field names are
+        camelCase, unlike the rest of this API, because this is the Android
+        app's backup-file shape.
+      type: object
+      required: [revision, movies, shows]
+      properties:
+        revision:
+          type: string
+          description: >
+            A hash of `movies` and `shows`. Opaque — the server may change how
+            it is computed without notice; compare for equality only.
+          example: 9f2c1d0e6a7b4c58a3f1e2d4b6c8a0e1f3d5b7c9a1e3f5d7b9c1a3e5f7d9b1c3
+        movies:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupMovie"
+        shows:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupShow"
+    SyncConfig:
+      description: >
+        The server's settings a linked device follows (D-040). camelCase like
+        the rest of the linked protocol. Every field is always present; null
+        says "none".
+      type: object
+      required: [protocolVersion, timezone, serverTime, watchRegion, omdbApiKey, jellyfinSynced, tmdbLink]
+      properties:
+        protocolVersion:
+          type: integer
+          description: >
+            The version of the linked protocol this server speaks. Starts at 1
+            and is raised when a command type or a snapshot field is added, so
+            a newer app can say that the server needs updating.
+          example: 1
+        timezone:
+          type: string
+          description: >
+            The IANA zone the server measures this user's day in (D-038):
+            their own, else `DEFAULT_TIMEZONE`. Set on the web; a linked
+            device measures its day in it and cannot change it.
+          example: Europe/Bucharest
+        serverTime:
+          type: string
+          format: date-time
+          description: >
+            The server's clock at the moment of this answer, RFC3339 UTC. A
+            device compares it with its own clock and warns the user when the
+            two differ by more than a few minutes: a command stamped more than
+            ten minutes ahead of the server waits as `clock_ahead`, and a
+            backup-file entry stamped that far ahead is skipped.
+          example: "2026-08-18T12:00:00Z"
+        watchRegion:
+          type: string
+          description: >
+            `TMDB_WATCH_REGION` — the ISO-3166-1 alpha-2 country whose "where
+            to watch" listing is shown (D-022).
+          example: RO
+        omdbApiKey:
+          type: [string, "null"]
+          description: >
+            The server's OMDb key (D-042), or null when it has none. The one
+            key a client is ever handed. Keep it in encrypted storage, never
+            log it, and delete it on unlinking.
+        jellyfinSynced:
+          type: boolean
+          description: >
+            True while the server's Jellyfin library scan owns the `jellyfin`
+            copy kind (D-033). The snapshot then carries no copy of that kind
+            and a `copyAdd` or `copyRemove` of it is refused, so the device
+            shows the kind as not the user's to set.
+        tmdbLink:
+          $ref: "#/components/schemas/SyncConfigTMDBLink"
+    SyncConfigTMDBLink:
+      description: >
+        The server's TMDB account link for this user — `TMDBLinkStatus`'s own
+        fields, in this protocol's casing. With no link every flag is false
+        and `username` is null.
+      type: object
+      required: [linked, broken, username, setupDone, sync]
+      properties:
+        linked:
+          type: boolean
+        broken:
+          type: boolean
+          description: >
+            TMDB refused the stored session: the link is kept so the account
+            can be named, and nothing is mirrored until the user links again
+            on the web.
+        username:
+          type: [string, "null"]
+          description: The TMDB account's name; null when not linked.
+        setupDone:
+          type: boolean
+          description: >
+            Whether the one-time setup after linking has finished (D-036). The
+            switches are offered only for a working link whose setup is done.
+        sync:
+          type: object
+          description: The three "keep in sync" switches (D-036); all false when not linked.
+          required: [ratings, watchlist, favorites]
+          properties:
+            ratings:
+              type: boolean
+            watchlist:
+              type: boolean
+            favorites:
+              type: boolean
+    SyncCommandBatch:
+      description: >
+        The body of `POST /video/sync/commands` — a linked device's queued
+        writes, oldest first. A top-level field the server does not know is
+        ignored, like an unknown field of a command: a newer app's request is
+        never refused for it.
+      type: object
+      properties:
+        commands:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/SyncCommand"
+    SyncCommand:
+      description: >
+        One queued write (D-040). Nothing in it is a local id: a movie and a
+        show are their TMDB id, a season its number, an episode its own TMDB
+        id with its position as the fallback. A field the server does not
+        know is ignored, so a newer app's command is never failed for it.
+      type: object
+      required: [id, type, target, tmdbId]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >
+            Generated by the app, unique per user. The server answers by it
+            and remembers it, so a command sent twice runs once.
+        type:
+          type: string
+          description: >
+            What to do. `watch` logs one viewing of a movie or an episode at
+            `at`. There is no bulk mark: the app sends one as a `watch` per
+            episode it marked, each with that episode's own instant, because
+            "every aired episode" replayed here would be judged by the
+            server's catalog and the server's today rather than the phone's.
+            `watchDelete` removes ONE watch of the target
+            whose `watched_at` is `at`. `rate` / `unrate` set and clear a
+            rating (movie, show or episode). `watchlistAdd` /
+            `watchlistRemove` and `favoriteAdd` / `favoriteRemove` take a
+            movie or a show. `copyAdd` / `copyRemove` take a movie or a season
+            and a `kind` — never a show: a show-wide copy is sent as one
+            command per season the device wrote, for the reason a bulk mark is
+            sent per episode. `drop` /
+            `undrop` take a show. Any other value is answered `unsupported`,
+            never refused.
+          enum:
+            - watch
+            - watchDelete
+            - rate
+            - unrate
+            - watchlistAdd
+            - watchlistRemove
+            - favoriteAdd
+            - favoriteRemove
+            - copyAdd
+            - copyRemove
+            - drop
+            - undrop
+        target:
+          type: string
+          enum: [movie, show, season, episode]
+          description: What the write is about. Each `type` takes only some of these.
+        tmdbId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: The movie's TMDB id; for a show, season or episode target, the SHOW's.
+        season:
+          type: integer
+          minimum: 0
+          description: Required for a season or an episode target. 0 is Specials.
+        episode:
+          type: integer
+          minimum: 0
+          description: Required for an episode target.
+        episodeTmdbId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: >
+            The episode's own TMDB id, when the app knows it. Tried before the
+            position — TMDB renumbers, and the id is what survives. When the
+            server lists that position under a different id, it refreshes the
+            season once before it accepts the position.
+        at:
+          type: string
+          format: date-time
+          description: >
+            The instant the device stamped. Required on every command that
+            writes a dated row (`watch`, `rate`, `watchlistAdd`,
+            `favoriteAdd`, `copyAdd`, `drop`), where it becomes that row's own
+            timestamp and nothing else. For `watchDelete` it names the watch
+            to remove. Up to ten minutes ahead of the server's clock is
+            accepted and stored as sent. Further ahead, up to two days, the
+            command is answered `retry` (`clock_ahead`) and applies as sent
+            once the server's clock has passed the instant; more than two
+            days ahead is refused.
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 10
+          description: "`rate` only."
+        kind:
+          type: string
+          enum: [jellyfin, dvd, bluray, uhd, physical, digital]
+          description: >
+            `copyAdd` and `copyRemove` only. `jellyfin` is refused while the
+            Jellyfin library scan owns that kind (D-033).
+    SyncCommandResults:
+      description: The answer to a command batch.
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          description: One per command, in the order they were sent.
+          items:
+            $ref: "#/components/schemas/SyncCommandResult"
+    SyncCommandResult:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+          description: The command's own `id`.
+        status:
+          type: string
+          enum: [applied, alreadyApplied, refused, retry, unsupported]
+          description: >
+            `applied`: done. `alreadyApplied`: nothing left to do — settled by
+            an earlier request, or already true. `refused`: will never apply;
+            drop it and tell the user. `retry`: keep it queued and send it
+            again. `unsupported`: this server does not know the `type`; keep
+            it queued — the server needs updating.
+        reason:
+          type: string
+          enum: [validation, not_found, conflict, provider_unavailable, time_budget, held_back, clock_ahead, not_listed_yet, import_running, internal]
+          description: >
+            Present for `refused` (`validation`, `not_found`, `conflict`) and
+            `retry` (`provider_unavailable`: TMDB could not be reached;
+            `time_budget`: the request had run 20 seconds; `held_back`: an
+            earlier command of this request on the same title was answered
+            `retry` or `unsupported`; `clock_ahead`: the command's `at` is
+            more than ten minutes ahead of the server's clock — the device's
+            clock runs fast, or the server's slow — and it will apply once
+            that instant has passed; `not_listed_yet`: the season or episode
+            is not in what TMDB gave the server, and the command's `at` is
+            less than 24 hours old — it applies once TMDB lists it, and is
+            `refused` once that day has passed; `import_running`: a file
+            import is running for this user, and nothing applies until it
+            ends; `internal`: the server failed
+            on this command in a way it has no rule for — its log has the
+            cause). A client treats a retry reason it does not know as a
+            plain retry.
+        message:
+          type: string
+          description: Present for `refused` — human-readable, for the app to show.
+    SofalogBackup:
+      description: >
+        The Android app's backup file (D-040): the title groups of
+        `VideoSnapshot` under an envelope that says what the file is. The
+        decode is strict — a field version 1 does not define is a 422 naming
+        it — but lenient about what a title holds: `movies` and `shows` may
+        be absent, and an entry field that is missing, null or invalid makes
+        that one entry a skipped entry in the report rather than a refused
+        file. `exportedAt` and `appVersion` are accepted and not read.
+      type: object
+      required: [format, schemaVersion]
+      properties:
+        format:
+          type: string
+          enum: [sofalog-backup]
+        schemaVersion:
+          type: integer
+          enum: [1]
+        exportedAt:
+          type: [string, "null"]
+          format: date-time
+        appVersion:
+          type: [string, "null"]
+        movies:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupMovie"
+        shows:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupShow"
+    BackupRating:
+      description: A rating and the instant it was last set.
+      type: object
+      required: [value, at]
+      properties:
+        value:
+          type: integer
+          minimum: 1
+          maximum: 10
+        at:
+          type: string
+          format: date-time
+    BackupCopy:
+      description: One owned copy of a movie.
+      type: object
+      required: [kind, addedAt]
+      properties:
+        kind:
+          type: string
+          enum: [jellyfin, dvd, bluray, uhd, physical, digital]
+        addedAt:
+          type: string
+          format: date-time
+    BackupSeasonCopy:
+      description: >
+        One owned copy of a season, by season number — a show is owned per
+        season (D-021). Season 0 is Specials.
+      type: object
+      required: [season, kind, addedAt]
+      properties:
+        season:
+          type: integer
+          minimum: 0
+        kind:
+          type: string
+          enum: [jellyfin, dvd, bluray, uhd, physical, digital]
+        addedAt:
+          type: string
+          format: date-time
+    BackupMovie:
+      description: One movie's whole user state.
+      type: object
+      required: [tmdbId, title]
+      properties:
+        tmdbId:
+          type: integer
+          format: int64
+        title:
+          type: string
+          description: For a human reader and a report; nothing resolves by it.
+        watches:
+          type: array
+          description: >
+            One instant per watch, oldest first. A rewatch is another entry,
+            and two watches at the same instant are two equal entries.
+          items:
+            type: string
+            format: date-time
+        rating:
+          $ref: "#/components/schemas/BackupRating"
+        watchlistAt:
+          type: string
+          format: date-time
+          description: When it joined the watchlist; absent when it is not on it.
+        favoriteAt:
+          type: string
+          format: date-time
+          description: When it became a favorite; absent when it is not one.
+        copies:
+          type: array
+          description: Ordered by kind.
+          items:
+            $ref: "#/components/schemas/BackupCopy"
+    BackupEpisode:
+      description: >
+        One episode's watches and rating; listed only when it has either. It
+        is named twice: by its own TMDB id when the catalog holds one, and
+        always by its position. TMDB renumbers, so a reader resolves by
+        `tmdbId` first and by `season` + `episode` as the fallback.
+      type: object
+      required: [season, episode]
+      properties:
+        tmdbId:
+          type: integer
+          format: int64
+        season:
+          type: integer
+          minimum: 0
+          description: 0 is Specials.
+        episode:
+          type: integer
+          minimum: 0
+        watches:
+          type: array
+          description: One instant per watch, oldest first.
+          items:
+            type: string
+            format: date-time
+        rating:
+          $ref: "#/components/schemas/BackupRating"
+    BackupShow:
+      description: >
+        One show's whole user state. `droppedAt` is the one status that
+        travels; every other status is rebuilt from the episode watches.
+      type: object
+      required: [tmdbId, title]
+      properties:
+        tmdbId:
+          type: integer
+          format: int64
+        title:
+          type: string
+          description: For a human reader and a report; nothing resolves by it.
+        rating:
+          $ref: "#/components/schemas/BackupRating"
+        watchlistAt:
+          type: string
+          format: date-time
+        favoriteAt:
+          type: string
+          format: date-time
+        droppedAt:
+          type: string
+          format: date-time
+          description: When the show was dropped; absent for a show that is not.
+        episodes:
+          type: array
+          description: Ordered by season, then episode number.
+          items:
+            $ref: "#/components/schemas/BackupEpisode"
+        seasonCopies:
+          type: array
+          description: Ordered by season, then kind.
+          items:
+            $ref: "#/components/schemas/BackupSeasonCopy"
     Error:
       description: >
         The one error envelope every endpoint returns. `code` is a stable
@@ -7034,7 +7858,8 @@ components:
     Conflict:
       description: >
         The request collides with something already in place (code
-        `conflict`) — for the restore, a job already running for this user.
+        `conflict`) — for the restore and the backup-file import, a job of
+        either kind already running for this user.
       content:
         application/json:
           schema:
@@ -7055,8 +7880,14 @@ components:
       description: >
         An API token minted by `POST /auth/tokens`, sent as
         `Authorization: Bearer sfl_…` — how a paired device or a third-party
-        client authenticates (D-040). It acts as its account on every
-        operation EXCEPT those under /auth, which answer 403: a token cannot
-        mint, list or revoke tokens, nor change the account. A request that
+        client authenticates (D-040). It acts as its account on the
+        operations under /video, on `GET /health` and on `DELETE /token`, and
+        on nothing else: every other path answers 403, those under /auth
+        first of all — a token cannot mint, list or revoke tokens, nor change
+        the account. Two operations
+        answer a token and nothing else: `GET /video/sync/config`, and
+        `DELETE /token`, where a token revokes itself. A request that
         carries a token is judged by it alone — an unknown or revoked one is
-        a 401 even beside a valid session cookie.
+        a 401 even beside a valid session cookie. A bearer credential without
+        the `sfl_` prefix is not a sofalog token and is ignored, as if the
+        header were absent: a reverse proxy may forward its own.

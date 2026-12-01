@@ -160,12 +160,39 @@ func (s *Service) runRefreshTick(ctx context.Context) {
 	if ctx.Err() != nil {
 		return
 	}
+	// Housekeeping that rides the tick (D-040). Before the sweep, which returns
+	// early on a failure, and never stopping the tick itself: a prune that
+	// failed simply runs again in an hour.
+	if n, err := s.pruneSyncCommands(ctx); err != nil {
+		slog.Warn("refresh: device command prune failed", "err", err)
+	} else if n > 0 {
+		slog.Info("refresh: settled device commands pruned", "rows", n)
+	}
+
 	n, err := s.runStatusSweep(ctx)
 	if err != nil {
 		slog.Warn("refresh: status sweep stopped early", "recomputed", n, "err", err)
 		return
 	}
 	slog.Info("refresh: status sweep finished", "recomputed", n)
+}
+
+// syncCommandRetention is how long a settled device command is remembered. A
+// replay follows a lost response at the app's next sync, so ninety days is a
+// wide margin; past it the id is forgotten and the table stays small.
+const syncCommandRetention = 90 * 24 * time.Hour
+
+// pruneSyncCommands deletes every settled device command older than the
+// retention, and reports how many went.
+func (s *Service) pruneSyncCommands(ctx context.Context) (int64, error) {
+	before := s.Now().UTC().Add(-syncCommandRetention).Format(time.RFC3339)
+	var n int64
+	err := s.DB.InTx(ctx, func(tx db.Tx) error {
+		var txErr error
+		n, txErr = common.PruneSyncCommands(ctx, tx, before)
+		return txErr
+	})
+	return n, err
 }
 
 // runRefreshPass refreshes every due item of one class, sequentially, sharing

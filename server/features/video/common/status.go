@@ -227,3 +227,36 @@ WHERE user_id = ? AND show_id = ? AND status = 'dropped'`
 	n, err := res.RowsAffected()
 	return n == 1, err
 }
+
+// StampShowDropped writes 'dropped' with a GIVEN instant, creating the row when
+// there is none. It exists for one caller, the backup-file importer (D-040),
+// which reproduces a state a file describes rather than recording a decision
+// made now — the user's own drop stays SetShowDropped, an UPDATE that cannot
+// invent a status.
+//
+// An upsert, and the invariant above still holds: every row this leaves is
+// 'dropped', which is its second half. "Dropped, with no watch left in the
+// log" is a state the app reaches on its own — drop a show, then delete its
+// watches; collapse spares a dropped row — and the device snapshot emits it,
+// so a file can name it and an UPDATE alone could not restore it.
+//
+// droppedAt becomes updated_at, which IS the drop instant: no recompute
+// touches a dropped row, and the Dropped list and the snapshot both read it.
+// A row already dropped at that instant is left alone and reported as
+// unchanged, so the same file twice writes nothing.
+func StampShowDropped(ctx context.Context, tx db.Tx, userID, showID int64, droppedAt string) (bool, error) {
+	const q = `
+INSERT INTO user_show_states (user_id, show_id, status, updated_at)
+VALUES (?, ?, 'dropped', ?)
+ON CONFLICT (user_id, show_id) DO UPDATE SET
+    status     = 'dropped',
+    updated_at = excluded.updated_at
+WHERE user_show_states.status <> 'dropped'
+   OR user_show_states.updated_at <> excluded.updated_at`
+	res, err := tx.Exec(ctx, q, userID, showID, droppedAt)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}

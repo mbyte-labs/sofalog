@@ -1,0 +1,66 @@
+{
+  "cases": [
+    {"name": "a working link, set up, with the server's OMDb key",
+     "zone": "Europe/Bucharest", "omdbKey": "omdb-test-key",
+     "link": {"username": "mihai", "broken": false, "setupDone": true, "ratings": true, "watchlist": true, "favorites": false},
+     "document": {
+       "protocolVersion": 1,
+       "timezone": "Europe/Bucharest",
+       "serverTime": "2026-08-18T12:00:00Z",
+       "watchRegion": "US",
+       "omdbApiKey": "omdb-test-key",
+       "jellyfinSynced": false,
+       "tmdbLink": {"linked": true, "broken": false, "username": "mihai", "setupDone": true,
+                    "sync": {"ratings": true, "watchlist": true, "favorites": false}}
+     }},
+    {"name": "no link, no key, the server's default zone",
+     "document": {
+       "protocolVersion": 1,
+       "timezone": "UTC",
+       "serverTime": "2026-08-18T12:00:00Z",
+       "watchRegion": "US",
+       "omdbApiKey": null,
+       "jellyfinSynced": false,
+       "tmdbLink": {"linked": false, "broken": false, "username": null, "setupDone": false,
+                    "sync": {"ratings": false, "watchlist": false, "favorites": false}}
+     }},
+    {"name": "a link TMDB refused keeps its name and its switches",
+     "zone": "America/New_York",
+     "link": {"username": "mihai", "broken": true, "setupDone": true, "ratings": true, "watchlist": false, "favorites": true},
+     "document": {
+       "protocolVersion": 1,
+       "timezone": "America/New_York",
+       "serverTime": "2026-08-18T12:00:00Z",
+       "watchRegion": "US",
+       "omdbApiKey": null,
+       "jellyfinSynced": false,
+       "tmdbLink": {"linked": true, "broken": true, "username": "mihai", "setupDone": true,
+                    "sync": {"ratings": true, "watchlist": false, "favorites": true}}
+     }},
+    {"name": "linked, the setup not done yet",
+     "omdbKey": "omdb-test-key",
+     "link": {"username": "ana", "broken": false, "setupDone": false, "ratings": false, "watchlist": false, "favorites": false},
+     "document": {
+       "protocolVersion": 1,
+       "timezone": "UTC",
+       "serverTime": "2026-08-18T12:00:00Z",
+       "watchRegion": "US",
+       "omdbApiKey": "omdb-test-key",
+       "jellyfinSynced": false,
+       "tmdbLink": {"linked": true, "broken": false, "username": "ana", "setupDone": false,
+                    "sync": {"ratings": false, "watchlist": false, "favorites": false}}
+     }},
+    {"name": "the server's library scan owns the jellyfin copy kind",
+     "jellyfin": true,
+     "document": {
+       "protocolVersion": 1,
+       "timezone": "UTC",
+       "serverTime": "2026-08-18T12:00:00Z",
+       "watchRegion": "US",
+       "omdbApiKey": null,
+       "jellyfinSynced": true,
+       "tmdbLink": {"linked": false, "broken": false, "username": null, "setupDone": false,
+                    "sync": {"ratings": false, "watchlist": false, "favorites": false}}
+     }}
+  ]
+}

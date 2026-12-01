@@ -6,7 +6,6 @@ package video
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
 	"sync"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"mbyte.ro/sofalog/features/video/common"
 	"mbyte.ro/sofalog/features/video/copies"
 	"mbyte.ro/sofalog/features/video/details"
+	"mbyte.ro/sofalog/features/video/devicesync"
 	"mbyte.ro/sofalog/features/video/discover"
 	"mbyte.ro/sofalog/features/video/history"
 	"mbyte.ro/sofalog/features/video/imdb"
@@ -50,6 +50,7 @@ type Service struct {
 	copies      *copies.Service
 	jellyfin    *jellyfin.Service
 	details     *details.Service
+	devicesync  *devicesync.Service
 	people      *people.Service
 	discover    *discover.Service
 	media       *media.Service
@@ -70,22 +71,38 @@ func NewService(database *db.DB, tmdb *provider.TMDB, cache *assets.Cache, youtu
 	c := common.NewCore(database, tmdb, cache, youtube, tree, queue, watchRegion, refreshEvery, archiveEvery, tmdbLinkRedirectURI, jellyfinClient, jellyfinEvery)
 	c.DefaultZone = defaultZone
 	c.OMDb = omdb
+	// The four features whose writes a linked device's commands replay (D-040).
+	// devicesync receives them as interfaces: it names no sibling, and a
+	// command still runs the very function the web's route does.
+	watchSvc := watches.NewService(c)
+	ratingSvc := ratings.NewService(c)
+	listSvc := lists.NewService(c)
+	copySvc := copies.NewService(c)
+	// The restore feature is also the batch's import gate: no command applies
+	// while one of its jobs is replacing that user's titles.
+	restoreSvc := restore.NewService(c)
 	return &Service{
-		core:        c,
-		upnext:      upnext.NewService(c),
-		upcoming:    upcoming.NewService(c),
-		history:     history.NewService(c),
-		imdb:        imdb.NewService(c),
-		watches:     watches.NewService(c),
-		ratings:     ratings.NewService(c),
-		lists:       lists.NewService(c),
-		copies:      copies.NewService(c),
-		jellyfin:    jellyfin.NewService(c),
-		details:     details.NewService(c),
+		core:     c,
+		upnext:   upnext.NewService(c),
+		upcoming: upcoming.NewService(c),
+		history:  history.NewService(c),
+		imdb:     imdb.NewService(c),
+		watches:  watchSvc,
+		ratings:  ratingSvc,
+		lists:    listSvc,
+		copies:   copySvc,
+		jellyfin: jellyfin.NewService(c),
+		details:  details.NewService(c),
+		devicesync: devicesync.NewService(c, devicesync.Writers{
+			Watches: watchSvc,
+			Ratings: ratingSvc,
+			Lists:   listSvc,
+			Copies:  copySvc,
+		}, restoreSvc),
 		people:      people.NewService(c),
 		discover:    discover.NewService(c),
 		media:       media.NewService(c),
-		restore:     restore.NewService(c),
+		restore:     restoreSvc,
 		stats:       stats.NewService(c),
 		tmdbaccount: tmdbaccount.NewService(c),
 		refresh:     refresh.NewService(c),
@@ -98,16 +115,6 @@ func NewService(database *db.DB, tmdb *provider.TMDB, cache *assets.Cache, youtu
 // request (restore). Each feature's Run blocks until ctx ends and its own
 // work has stopped; Run returns once all of them have.
 func (s *Service) Run(ctx context.Context) {
-	// Rows written before episodes.tmdb_id existed get their id here, out of
-	// the stored season documents (D-040). Local, idempotent, and done before
-	// the loops so no refresh races it; a failure costs nothing but the ids —
-	// every other path still addresses episodes by position.
-	if n, err := s.core.BackfillEpisodeTMDBIDs(ctx); err != nil {
-		slog.Warn("video: episode tmdb id backfill stopped early", "filled", n, "err", err)
-	} else if n > 0 {
-		slog.Info("video: episode tmdb ids backfilled", "filled", n)
-	}
-
 	var wg sync.WaitGroup
 	for _, f := range []interface{ Run(context.Context) }{s.refresh, s.tmdbaccount, s.jellyfin, s.restore} {
 		wg.Go(func() { f.Run(ctx) })
@@ -144,4 +151,5 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	tmdbaccount.NewHandler(h.svc.tmdbaccount, h.cookie).RegisterRoutes(mux)
 	jellyfin.NewHandler(h.svc.jellyfin).RegisterRoutes(mux)
 	imdb.NewHandler(h.svc.imdb).RegisterRoutes(mux)
+	devicesync.NewHandler(h.svc.devicesync).RegisterRoutes(mux)
 }

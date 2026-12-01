@@ -22,9 +22,16 @@ func chainedMux(t *testing.T, database *db.DB) http.Handler {
 	mux.HandleFunc("GET /api/v1/health", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
-	mux.HandleFunc("GET /api/v1/protected", func(w http.ResponseWriter, r *http.Request) {
-		httpx.WriteJSON(w, http.StatusOK, map[string]int64{"user_id": httpx.UserIDFrom(r.Context())})
-	})
+	protected := func(w http.ResponseWriter, r *http.Request) {
+		httpx.WriteJSON(w, http.StatusOK, map[string]int64{
+			"user_id":  httpx.UserIDFrom(r.Context()),
+			"token_id": httpx.TokenIDFrom(r.Context()),
+		})
+	}
+	mux.HandleFunc("GET /api/v1/protected", protected)
+	// The same stub inside the video component — the part of the API a token
+	// may reach (D-040); the one above stands for everything else.
+	mux.HandleFunc("GET /api/v1/video/protected", protected)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("<!doctype html>"))
 	})
@@ -153,8 +160,8 @@ func TestMiddlewareSlidesExpiry(t *testing.T) {
 	}
 }
 
-// A bearer token authenticates every API route except the account ones, and
-// is judged alone: it neither falls back to a cookie nor touches it.
+// A bearer token authenticates the video API and nothing else under /api/ —
+// never the account routes — and is judged alone: it neither falls back to a cookie nor touches it.
 func TestMiddlewareBearerToken(t *testing.T) {
 	t.Parallel()
 	database := testDB(t)
@@ -169,17 +176,29 @@ func TestMiddlewareBearerToken(t *testing.T) {
 	h := chainedMux(t, database)
 
 	// Valid token: the handler sees the token's user...
-	rec := call(h, "GET", "/api/v1/protected", "", "", minted.Secret)
-	if rec.Code != http.StatusOK || int64(decodeBody(t, rec)["user_id"].(float64)) != userID {
+	rec := call(h, "GET", "/api/v1/video/protected", "", "", minted.Secret)
+	if rec.Code != http.StatusOK {
 		t.Fatalf("valid bearer: %d %s", rec.Code, rec.Body)
 	}
+	seen := decodeBody(t, rec)
+	if int64(seen["user_id"].(float64)) != userID {
+		t.Fatalf("valid bearer: user %v, want %d", seen["user_id"], userID)
+	}
+	// ...and the token's own id, which a cookie request never carries: it is
+	// what the one device-only route asks for (D-040).
+	if got := int64(seen["token_id"].(float64)); got != minted.Token.ID || got == 0 {
+		t.Errorf("bearer token id = %d, want %d", got, minted.Token.ID)
+	}
+	if byCookie := decodeBody(t, call(h, "GET", "/api/v1/protected", "", session, "")); byCookie["token_id"].(float64) != 0 {
+		t.Errorf("a cookie request carries token id %v", byCookie["token_id"])
+	}
 	// ...even beside another user's cookie: the bearer wins.
-	rec = call(h, "GET", "/api/v1/protected", "", session, minted.Secret)
+	rec = call(h, "GET", "/api/v1/video/protected", "", session, minted.Secret)
 	if rec.Code != http.StatusOK || int64(decodeBody(t, rec)["user_id"].(float64)) != userID {
 		t.Errorf("bearer beside a cookie: %d %s", rec.Code, rec.Body)
 	}
 	// The scheme is case-insensitive.
-	req := httptest.NewRequest("GET", "/api/v1/protected", nil)
+	req := httptest.NewRequest("GET", "/api/v1/video/protected", nil)
 	req.Header.Set("Authorization", "bearer "+minted.Secret)
 	lower := httptest.NewRecorder()
 	h.ServeHTTP(lower, req)
@@ -219,9 +238,47 @@ func TestMiddlewareBearerToken(t *testing.T) {
 			t.Errorf("%s %s with a bearer: %d, want 403", tc.method, tc.path, rec.Code)
 		}
 	}
+	// Outside the account routes a token reaches the video API, the health
+	// probe and the SPA shell — and nothing else under /api/: a route of any
+	// other component is closed to it, though a session reaches it.
+	for path, want := range map[string]int{
+		"/api/v1/video/protected": http.StatusOK,
+		"/api/v1/health":          http.StatusOK,
+		"/":                       http.StatusOK,
+		"/api/v1/protected":       http.StatusForbidden,
+		"/api/v1/games/anything":  http.StatusForbidden,
+		"/api/v1/video":           http.StatusForbidden,
+		"/api/v1/token/other":     http.StatusForbidden,
+	} {
+		if rec := call(h, "GET", path, "", "", minted.Secret); rec.Code != want {
+			t.Errorf("GET %s with a bearer: %d, want %d", path, rec.Code, want)
+		}
+	}
+	if rec := call(h, "GET", "/api/v1/protected", "", session, ""); rec.Code != http.StatusOK {
+		t.Errorf("a session on a non-video route: %d, want 200", rec.Code)
+	}
 	// Nothing was minted through the token.
 	if list, _ := svc.ListTokens(context.Background(), userID); len(list) != 1 {
 		t.Errorf("tokens after the refused mint = %d, want 1", len(list))
+	}
+
+	// Nor is a bearer credential that is not a sofalog token — a reverse proxy
+	// may forward its own on every request. It is ignored, not refused: the
+	// cookie decides, the SPA shell still loads, and alone it grants nothing.
+	const foreign = "eyJhbGciOiJSUzI1NiJ9.proxy.token"
+	rec = call(h, "GET", "/api/v1/protected", "", session, foreign)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("a foreign bearer beside a cookie: %d %s, want the cookie to decide", rec.Code, rec.Body)
+	}
+	seen = decodeBody(t, rec)
+	if int64(seen["user_id"].(float64)) != otherID || seen["token_id"].(float64) != 0 {
+		t.Errorf("a foreign bearer beside a cookie: %v, want the cookie's user and no token id", seen)
+	}
+	if rec := call(h, "GET", "/", "", "", foreign); rec.Code != http.StatusOK {
+		t.Errorf("a foreign bearer on the SPA shell: %d, want 200", rec.Code)
+	}
+	if rec := call(h, "GET", "/api/v1/protected", "", "", foreign); rec.Code != http.StatusUnauthorized {
+		t.Errorf("a foreign bearer alone on a protected route: %d, want 401", rec.Code)
 	}
 
 	// Another Authorization scheme is not a token request: the cookie decides.

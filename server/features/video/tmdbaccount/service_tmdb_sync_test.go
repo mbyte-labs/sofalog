@@ -151,7 +151,7 @@ func TestTMDBLinkFlow(t *testing.T) {
 		linkOnly(t, svc, userID)
 		status := setupPushAll(t, svc, userID)
 
-		if !status.SetupDone || status.Sync != (TMDBSyncKinds{true, true, true}) || status.Pending != 3 || status.Pull != nil {
+		if !status.SetupDone || status.Sync != (TMDBSyncKinds{Ratings: true, Watchlist: true, Favorites: true}) || status.Pending != 3 || status.Pull != nil {
 			t.Errorf("status = %+v", status)
 		}
 		rows := videotest.SyncRows(t, svc.DB, userID)

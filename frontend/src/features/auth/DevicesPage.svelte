@@ -31,8 +31,10 @@
    * a log. It is the one moment the secret exists outside the device, and it
    * is dropped on Done and when the page goes away.
    *
+   * `qr` is null until the code is drawn; `qrFailed` says it never will be.
+   *
    * @type {{ name: string, baseUrl: string, secret: string,
-   *   qr: { size: number, path: string } | null } | null}
+   *   qr: { size: number, path: string } | null, qrFailed: boolean } | null}
    */
   let pairing = $state(null)
   let copied = $state(/** @type {'url' | 'token' | null} */ (null))
@@ -115,7 +117,13 @@
     notice = ''
     try {
       const res = await mintToken(name)
-      pairing = { name: res.token.name, baseUrl: res.base_url, secret: res.secret, qr: null }
+      pairing = {
+        name: res.token.name,
+        baseUrl: res.base_url,
+        secret: res.secret,
+        qr: null,
+        qrFailed: false,
+      }
       name = ''
       load()
       // The QR library is its own chunk, loaded only now. Should it fail to
@@ -124,7 +132,7 @@
         const { pairingPayload, qrPath } = await import('./qr.js')
         if (pairing) pairing.qr = qrPath(pairingPayload(res.base_url, res.secret))
       } catch {
-        // leave qr null — the panel says so
+        if (pairing) pairing.qrFailed = true
       }
     } catch (err) {
       createError = messageFor(err, 'Could not create the pairing code')
@@ -224,6 +232,8 @@
           <rect width={pairing.qr.size} height={pairing.qr.size} fill="#fff" />
           <path d={pairing.qr.path} fill="#000" />
         </svg>
+      {:else if pairing.qrFailed}
+        <div class="qr placeholder">The code could not be drawn. Enter the two values by hand.</div>
       {:else}
         <div class="qr placeholder">Preparing the code…</div>
       {/if}
@@ -389,6 +399,8 @@
   .qr.placeholder {
     display: grid;
     place-items: center;
+    padding: 1rem;
+    text-align: center;
     background: var(--bg);
     border: 1px dashed var(--border);
     color: var(--text-dim);

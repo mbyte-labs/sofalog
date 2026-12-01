@@ -99,6 +99,24 @@ func (d *DB) InTx(ctx context.Context, fn func(tx Tx) error) error {
 	return nil
 }
 
+// ReadTx runs fn's queries against ONE consistent view of the database, on the
+// read pool, and always rolls back — it is for a read that spans several
+// statements and must not see half of somebody's transaction between two of
+// them. Under WAL a transaction reads the snapshot its first statement saw, so
+// a plain BEGIN is enough and the single write connection stays free. Nothing
+// written through the handle survives.
+//
+// The isolation it asks for is readTxOptions' — the second seam, beside
+// rebind, for the Postgres path.
+func (d *DB) ReadTx(ctx context.Context, fn func(tx Tx) error) error {
+	tx, err := d.read.BeginTx(ctx, readTxOptions())
+	if err != nil {
+		return fmt.Errorf("beginning read transaction: %w", err)
+	}
+	defer tx.Rollback()
+	return fn(Tx{tx: tx})
+}
+
 // Read runs read-only queries outside a transaction, on the read pool.
 func (d *DB) Read(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
 	return d.read.QueryContext(ctx, rebind(query), args...)
@@ -107,6 +125,16 @@ func (d *DB) Read(ctx context.Context, query string, args ...any) (*sql.Rows, er
 // ReadRow is Read for single-row queries.
 func (d *DB) ReadRow(ctx context.Context, query string, args ...any) *sql.Row {
 	return d.read.QueryRowContext(ctx, rebind(query), args...)
+}
+
+// readTxOptions is how a ReadTx is begun, and the seam where the Postgres path
+// asks for what SQLite gives unasked. Under WAL a SQLite transaction already
+// reads one snapshot, so the driver's default (nil) is right here. Postgres'
+// default isolation re-reads per statement: there this returns
+// &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true}, or the
+// statements of one ReadTx would no longer be one view.
+func readTxOptions() *sql.TxOptions {
+	return nil
 }
 
 // rebind is the single seam where `?` placeholders will be rewritten to `$n`

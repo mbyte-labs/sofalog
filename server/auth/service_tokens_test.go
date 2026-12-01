@@ -155,7 +155,7 @@ func TestListAndRevokeTokens(t *testing.T) {
 	if err := svc.RevokeToken(ctx, userID, theirs.Token.ID); !errors.Is(err, httpx.ErrNotFound) {
 		t.Errorf("revoking another user's token: err = %v, want ErrNotFound", err)
 	}
-	if _, err := svc.AuthenticateToken(ctx, theirs.Secret); err != nil {
+	if _, _, err := svc.AuthenticateToken(ctx, theirs.Secret); err != nil {
 		t.Errorf("the other user's token stopped working: %v", err)
 	}
 
@@ -178,6 +178,66 @@ func TestListAndRevokeTokens(t *testing.T) {
 	}
 }
 
+// A token may end itself and nothing else: the id comes from the request's own
+// credential, so no other token — the same account's or another's — is in
+// reach, and a session, which presents none, is refused.
+func TestRevokePresentedToken(t *testing.T) {
+	t.Parallel()
+	svc, database := testService(t)
+	ctx := context.Background()
+	userID := seedUserWithPassword(t, database, "mihai@example.test", "hunter2hunter2", false)
+	otherID := seedUserWithPassword(t, database, "ana@example.test", "hunter2hunter2", false)
+	phone, _ := svc.MintToken(ctx, userID, "phone")
+	tablet, _ := svc.MintToken(ctx, userID, "tablet")
+	theirs, _ := svc.MintToken(ctx, otherID, "their phone")
+
+	// A session presents no token: refused, and nothing is revoked.
+	if err := svc.RevokePresentedToken(ctx, userID, 0); !errors.Is(err, httpx.ErrForbidden) {
+		t.Fatalf("no token presented: err = %v, want ErrForbidden", err)
+	}
+	if list, _ := svc.ListTokens(ctx, userID); len(list) != 2 {
+		t.Fatalf("a refused call revoked something: %+v", list)
+	}
+
+	_, phoneID, err := svc.AuthenticateToken(ctx, phone.Secret)
+	if err != nil {
+		t.Fatalf("AuthenticateToken: %v", err)
+	}
+	if err := svc.RevokePresentedToken(ctx, userID, phoneID); err != nil {
+		t.Fatalf("RevokePresentedToken: %v", err)
+	}
+	if _, _, err := svc.AuthenticateToken(ctx, phone.Secret); !errors.Is(err, httpx.ErrUnauthorized) {
+		t.Errorf("the revoked token still authenticates: err = %v", err)
+	}
+	// The row is kept and stamped, exactly as the web's Revoke leaves it.
+	if _, _, revoked := tokenColumns(t, database, phone.Token.ID); revoked == nil {
+		t.Error("self-revoke did not stamp revoked_at")
+	}
+	// Nothing else moved: the account's other device and another account's.
+	for label, secret := range map[string]string{"the same account's tablet": tablet.Secret, "another account's phone": theirs.Secret} {
+		if _, _, err := svc.AuthenticateToken(ctx, secret); err != nil {
+			t.Errorf("%s stopped working: %v", label, err)
+		}
+	}
+	if list, _ := svc.ListTokens(ctx, userID); len(list) != 1 || list[0].ID != tablet.Token.ID {
+		t.Errorf("list after the self-revoke = %+v, want only the tablet", list)
+	}
+
+	// Revoked from the web between the middleware's check and this call: the
+	// token is gone, which is what the caller asked for.
+	if err := svc.RevokePresentedToken(ctx, userID, phoneID); err != nil {
+		t.Errorf("an already revoked token: err = %v, want nil", err)
+	}
+	// The id is scoped to its account like every token write: a stamp that
+	// somehow named another account's token ends nothing.
+	if err := svc.RevokePresentedToken(ctx, userID, theirs.Token.ID); err != nil {
+		t.Errorf("another account's id: err = %v, want nil", err)
+	}
+	if _, _, err := svc.AuthenticateToken(ctx, theirs.Secret); err != nil {
+		t.Errorf("another account's token was revoked: %v", err)
+	}
+}
+
 func TestAuthenticateToken(t *testing.T) {
 	t.Parallel()
 	svc, database := testService(t)
@@ -185,12 +245,17 @@ func TestAuthenticateToken(t *testing.T) {
 	userID := seedUserWithPassword(t, database, "mihai@example.test", "hunter2hunter2", false)
 	minted, _ := svc.MintToken(ctx, userID, "phone")
 
-	user, err := svc.AuthenticateToken(ctx, minted.Secret)
+	user, tokenID, err := svc.AuthenticateToken(ctx, minted.Secret)
 	if err != nil {
 		t.Fatalf("AuthenticateToken: %v", err)
 	}
 	if user.ID != userID || user.Email != "mihai@example.test" {
 		t.Errorf("user = %+v", user)
+	}
+	// The token's own id comes back too: the middleware stamps it on the
+	// request, which is how a route tells a paired device from a browser.
+	if tokenID != minted.Token.ID || tokenID == 0 {
+		t.Errorf("token id = %d, want the minted token's %d", tokenID, minted.Token.ID)
 	}
 
 	for label, secret := range map[string]string{
@@ -201,7 +266,7 @@ func TestAuthenticateToken(t *testing.T) {
 		"prefixed hash":      tokenPrefix + hashToken(minted.Secret),
 		"trailing character": minted.Secret + "x",
 	} {
-		if _, err := svc.AuthenticateToken(ctx, secret); !errors.Is(err, httpx.ErrUnauthorized) {
+		if _, _, err := svc.AuthenticateToken(ctx, secret); !errors.Is(err, httpx.ErrUnauthorized) {
 			t.Errorf("%s: err = %v, want ErrUnauthorized", label, err)
 		}
 	}
@@ -209,7 +274,7 @@ func TestAuthenticateToken(t *testing.T) {
 	if err := svc.RevokeToken(ctx, userID, minted.Token.ID); err != nil {
 		t.Fatalf("RevokeToken: %v", err)
 	}
-	if _, err := svc.AuthenticateToken(ctx, minted.Secret); !errors.Is(err, httpx.ErrUnauthorized) {
+	if _, _, err := svc.AuthenticateToken(ctx, minted.Secret); !errors.Is(err, httpx.ErrUnauthorized) {
 		t.Errorf("revoked token: err = %v, want ErrUnauthorized", err)
 	}
 }
@@ -224,7 +289,7 @@ func TestAuthenticateTokenStampsLastUseHourly(t *testing.T) {
 	use := func(at time.Time) *string {
 		t.Helper()
 		svc.now = func() time.Time { return at }
-		if _, err := svc.AuthenticateToken(ctx, minted.Secret); err != nil {
+		if _, _, err := svc.AuthenticateToken(ctx, minted.Secret); err != nil {
 			t.Fatalf("AuthenticateToken at %s: %v", at, err)
 		}
 		_, lastUsed, _ := tokenColumns(t, database, minted.Token.ID)
@@ -267,14 +332,14 @@ func TestTokensSurvivePasswordChangeAndDieWithTheAccount(t *testing.T) {
 	if err := svc.SetPassword(ctx, adminID, userID, "", "resetbyanadmin", ""); err != nil {
 		t.Fatalf("admin reset: %v", err)
 	}
-	if _, err := svc.AuthenticateToken(ctx, minted.Secret); err != nil {
+	if _, _, err := svc.AuthenticateToken(ctx, minted.Secret); err != nil {
 		t.Errorf("token died with a password change: %v", err)
 	}
 
 	if err := svc.DeleteUser(ctx, adminID, userID); err != nil {
 		t.Fatalf("DeleteUser: %v", err)
 	}
-	if _, err := svc.AuthenticateToken(ctx, minted.Secret); !errors.Is(err, httpx.ErrUnauthorized) {
+	if _, _, err := svc.AuthenticateToken(ctx, minted.Secret); !errors.Is(err, httpx.ErrUnauthorized) {
 		t.Errorf("token of a deleted account: err = %v, want ErrUnauthorized", err)
 	}
 	var n int
@@ -295,7 +360,7 @@ func TestTokensWorkUnderOIDC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MintToken under OIDC: %v", err)
 	}
-	if _, err := svc.AuthenticateToken(ctx, minted.Secret); err != nil {
+	if _, _, err := svc.AuthenticateToken(ctx, minted.Secret); err != nil {
 		t.Errorf("AuthenticateToken under OIDC: %v", err)
 	}
 	if err := svc.RevokeToken(ctx, userID, minted.Token.ID); err != nil {

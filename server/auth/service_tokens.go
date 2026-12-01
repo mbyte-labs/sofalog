@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -111,35 +112,57 @@ func (s *Service) RevokeToken(ctx context.Context, userID, tokenID int64) error 
 	})
 }
 
-// AuthenticateToken resolves a bearer token for the middleware. Tokens never
-// expire; a revoked or unknown one is ErrUnauthorized. last_used_at is
-// rewritten only once it is tokenTouchAfter old.
-func (s *Service) AuthenticateToken(ctx context.Context, secret string) (User, error) {
+// RevokePresentedToken ends the token a request itself presented — the one
+// thing a token may do to a token (D-040), and what the Android app calls
+// when it unlinks. tokenID is the id the middleware stamped on the request:
+// zero means the request came with a session, which presents no token and is
+// refused. It can reach no other token, since it names none.
+//
+// Unlike RevokeToken it never answers "not found": the middleware has just
+// authenticated this token, so a row that is no longer live was revoked from
+// the web in between, and the caller's intent is met either way.
+func (s *Service) RevokePresentedToken(ctx context.Context, userID, tokenID int64) error {
+	if tokenID == 0 {
+		return fmt.Errorf("%w: this route answers an API token only", httpx.ErrForbidden)
+	}
+	err := s.RevokeToken(ctx, userID, tokenID)
+	if errors.Is(err, httpx.ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+// AuthenticateToken resolves a bearer token for the middleware, to its user
+// and to the token's own id — which the middleware stamps on the request so a
+// route can tell a paired device from a browser. Tokens never expire; a
+// revoked or unknown one is ErrUnauthorized. last_used_at is rewritten only
+// once it is tokenTouchAfter old.
+func (s *Service) AuthenticateToken(ctx context.Context, secret string) (User, int64, error) {
 	if !strings.HasPrefix(secret, tokenPrefix) {
 		// Not one of ours: answer without a database read.
-		return User{}, fmt.Errorf("%w: no valid token", httpx.ErrUnauthorized)
+		return User{}, 0, fmt.Errorf("%w: no valid token", httpx.ErrUnauthorized)
 	}
 	user, tokenID, lastUsedAt, err := getAPITokenUser(ctx, s.db, hashToken(secret))
 	if err != nil {
-		return User{}, err
+		return User{}, 0, err
 	}
 	now := s.now().UTC()
 	if lastUsedAt.Valid {
 		last, err := time.Parse(time.RFC3339, lastUsedAt.String)
 		if err != nil {
-			return User{}, fmt.Errorf("parsing token last use %q: %w", lastUsedAt.String, err)
+			return User{}, 0, fmt.Errorf("parsing token last use %q: %w", lastUsedAt.String, err)
 		}
 		if now.Sub(last) < tokenTouchAfter {
-			return user, nil
+			return user, tokenID, nil
 		}
 	}
 	err = s.db.InTx(ctx, func(tx db.Tx) error {
 		return touchAPIToken(ctx, tx, tokenID, now.Format(time.RFC3339))
 	})
 	if err != nil {
-		return User{}, err
+		return User{}, 0, err
 	}
-	return user, nil
+	return user, tokenID, nil
 }
 
 // hashToken is the one definition of how a secret becomes api_tokens.token_hash.

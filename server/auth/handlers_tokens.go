@@ -8,7 +8,8 @@ import (
 
 // The API token routes are session-only: the middleware refuses a
 // token-authenticated request on every /api/v1/auth/ path, so a token can
-// neither list nor mint nor revoke tokens.
+// neither list nor mint nor revoke tokens. The one exception is not under
+// that prefix at all: deleteOwnToken, where a token ends itself.
 
 // mintResponse is the mint's body: the service's answer plus the server's own
 // address, which together are everything a device needs to pair — the SPA
@@ -55,6 +56,19 @@ func (h *Handler) deleteToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.RevokeToken(r.Context(), httpx.UserIDFrom(r.Context()), id); err != nil {
+		httpx.WriteServiceError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// deleteOwnToken revokes the token the request presented (D-040's unlink). It
+// takes no id: the middleware's stamp is the only way to name the token, so a
+// caller cannot reach any other. A session presents none; that refusal is the
+// service's.
+func (h *Handler) deleteOwnToken(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	if err := h.svc.RevokePresentedToken(ctx, httpx.UserIDFrom(ctx), httpx.TokenIDFrom(ctx)); err != nil {
 		httpx.WriteServiceError(w, r, err)
 		return
 	}

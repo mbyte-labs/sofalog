@@ -1,0 +1,949 @@
+{
+  "now": "2026-08-19T12:00:00Z",
+  "copy_kinds": [
+    "jellyfin",
+    "dvd",
+    "bluray",
+    "uhd",
+    "physical",
+    "digital"
+  ],
+  "files": [
+    {
+      "name": "an empty backup is a backup",
+      "file": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "name": "the envelope's optional fields and empty lists are read",
+      "file": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "exportedAt": "2026-08-19T11:00:00Z",
+        "appVersion": "1.0",
+        "movies": [],
+        "shows": []
+      }
+    },
+    {
+      "name": "a JSON null where a value is optional reads as absent",
+      "file": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "exportedAt": null,
+        "movies": [
+          {
+            "tmdbId": 603,
+            "title": null,
+            "rating": null,
+            "watchlistAt": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "not an object",
+      "file": [],
+      "refused": "not_json"
+    },
+    {
+      "name": "a Ticket Box export is another format",
+      "file": {
+        "schemaVersion": 5,
+        "history": []
+      },
+      "refused": "format"
+    },
+    {
+      "name": "a format that is not a string",
+      "file": {
+        "format": 7,
+        "schemaVersion": 1
+      },
+      "refused": "format"
+    },
+    {
+      "name": "a null format",
+      "file": {
+        "format": null,
+        "schemaVersion": 1
+      },
+      "refused": "format"
+    },
+    {
+      "name": "another format's name",
+      "file": {
+        "format": "sofalog-export",
+        "schemaVersion": 1
+      },
+      "refused": "format"
+    },
+    {
+      "name": "the format is judged before the version",
+      "file": {
+        "format": "other",
+        "schemaVersion": 2
+      },
+      "refused": "format"
+    },
+    {
+      "name": "a newer version",
+      "file": {
+        "format": "sofalog-backup",
+        "schemaVersion": 2
+      },
+      "refused": "version"
+    },
+    {
+      "name": "version zero",
+      "file": {
+        "format": "sofalog-backup",
+        "schemaVersion": 0
+      },
+      "refused": "version"
+    },
+    {
+      "name": "a version written as a string",
+      "file": {
+        "format": "sofalog-backup",
+        "schemaVersion": "1"
+      },
+      "refused": "version"
+    },
+    {
+      "name": "a fractional version",
+      "file": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1.5
+      },
+      "refused": "version"
+    },
+    {
+      "name": "no version",
+      "file": {
+        "format": "sofalog-backup"
+      },
+      "refused": "version"
+    },
+    {
+      "name": "the version is judged before the fields",
+      "file": {
+        "format": "sofalog-backup",
+        "schemaVersion": 2,
+        "books": []
+      },
+      "refused": "version"
+    },
+    {
+      "name": "an unknown top-level field",
+      "file": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "books": []
+      },
+      "refused": "shape"
+    },
+    {
+      "name": "an unknown field inside a title",
+      "file": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "movies": [
+          {
+            "tmdbId": 603,
+            "watchedAt": "2026-01-01T10:00:00Z"
+          }
+        ]
+      },
+      "refused": "shape"
+    },
+    {
+      "name": "a season rating is not a field",
+      "file": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "shows": [
+          {
+            "tmdbId": 1396,
+            "seasonRatings": []
+          }
+        ]
+      },
+      "refused": "shape"
+    },
+    {
+      "name": "a list that is not a list",
+      "file": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "movies": {}
+      },
+      "refused": "shape"
+    }
+  ],
+  "validate": [
+    {
+      "name": "a whole title, nothing refused",
+      "backup": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "movies": [
+          {
+            "tmdbId": 603,
+            "title": "The Matrix",
+            "watches": [
+              "2026-01-01T10:00:00Z",
+              "2026-02-01T10:00:00Z"
+            ],
+            "rating": {
+              "value": 9,
+              "at": "2026-01-01T10:00:00Z"
+            },
+            "watchlistAt": "2026-01-01T10:00:00Z",
+            "favoriteAt": "2026-01-01T10:00:00Z",
+            "copies": [
+              {
+                "kind": "bluray",
+                "addedAt": "2026-01-01T10:00:00Z"
+              },
+              {
+                "kind": "jellyfin",
+                "addedAt": "2026-01-01T10:00:00Z"
+              }
+            ]
+          }
+        ],
+        "shows": [
+          {
+            "tmdbId": 1396,
+            "title": "Breaking Bad",
+            "rating": {
+              "value": 10,
+              "at": "2026-01-01T10:00:00Z"
+            },
+            "watchlistAt": "2026-01-01T10:00:00Z",
+            "favoriteAt": "2026-01-01T10:00:00Z",
+            "droppedAt": "2026-01-01T10:00:00Z",
+            "episodes": [
+              {
+                "tmdbId": 62085,
+                "season": 1,
+                "episode": 1,
+                "watches": [
+                  "2026-01-01T10:00:00Z",
+                  "2026-01-01T10:00:00Z"
+                ],
+                "rating": {
+                  "value": 8,
+                  "at": "2026-01-01T10:00:00Z"
+                }
+              },
+              {
+                "season": 0,
+                "episode": 0,
+                "watches": [
+                  "2026-01-01T10:00:00Z"
+                ]
+              }
+            ],
+            "seasonCopies": [
+              {
+                "season": 1,
+                "kind": "dvd",
+                "addedAt": "2026-01-01T10:00:00Z"
+              },
+              {
+                "season": 0,
+                "kind": "dvd",
+                "addedAt": "2026-01-01T10:00:00Z"
+              }
+            ]
+          }
+        ]
+      },
+      "skips": [],
+      "movies": [
+        {
+          "tmdbId": 603,
+          "entries": 7
+        }
+      ],
+      "shows": [
+        {
+          "tmdbId": 1396,
+          "entries": 10
+        }
+      ]
+    },
+    {
+      "name": "each entry of a movie is judged on its own, in file order",
+      "backup": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "movies": [
+          {
+            "tmdbId": 603,
+            "title": "The Matrix",
+            "watches": [
+              "2026-01-01T10:00:00Z",
+              "yesterday",
+              "2030-01-01T10:00:00Z"
+            ],
+            "rating": {
+              "value": 11,
+              "at": "2026-01-01T10:00:00Z"
+            },
+            "watchlistAt": "2026-01-01",
+            "favoriteAt": "2026-01-01T10:00:00Z",
+            "copies": [
+              {
+                "kind": "dvd",
+                "addedAt": "2026-01-01T10:00:00Z"
+              },
+              {
+                "kind": "vhs",
+                "addedAt": "2026-01-01T10:00:00Z"
+              },
+              {
+                "addedAt": "2026-01-01T10:00:00Z"
+              },
+              {
+                "kind": "bluray"
+              },
+              {
+                "kind": "dvd",
+                "addedAt": "2026-03-01T10:00:00Z"
+              }
+            ]
+          }
+        ]
+      },
+      "skips": [
+        {
+          "kind": "history",
+          "type": "movie",
+          "reason": "invalid_timestamp"
+        },
+        {
+          "kind": "history",
+          "type": "movie",
+          "reason": "future_timestamp"
+        },
+        {
+          "kind": "rating",
+          "type": "movie",
+          "reason": "rating_out_of_range"
+        },
+        {
+          "kind": "watchlist",
+          "type": "movie",
+          "reason": "invalid_timestamp"
+        },
+        {
+          "kind": "copy",
+          "type": "movie",
+          "reason": "unknown_copy_kind"
+        },
+        {
+          "kind": "copy",
+          "type": "movie",
+          "reason": "unknown_copy_kind"
+        },
+        {
+          "kind": "copy",
+          "type": "movie",
+          "reason": "invalid_timestamp"
+        }
+      ],
+      "movies": [
+        {
+          "tmdbId": 603,
+          "entries": 3
+        }
+      ],
+      "shows": []
+    },
+    {
+      "name": "a rating's value is judged before its date",
+      "backup": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "movies": [
+          {
+            "tmdbId": 1,
+            "rating": {
+              "value": 0,
+              "at": "never"
+            }
+          },
+          {
+            "tmdbId": 2,
+            "rating": {
+              "at": "2026-01-01T10:00:00Z"
+            }
+          },
+          {
+            "tmdbId": 3,
+            "rating": {
+              "value": 10
+            }
+          },
+          {
+            "tmdbId": 4,
+            "rating": {
+              "value": 1,
+              "at": "2030-01-01T10:00:00Z"
+            }
+          },
+          {
+            "tmdbId": 5,
+            "rating": {
+              "value": 10,
+              "at": "2026-01-01T10:00:00Z"
+            }
+          }
+        ]
+      },
+      "skips": [
+        {
+          "kind": "rating",
+          "type": "movie",
+          "reason": "rating_out_of_range"
+        },
+        {
+          "kind": "rating",
+          "type": "movie",
+          "reason": "rating_out_of_range"
+        },
+        {
+          "kind": "rating",
+          "type": "movie",
+          "reason": "invalid_timestamp"
+        },
+        {
+          "kind": "rating",
+          "type": "movie",
+          "reason": "future_timestamp"
+        }
+      ],
+      "movies": [
+        {
+          "tmdbId": 5,
+          "entries": 1
+        }
+      ],
+      "shows": []
+    },
+    {
+      "name": "a title with no usable id is one skipped title, whatever it holds",
+      "backup": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "movies": [
+          {
+            "title": "No id",
+            "watches": [
+              "2026-01-01T10:00:00Z",
+              "2026-01-01T10:00:00Z"
+            ]
+          },
+          {
+            "tmdbId": 0,
+            "watches": [
+              "2026-01-01T10:00:00Z"
+            ]
+          },
+          {
+            "tmdbId": -4
+          }
+        ],
+        "shows": [
+          {
+            "title": "No id",
+            "episodes": [
+              {
+                "season": 1,
+                "episode": 1,
+                "watches": [
+                  "2026-01-01T10:00:00Z"
+                ]
+              }
+            ]
+          },
+          {
+            "tmdbId": 0
+          }
+        ]
+      },
+      "skips": [
+        {
+          "kind": "title",
+          "type": "movie",
+          "reason": "missing_tmdb_id"
+        },
+        {
+          "kind": "title",
+          "type": "movie",
+          "reason": "missing_tmdb_id"
+        },
+        {
+          "kind": "title",
+          "type": "movie",
+          "reason": "missing_tmdb_id"
+        },
+        {
+          "kind": "title",
+          "type": "show",
+          "reason": "missing_tmdb_id"
+        },
+        {
+          "kind": "title",
+          "type": "show",
+          "reason": "missing_tmdb_id"
+        }
+      ],
+      "movies": [],
+      "shows": []
+    },
+    {
+      "name": "a title that describes nothing yields no group",
+      "backup": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "movies": [
+          {
+            "tmdbId": 603,
+            "title": "The Matrix"
+          },
+          {
+            "tmdbId": 604,
+            "watches": [
+              "soon"
+            ]
+          }
+        ],
+        "shows": [
+          {
+            "tmdbId": 1396
+          },
+          {
+            "tmdbId": 1399,
+            "episodes": [
+              {
+                "season": 1,
+                "episode": 1
+              }
+            ]
+          }
+        ]
+      },
+      "skips": [
+        {
+          "kind": "history",
+          "type": "movie",
+          "reason": "invalid_timestamp"
+        }
+      ],
+      "movies": [],
+      "shows": []
+    },
+    {
+      "name": "a title named twice is its last group with any entry",
+      "backup": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "movies": [
+          {
+            "tmdbId": 603,
+            "watches": [
+              "2026-01-01T10:00:00Z",
+              "2026-01-01T10:00:00Z",
+              "2026-01-01T10:00:00Z"
+            ]
+          },
+          {
+            "tmdbId": 603,
+            "favoriteAt": "2026-01-01T10:00:00Z"
+          },
+          {
+            "tmdbId": 603
+          },
+          {
+            "tmdbId": 27205,
+            "watches": [
+              "2026-01-01T10:00:00Z"
+            ]
+          }
+        ],
+        "shows": [
+          {
+            "tmdbId": 1396,
+            "watchlistAt": "2026-01-01T10:00:00Z",
+            "favoriteAt": "2026-01-01T10:00:00Z"
+          },
+          {
+            "tmdbId": 1396,
+            "droppedAt": "2026-01-01T10:00:00Z"
+          }
+        ]
+      },
+      "skips": [],
+      "movies": [
+        {
+          "tmdbId": 603,
+          "entries": 1
+        },
+        {
+          "tmdbId": 27205,
+          "entries": 1
+        }
+      ],
+      "shows": [
+        {
+          "tmdbId": 1396,
+          "entries": 1
+        }
+      ]
+    },
+    {
+      "name": "titles come out by id, whatever the file's order",
+      "backup": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "movies": [
+          {
+            "tmdbId": 27205,
+            "watches": [
+              "2026-01-01T10:00:00Z"
+            ]
+          },
+          {
+            "tmdbId": 603,
+            "watches": [
+              "2026-01-01T10:00:00Z"
+            ]
+          }
+        ],
+        "shows": [
+          {
+            "tmdbId": 1399,
+            "favoriteAt": "2026-01-01T10:00:00Z"
+          },
+          {
+            "tmdbId": 1396,
+            "favoriteAt": "2026-01-01T10:00:00Z"
+          }
+        ]
+      },
+      "skips": [],
+      "movies": [
+        {
+          "tmdbId": 603,
+          "entries": 1
+        },
+        {
+          "tmdbId": 27205,
+          "entries": 1
+        }
+      ],
+      "shows": [
+        {
+          "tmdbId": 1396,
+          "entries": 1
+        },
+        {
+          "tmdbId": 1399,
+          "entries": 1
+        }
+      ]
+    },
+    {
+      "name": "an episode without a whole position is skipped once, and a missing season is not Specials",
+      "backup": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "shows": [
+          {
+            "tmdbId": 1396,
+            "title": "Breaking Bad",
+            "episodes": [
+              {
+                "episode": 3,
+                "watches": [
+                  "2026-01-01T10:00:00Z",
+                  "2026-01-01T10:00:00Z"
+                ]
+              },
+              {
+                "season": 1,
+                "watches": [
+                  "2026-01-01T10:00:00Z"
+                ]
+              },
+              {
+                "season": 1,
+                "episode": -1,
+                "rating": {
+                  "value": 8,
+                  "at": "2026-01-01T10:00:00Z"
+                }
+              },
+              {
+                "season": -1,
+                "episode": 1,
+                "watches": [
+                  "2026-01-01T10:00:00Z"
+                ],
+                "rating": {
+                  "value": 8,
+                  "at": "2026-01-01T10:00:00Z"
+                }
+              },
+              {
+                "season": 0,
+                "episode": 0,
+                "watches": [
+                  "2026-01-01T10:00:00Z"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "skips": [
+        {
+          "kind": "history",
+          "type": "episode",
+          "reason": "missing_position"
+        },
+        {
+          "kind": "history",
+          "type": "episode",
+          "reason": "missing_position"
+        },
+        {
+          "kind": "rating",
+          "type": "episode",
+          "reason": "missing_position"
+        },
+        {
+          "kind": "history",
+          "type": "episode",
+          "reason": "missing_position"
+        }
+      ],
+      "movies": [],
+      "shows": [
+        {
+          "tmdbId": 1396,
+          "entries": 1
+        }
+      ]
+    },
+    {
+      "name": "each entry of a show is judged on its own: episodes first, then the show's own",
+      "backup": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "shows": [
+          {
+            "tmdbId": 1396,
+            "title": "Breaking Bad",
+            "rating": {
+              "at": "2026-01-01T10:00:00Z"
+            },
+            "watchlistAt": "",
+            "favoriteAt": "2030-01-01T10:00:00Z",
+            "droppedAt": "2026-08-19T12:00:01Z",
+            "episodes": [
+              {
+                "season": 1,
+                "episode": 1,
+                "watches": [
+                  "never",
+                  "2026-01-01T10:00:00Z"
+                ],
+                "rating": {
+                  "value": 9,
+                  "at": "2030-01-01T10:00:00Z"
+                }
+              },
+              {
+                "season": 1,
+                "episode": 2,
+                "rating": {
+                  "value": 0,
+                  "at": "2026-01-01T10:00:00Z"
+                }
+              },
+              {
+                "season": 1,
+                "episode": 3,
+                "rating": {
+                  "value": 7,
+                  "at": "2026-01-01T10:00:00Z"
+                }
+              },
+              {
+                "season": 1,
+                "episode": 3,
+                "rating": {
+                  "value": 8,
+                  "at": "2026-01-01T10:00:00Z"
+                }
+              }
+            ],
+            "seasonCopies": [
+              {
+                "kind": "dvd",
+                "addedAt": "2026-01-01T10:00:00Z"
+              },
+              {
+                "season": -1,
+                "kind": "dvd",
+                "addedAt": "2026-01-01T10:00:00Z"
+              },
+              {
+                "season": 1,
+                "kind": "vhs",
+                "addedAt": "2026-01-01T10:00:00Z"
+              },
+              {
+                "season": 1,
+                "addedAt": "2026-01-01T10:00:00Z"
+              },
+              {
+                "season": 1,
+                "kind": "dvd",
+                "addedAt": "then"
+              },
+              {
+                "season": 1,
+                "kind": "dvd",
+                "addedAt": "2026-01-01T10:00:00Z"
+              },
+              {
+                "season": 1,
+                "kind": "dvd",
+                "addedAt": "2026-03-01T10:00:00Z"
+              },
+              {
+                "season": 2,
+                "kind": "dvd",
+                "addedAt": "2026-01-01T10:00:00Z"
+              }
+            ]
+          }
+        ]
+      },
+      "skips": [
+        {
+          "kind": "history",
+          "type": "episode",
+          "reason": "invalid_timestamp"
+        },
+        {
+          "kind": "rating",
+          "type": "episode",
+          "reason": "future_timestamp"
+        },
+        {
+          "kind": "rating",
+          "type": "episode",
+          "reason": "rating_out_of_range"
+        },
+        {
+          "kind": "rating",
+          "type": "show",
+          "reason": "rating_out_of_range"
+        },
+        {
+          "kind": "watchlist",
+          "type": "show",
+          "reason": "invalid_timestamp"
+        },
+        {
+          "kind": "favorite",
+          "type": "show",
+          "reason": "future_timestamp"
+        },
+        {
+          "kind": "copy",
+          "type": "season",
+          "reason": "missing_position"
+        },
+        {
+          "kind": "copy",
+          "type": "season",
+          "reason": "missing_position"
+        },
+        {
+          "kind": "copy",
+          "type": "season",
+          "reason": "unknown_copy_kind"
+        },
+        {
+          "kind": "copy",
+          "type": "season",
+          "reason": "unknown_copy_kind"
+        },
+        {
+          "kind": "copy",
+          "type": "season",
+          "reason": "invalid_timestamp"
+        },
+        {
+          "kind": "dropped",
+          "type": "show",
+          "reason": "future_timestamp"
+        }
+      ],
+      "movies": [],
+      "shows": [
+        {
+          "tmdbId": 1396,
+          "entries": 4
+        }
+      ]
+    },
+    {
+      "name": "now is the latest instant a file may carry, and an offset is an instant like any other",
+      "backup": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "movies": [
+          {
+            "tmdbId": 603,
+            "watches": [
+              "2026-08-19T12:00:00Z",
+              "2026-08-19T14:00:00+02:00",
+              "2026-08-19T12:00:00.500Z",
+              "2026-08-19T12:00:01Z"
+            ]
+          }
+        ]
+      },
+      "skips": [
+        {
+          "kind": "history",
+          "type": "movie",
+          "reason": "future_timestamp"
+        },
+        {
+          "kind": "history",
+          "type": "movie",
+          "reason": "future_timestamp"
+        }
+      ],
+      "movies": [
+        {
+          "tmdbId": 603,
+          "entries": 2
+        }
+      ],
+      "shows": []
+    }
+  ]
+}

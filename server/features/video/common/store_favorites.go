@@ -27,3 +27,13 @@ ON CONFLICT (user_id, target_type, target_id) DO NOTHING`
 	n, err := res.RowsAffected()
 	return n == 1, err
 }
+
+// DeleteFavorite removes the target from the user's favorites. Removing an
+// absent row is a no-op, not an error — the operation is idempotent.
+func DeleteFavorite(ctx context.Context, tx db.Tx, userID int64, targetType string, targetID int64) error {
+	const q = `
+DELETE FROM user_video_favorites
+WHERE user_id = ? AND target_type = ? AND target_id = ?`
+	_, err := tx.Exec(ctx, q, userID, targetType, targetID)
+	return err
+}

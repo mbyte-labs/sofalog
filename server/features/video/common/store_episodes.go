@@ -24,9 +24,9 @@ type episodeRow struct {
 	RuntimeMin    *int
 	Overview      *string
 	StillPath     *string
-	// TMDBID is TMDB's own episode id (D-040). Nil for a row written before
-	// the column existed and not yet backfilled, and for an episode whose
-	// season document names none.
+	// TMDBID is TMDB's own episode id (D-040). Nil for an episode whose season
+	// document names none, and for a row written before the column existed
+	// until its season is next refreshed — there is no backfill.
 	TMDBID *int64
 }
 
@@ -301,65 +301,4 @@ WHERE e.id = ?`
 		return historyEpisodeRow{}, err
 	}
 	return r, nil
-}
-
-// seasonEpisodeDocument is one stored season document whose show still has an
-// episode row without a TMDB id — the unit the startup backfill works on.
-type seasonEpisodeDocument struct {
-	ShowID       int64
-	SeasonNumber int
-	MetadataJSON string
-}
-
-// seasonsMissingEpisodeTMDBIDs lists the season documents the backfill has to
-// read: those with at least one episode row still holding no TMDB id. Once the
-// column is filled this returns nothing — bar a season with a phantom episode
-// TMDB no longer lists, which has no id to be given and is simply re-read.
-func seasonsMissingEpisodeTMDBIDs(ctx context.Context, d *db.DB) ([]seasonEpisodeDocument, error) {
-	const q = `
-SELECT s.show_id, s.season_number, s.metadata_json
-FROM seasons s
-WHERE EXISTS (
-    SELECT 1 FROM episodes e
-    WHERE e.show_id = s.show_id
-      AND e.season_number = s.season_number
-      AND e.tmdb_id IS NULL
-)
-ORDER BY s.show_id, s.season_number`
-	rows, err := d.Read(ctx, q)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var docs []seasonEpisodeDocument
-	for rows.Next() {
-		var doc seasonEpisodeDocument
-		if err := rows.Scan(&doc.ShowID, &doc.SeasonNumber, &doc.MetadataJSON); err != nil {
-			return nil, err
-		}
-		docs = append(docs, doc)
-	}
-	return docs, rows.Err()
-}
-
-// backfillEpisodeTMDBID gives one episode row its TMDB id, and reports whether
-// it did. Two guards make it safe to repeat and safe beside the live writer:
-// it only fills a row that has none (upsertEpisodes may have written a newer
-// answer since the document was read), and it never hands out an id another
-// row of the show already holds.
-func backfillEpisodeTMDBID(ctx context.Context, tx db.Tx, showID int64, seasonNumber, episodeNumber int, tmdbID int64) (bool, error) {
-	const q = `
-UPDATE episodes SET tmdb_id = ?
-WHERE show_id = ? AND season_number = ? AND episode_number = ?
-  AND tmdb_id IS NULL
-  AND NOT EXISTS (
-      SELECT 1 FROM episodes o WHERE o.show_id = ? AND o.tmdb_id = ?
-  )`
-	res, err := tx.Exec(ctx, q, tmdbID, showID, seasonNumber, episodeNumber, showID, tmdbID)
-	if err != nil {
-		return false, err
-	}
-	n, err := res.RowsAffected()
-	return n > 0, err
 }

@@ -2,6 +2,8 @@ package common
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 
 	"mbyte.ro/sofalog/db"
 )
@@ -40,4 +42,33 @@ ON CONFLICT (user_id, kind, target_type, target_id) DO UPDATE SET
     updated_at    = excluded.updated_at`
 	_, err := tx.Exec(ctx, q, userID, kind, targetType, targetID, op, rating, now, now, userID, kind, kind, kind)
 	return err
+}
+
+// getTMDBLinkState reads the public columns of one user's link. The session id
+// is deliberately not selected: what this returns is allowed to leave the
+// server, and a column that was never read cannot be sent by mistake. No row
+// is the zero value — "not linked" is an answer, not an error.
+func getTMDBLinkState(ctx context.Context, d *db.DB, userID int64) (TMDBLinkState, error) {
+	const q = `
+SELECT tmdb_username, linked_at, broken_at, setup_done, sync_ratings, sync_watchlist, sync_favorites
+FROM user_tmdb_accounts
+WHERE user_id = ?`
+	var username, linkedAt string
+	var brokenAt sql.NullString
+	var setupDone, ratings, watchlist, favorites int
+	err := d.ReadRow(ctx, q, userID).Scan(&username, &linkedAt, &brokenAt, &setupDone, &ratings, &watchlist, &favorites)
+	if errors.Is(err, sql.ErrNoRows) {
+		return TMDBLinkState{}, nil
+	}
+	if err != nil {
+		return TMDBLinkState{}, err
+	}
+	return TMDBLinkState{
+		Linked:    true,
+		Broken:    brokenAt.Valid,
+		Username:  &username,
+		LinkedAt:  &linkedAt,
+		SetupDone: setupDone == 1,
+		Sync:      TMDBSyncKinds{Ratings: ratings == 1, Watchlist: watchlist == 1, Favorites: favorites == 1},
+	}, nil
 }

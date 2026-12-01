@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"mbyte.ro/sofalog/db"
@@ -40,11 +42,16 @@ func (s *Service) trackShowState(ctx context.Context, userID int64, show common.
 // with no offset, and a client sending a local offset or the milliseconds
 // Date.toISOString() emits would otherwise break the plain string ordering the
 // feed relies on.
-func resolveWatchedAt(raw *string, now time.Time) (at string, logged bool, err error) {
+//
+// tolerance is zero for every caller but the device command batch (D-040): a
+// phone a few seconds ahead of the server would otherwise have a fresh mark
+// refused. Within it the instant is stored AS SENT, never clamped to now — the
+// device holds the same row, and deletes it by that instant.
+func resolveWatchedAt(raw *string, now time.Time, tolerance time.Duration) (at string, logged bool, err error) {
 	if raw == nil {
 		return now.Format(time.RFC3339), false, nil
 	}
-	at, err = common.NormaliseInstant(*raw, now)
+	at, err = common.NormaliseInstant(*raw, now.Add(tolerance))
 	switch {
 	case errors.Is(err, common.ErrInstantFuture):
 		return "", false, fmt.Errorf(
@@ -56,27 +63,9 @@ func resolveWatchedAt(raw *string, now time.Time) (at string, logged bool, err e
 	return at, true, nil
 }
 
-// WatchParams is the body of POST /video/watches. TrackParams is shared with
-// the watchlist and rating writes, so the two fields only a watch can carry sit
-// here instead — the BulkWatchParams arrangement. The embedded fields flatten
-// in JSON, so the body stays
-// {target_type, tmdb_id|target_id, season?, episode?, watched_at?, rating?}.
-type WatchParams struct {
-	common.TrackParams
-	// The instant the watch happened, RFC3339. Omitting it means "now" and
-	// keeps the idempotent first-mark behaviour an optimistic retry or a plain
-	// API client needs. Supplying it makes the call an explicit watch
-	// LOG: the row is always written, even when the target already has watches
-	// — D-009's deliberate rewatch, which is a new dated row by design. A value
-	// in the future is a 422; there is no lower bound, because a watch really
-	// can predate the library.
-	WatchedAt *string `json:"watched_at"`
-	// Optional 1-10, stored in the same transaction as the watch row so a
-	// confirmed "I watched it and thought this" cannot half-succeed. Omitting
-	// it leaves any existing rating alone — this is never a clear; that is
-	// DELETE /video/ratings.
-	Rating *int `json:"rating"`
-}
+// WatchParams is the body of POST /video/watches; the type lives in common
+// because devicesync replays commands through MarkWatched (D-040).
+type WatchParams = common.WatchParams
 
 // MarkWatched records a watch of a movie or an episode for this user, in one of
 // two modes the request itself chooses (see WatchParams.WatchedAt):
@@ -95,13 +84,17 @@ type WatchParams struct {
 // timestamp and D-012's aired-episode predicate both keep taking the real
 // clock, or a watch logged for last year would decide which episodes had aired
 // by then. The recompute reads the log, so the backdated row still counts.
-func (s *Service) MarkWatched(ctx context.Context, userID int64, p WatchParams) (common.TrackResult, error) {
+//
+// opts is empty for every caller but the device command batch (D-040), which
+// passes the future tolerance and the hook that records its command id.
+func (s *Service) MarkWatched(ctx context.Context, userID int64, p WatchParams, opts ...common.WriteOption) (common.TrackResult, error) {
+	o := common.ResolveWriteOptions(opts)
 	clk, err := s.ClockFor(ctx, userID)
 	if err != nil {
 		return common.TrackResult{}, err
 	}
 	at := clk.At
-	watchedAt, logged, err := resolveWatchedAt(p.WatchedAt, at)
+	watchedAt, logged, err := resolveWatchedAt(p.WatchedAt, at, o.FutureTolerance)
 	if err != nil {
 		return common.TrackResult{}, err
 	}
@@ -120,6 +113,9 @@ func (s *Service) MarkWatched(ctx context.Context, userID int64, p WatchParams) 
 
 	var created bool
 	err = s.DB.InTx(ctx, func(tx db.Tx) error {
+		if txErr := o.Begin(ctx, tx); txErr != nil {
+			return txErr
+		}
 		if logged {
 			if txErr := common.InsertWatch(ctx, tx, userID, target.TargetType, target.TargetID, watchedAt, "watch"); txErr != nil {
 				return txErr
@@ -153,7 +149,9 @@ func (s *Service) MarkWatched(ctx context.Context, userID int64, p WatchParams) 
 	if p.Rating != nil {
 		s.KickTMDBSync()
 	}
-	s.SyncTargetAssets(ctx, target)
+	if !o.DeferAssets {
+		s.SyncTargetAssets(ctx, target)
+	}
 
 	res := common.TrackResult{Created: created, TargetType: target.TargetType, TargetID: target.TargetID}
 	if target.TargetType == "episode" {
@@ -197,70 +195,80 @@ func (s *Service) DeleteWatch(ctx context.Context, userID int64, watchID string)
 	now, today := clk.Now, clk.Today
 
 	return s.DB.InTx(ctx, func(tx db.Tx) error {
-		targetType, targetID, found, txErr := deleteWatchByID(ctx, tx, userID, id)
+		targetType, targetID, found, txErr := common.DeleteWatchByID(ctx, tx, userID, id)
 		if txErr != nil {
 			return txErr
 		}
 		if !found {
 			return fmt.Errorf("%w: no such watch", httpx.ErrNotFound)
 		}
-		if targetType == "episode" {
-			showID, showErr := common.ShowIDForEpisode(ctx, tx, targetID)
-			if showErr != nil {
-				return showErr
-			}
-			return common.RecomputeShowStatus(ctx, tx, userID, showID, today, now)
-		}
-		return common.RecomputeMovieStatus(ctx, tx, userID, targetID, now)
+		return recomputeAfterWatchRemoved(ctx, tx, userID, targetType, targetID, today, now)
 	})
 }
 
-// BulkWatchParams is the body of POST /video/watches/bulk. Scope is what let
-// "mark whole season watched" land as an additive widening rather than a new
-// route. The scope names the target's type: scope show takes a show target,
-// scope season a season target.
-//
-// Rewatch and WatchedAtMode are two independent axes, which is why they are two
-// fields rather than one enum: a remaining-only mark can be backdated, and a
-// full rewatch can happen "now". The zero values reproduce the original
-// behaviour exactly, so a body that predates them still means what it did.
-type BulkWatchParams struct {
-	common.TrackParams
-	Scope string `json:"scope"` // show
-	// True drops the not-yet-watched guard: every eligible episode gets a NEW
-	// watch row, watched ones included — D-009's deliberate rewatch, set-wise.
-	// Like the single dated log it is NOT idempotent; the client's pending
-	// state is the double-tap guard.
-	Rewatch bool `json:"rewatch"`
-	// Where each row's watched_at comes from: "now" (default) and "fixed" share
-	// one instant; "episode_air" takes each episode's own air date and
-	// "season_air" its season's premiere, both as midnight in the user's zone
-	// (D-038), stored in UTC. Eligibility
-	// guarantees an episode air date; a season premiere can be missing or
-	// unaired, which is what WatchedAt covers there.
-	WatchedAtMode string `json:"watched_at_mode"`
-	// The instant for "fixed" (required), or the fallback for "season_air"
-	// episodes whose season has no usable premiere date. Same rules as the
-	// single log's field: RFC3339, future is a 422, no lower bound. Rejected
-	// with the other two modes, where a value means the client misunderstood.
-	WatchedAt *string `json:"watched_at"`
+// recomputeAfterWatchRemoved is the status half of both watch deletes: the
+// movie's own, or the owning show's for an episode.
+func recomputeAfterWatchRemoved(ctx context.Context, tx db.Tx, userID int64, targetType string, targetID int64, today, now string) error {
+	if targetType == "episode" {
+		showID, err := common.ShowIDForEpisode(ctx, tx, targetID)
+		if err != nil {
+			return err
+		}
+		return common.RecomputeShowStatus(ctx, tx, userID, showID, today, now)
+	}
+	return common.RecomputeMovieStatus(ctx, tx, userID, targetID, now)
 }
 
-// BulkWatchResult is deliberately its own shape rather than a TrackResult:
-// a bulk mark's honest answer to "what did you do" is a COUNT, and TrackResult
-// reports a boolean. Overloading it would have meant either lying or breaking a
-// published response shape.
+// DeleteWatchAt removes ONE watch of a target at one instant — how a linked
+// Android app deletes a watch (D-040). Its ids are its own database's, so it
+// cannot name the row; it names the target and the watched_at both databases
+// hold. Two rows of one target at one instant are indistinguishable, so which
+// one goes does not matter.
 //
-// Status and Progress are always the OWNING SHOW's, whatever the scope: a
-// season has no status of its own (D-010's one label is per show), and marking
-// one season can complete the show.
-type BulkWatchResult struct {
-	TargetType string                    `json:"target_type"`
-	TargetID   int64                     `json:"target_id"`
-	Created    int64                     `json:"created"` // watch rows actually written
-	Status     *string                   `json:"status"`
-	Progress   common.ShowProgressCounts `json:"progress"`
+// Unlike DeleteWatch this is idempotent: no matching row reports false and is
+// a success, because the batch that calls it may be a replay. The delete and
+// the status it implies are one transaction, as there.
+//
+// It has no route: a browser deletes by the row id it was served.
+func (s *Service) DeleteWatchAt(ctx context.Context, userID int64, targetType string, targetID int64, watchedAt string, opts ...common.WriteOption) (bool, error) {
+	o := common.ResolveWriteOptions(opts)
+	if !slices.Contains(watchableTargets, targetType) {
+		return false, fmt.Errorf("%w: target_type must be one of %s", httpx.ErrValidation,
+			strings.Join(watchableTargets, ", "))
+	}
+	clk, err := s.ClockFor(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	// The mark's own rule, so the string compared below is the one the mark
+	// stored: same parse, same UTC re-format, same tolerance.
+	at, _, err := resolveWatchedAt(&watchedAt, clk.At, o.FutureTolerance)
+	if err != nil {
+		return false, err
+	}
+	now, today := clk.Now, clk.Today
+
+	var deleted bool
+	err = s.DB.InTx(ctx, func(tx db.Tx) error {
+		if txErr := o.Begin(ctx, tx); txErr != nil {
+			return txErr
+		}
+		var txErr error
+		deleted, txErr = deleteOneWatchAt(ctx, tx, userID, targetType, targetID, at)
+		if txErr != nil || !deleted {
+			return txErr
+		}
+		return recomputeAfterWatchRemoved(ctx, tx, userID, targetType, targetID, today, now)
+	})
+	return deleted, err
 }
+
+// BulkWatchParams and BulkWatchResult are POST /video/watches/bulk's body and
+// answer; the types live in common beside the other writes' shapes.
+type (
+	BulkWatchParams = common.BulkWatchParams
+	BulkWatchResult = common.BulkWatchResult
+)
 
 // BulkMarkWatched marks every aired, non-special episode of a show — or, with
 // scope season, of one season — watched: SPEC §6's "mark whole show watched"
@@ -279,6 +287,11 @@ type BulkWatchResult struct {
 // see the past.
 //
 // The status is recomputed ONCE for the whole batch, not once per episode.
+//
+// It takes no write options: the device command batch never calls it (D-040).
+// A linked app sends a bulk mark as one watch command per episode it marked,
+// because this function picks its episodes from the server's catalog and the
+// server's today, and neither is the phone's.
 func (s *Service) BulkMarkWatched(ctx context.Context, userID int64, p BulkWatchParams) (BulkWatchResult, error) {
 	if p.Scope != "show" && p.Scope != "season" {
 		return BulkWatchResult{}, fmt.Errorf("%w: scope must be show or season", httpx.ErrValidation)
@@ -315,7 +328,7 @@ func (s *Service) BulkMarkWatched(ctx context.Context, userID int64, p BulkWatch
 	// Shared instant for now/fixed, fallback for season_air; parse + future
 	// check + UTC re-format are the single log's, reused. With no watched_at
 	// this is just now, and the air-date modes never select it.
-	watchedAt, _, err := resolveWatchedAt(p.WatchedAt, at)
+	watchedAt, _, err := resolveWatchedAt(p.WatchedAt, at, 0)
 	if err != nil {
 		return BulkWatchResult{}, err
 	}

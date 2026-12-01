@@ -2,6 +2,8 @@ package common
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 
 	"mbyte.ro/sofalog/db"
 )
@@ -36,4 +38,40 @@ ON CONFLICT (user_id, target_type, target_id) DO NOTHING`
 	}
 	n, err := res.RowsAffected()
 	return n == 1, err
+}
+
+// DeleteWatchlist removes the target from the user's watchlist. Removing an
+// absent row is a no-op, not an error — the operation is idempotent.
+func DeleteWatchlist(ctx context.Context, tx db.Tx, userID int64, targetType string, targetID int64) error {
+	const q = `
+DELETE FROM user_video_watchlist
+WHERE user_id = ? AND target_type = ? AND target_id = ?`
+	_, err := tx.Exec(ctx, q, userID, targetType, targetID)
+	return err
+}
+
+// DeleteWatchByID removes ONE row from the watch log and reports what it
+// pointed at, so the caller can recompute the right status. Unlike the
+// watchlist and rating deletes this one is not idempotent: it addresses a
+// specific row rather than a set, and found=false is the caller's 404.
+//
+// Scoped by user_id as well as id, and not for tidiness: user_watch_history.id
+// is a global sequence, so without it one user could delete another's row.
+//
+// RETURNING gets the existence check and the recompute key in one statement,
+// inside the caller's transaction. It runs on both engines and is already used
+// by the catalog upserts.
+func DeleteWatchByID(ctx context.Context, tx db.Tx, userID, watchID int64) (targetType string, targetID int64, found bool, err error) {
+	const q = `
+DELETE FROM user_watch_history
+WHERE id = ? AND user_id = ?
+RETURNING target_type, target_id`
+	err = tx.QueryRow(ctx, q, watchID, userID).Scan(&targetType, &targetID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", 0, false, nil
+	}
+	if err != nil {
+		return "", 0, false, err
+	}
+	return targetType, targetID, true, nil
 }

@@ -61,3 +61,28 @@ ORDER BY s.season_number, c.kind`
 	}
 	return copies, rows.Err()
 }
+
+// InsertCopy records that the user holds a copy of the target on one kind;
+// recording it again is a no-op reported as created=false.
+func InsertCopy(ctx context.Context, tx db.Tx, userID int64, targetType string, targetID int64, kind, at string) (bool, error) {
+	const q = `
+INSERT INTO user_video_copies (user_id, target_type, target_id, kind, added_at)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (user_id, target_type, target_id, kind) DO NOTHING`
+	res, err := tx.Exec(ctx, q, userID, targetType, targetID, kind, at)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+// DeleteCopy removes one kind from the user's copies of the target. Removing
+// an absent row is a no-op, not an error — the operation is idempotent.
+func DeleteCopy(ctx context.Context, tx db.Tx, userID int64, targetType string, targetID int64, kind string) error {
+	const q = `
+DELETE FROM user_video_copies
+WHERE user_id = ? AND target_type = ? AND target_id = ? AND kind = ?`
+	_, err := tx.Exec(ctx, q, userID, targetType, targetID, kind)
+	return err
+}

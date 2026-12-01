@@ -3,6 +3,7 @@ package common
 import (
 	"context"
 	"errors"
+	"time"
 
 	"mbyte.ro/sofalog/httpx"
 )
@@ -38,6 +39,30 @@ const (
 const (
 	SkipEpisodeNotFound = "episode_not_found"
 )
+
+// NotListedGrace is how long an entry naming an episode or a season this
+// server cannot find is treated as "not listed yet" rather than "not found",
+// counted from the entry's own instant (D-040). A phone fetches TMDB itself,
+// and TMDB does not answer every caller with the same copy at the same moment:
+// an episode listed an hour ago can be on the phone and absent from the season
+// this server is handed. A day outlasts any such lag; past it the position is
+// one TMDB does not list.
+//
+// Two callers, one rule: the device command batch answers such a command retry
+// instead of refusing it, and the backup-file importer skips such an entry
+// with a reason the app reads as "upload again later" instead of pulling.
+const NotListedGrace = 24 * time.Hour
+
+// WithinNotListedGrace reports whether an entry stamped at (RFC3339, already
+// normalised) is recent enough for that grace. An empty or unparsable instant
+// gets none.
+func WithinNotListedGrace(at string, now time.Time) bool {
+	stamped, err := time.Parse(time.RFC3339, at)
+	if err != nil {
+		return false
+	}
+	return now.Sub(stamped) < NotListedGrace
+}
 
 // errProviderBreakerOpen marks a group the run refused to fetch because TMDB
 // had already failed ProviderBreakerTrips times in a row.

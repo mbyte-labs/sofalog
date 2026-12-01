@@ -21,7 +21,7 @@ server/main.go          Config load → open DB → run migrations → wire feat
 server/config           Env parsing, fail-fast validation. No other package reads os.Getenv.
 server/httpx            Middleware (request id, logging, real-client-IP, recovery), error
                         sentinels, the JSON error envelope, writeJSON/decodeJSON helpers.
-server/db               Open SQLite/Postgres, pragmas, InTx, migration runner. The ONLY
+server/db               Open SQLite/Postgres, pragmas, InTx, ReadTx, migration runner. The ONLY
                         package that may import a DB driver.
 server/migrations       Append-only numbered SQL files, embedded and applied at startup.
 server/provider         Shared TMDB / Steam clients (see providers-and-assets).
@@ -33,7 +33,7 @@ server/features/video   COMPONENT: movies + shows. video.go is wiring only (buil
   common/               What 2+ features share: Core (deps + shared catalog operations as
                         methods), catalog stores, status.go (the status single writer), DTOs.
   upnext/ upcoming/ history/ watches/ ratings/ lists/ copies/ jellyfin/ details/ people/
-  discover/ media/ restore/ tmdbaccount/ refresh/
+  discover/ media/ restore/ tmdbaccount/ refresh/ stats/ imdb/ devicesync/
                         One package per feature; each imports common, never a sibling.
   videotest/            Test-only support (DB, seeds, provider stubs); imported from _test.go only.
 server/features/games   COMPONENT (M4) — same shape.
@@ -51,6 +51,17 @@ strictly one way — `handlers*.go` → `service*.go` → `store*.go`:
 Features depend on the shared packages and their component's `common`, **never on each other** —
 anything two features need moves into `common`. The compiler enforces the direction (an import
 cycle is an error); `/verify` greps enforce the no-sibling rule and the file convention.
+
+One feature needs other features' **behaviour**, not their data: `devicesync`'s command batch
+replays a linked device's writes through `watches`, `ratings`, `lists` and `copies` (D-040). It
+still imports none of them — `devicesync/service.go` declares small interfaces over `common`
+types, and `video.go` passes the four services in (plus `restore`, as the `ImportGate` that makes
+commands wait while a file import runs). The structs both sides name live in
+`common/service_writes.go`, aliased in the owning package. Every write a command can replay takes
+`opts ...common.WriteOption` and calls `o.Begin(ctx, tx)` as the first statement of its
+transaction: that hook is where the batch records the command id, so the id and the effect are
+one transaction. Prefer moving shared code into `common`; reach for this pattern only when the
+thing shared is a whole service function another feature owns.
 
 A feature's skeleton is two small files: `service.go` declares `type Service struct{ *common.Core }`
 (plus any runner fields) and `NewService(c *common.Core)`; `handlers.go` declares `Handler`,
@@ -214,6 +225,9 @@ the naming convention is the boundary, and tests hit real SQLite (below).
 - Transactions: service code calls `s.db.InTx(ctx, func(tx db.Tx) error {…})`. Handlers never see a
   transaction. Anything that must be atomic — deleting an item plus its polymorphic
   `user_video_ratings`, promoting cache files plus updating paths — goes in one.
+- A read that spans several statements and must be one view of the data (the device snapshot's
+  nine row sets) runs in `s.DB.ReadTx(ctx, func(tx db.Tx) error {…})`: the read pool, always
+  rolled back, never the single write connection. A single query stays on `Read` / `ReadRow`.
 - `sql.ErrNoRows` never escapes a store function: translate to `httpx.ErrNotFound`.
 - SQLite connection setup (in `server/db`, the only package importing a driver):
   `PRAGMA journal_mode=WAL`, `PRAGMA foreign_keys=ON`, `PRAGMA busy_timeout=5000`, and
