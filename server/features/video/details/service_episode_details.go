@@ -72,6 +72,14 @@ type EpisodeDetails struct {
 	// and episode pages can never disagree about it. See
 	// SeasonDetails.ShowDropped for why it is a bool and not the status string.
 	ShowDropped bool `json:"show_dropped"`
+	// IMDbRatings reports that an OMDb key is configured (D-042) — see
+	// MovieDetails.IMDbRatings. ShowIMDBID is the owning show's IMDb id, read
+	// from its stored body: sofalog holds no IMDb id for an episode, so its
+	// score is asked for by this id plus the season and episode numbers. Null
+	// while the show is untracked (a season fetch carries no external ids),
+	// when TMDB has none, and when no key is configured.
+	IMDbRatings bool    `json:"imdb_ratings"`
+	ShowIMDBID  *string `json:"show_imdb_id"`
 }
 
 // EpisodeDetails returns one episode, projected out of its season's snapshot.
@@ -111,6 +119,10 @@ func (s *Service) EpisodeDetails(ctx context.Context, userID int64, p EpisodeDet
 		return EpisodeDetails{}, err
 	}
 	season := seasonDetailsFromRow(row, link, state, streaming, s.JellyfinSynced())
+	showIMDBID, err := s.showIMDBID(ctx, row)
+	if err != nil {
+		return EpisodeDetails{}, err
+	}
 	for _, ep := range season.Episodes {
 		if ep.EpisodeNumber != episodeNumber {
 			continue
@@ -129,9 +141,26 @@ func (s *Service) EpisodeDetails(ctx context.Context, userID int64, p EpisodeDet
 			JellyfinSynced: season.JellyfinSynced,
 			Streaming:      season.Streaming,
 			ShowDropped:    season.ShowDropped,
+			IMDbRatings:    s.IMDbRatings(),
+			ShowIMDBID:     showIMDBID,
 		}, nil
 	}
 	return EpisodeDetails{}, fmt.Errorf("%w: no such episode in this season", httpx.ErrNotFound)
+}
+
+// showIMDBID reads the owning show's IMDb id out of its stored body — a local
+// read, only while an OMDb key is configured and the show is tracked.
+func (s *Service) showIMDBID(ctx context.Context, row common.SeasonRow) (*string, error) {
+	if !s.IMDbRatings() || row.ShowID == nil {
+		return nil, nil
+	}
+	show, err := common.GetShowByID(ctx, s.DB, *row.ShowID)
+	if err != nil {
+		return nil, err
+	}
+	var snap common.MediaSnapshot
+	_ = json.Unmarshal([]byte(show.MetadataJSON), &snap)
+	return common.NilIfEmpty(snap.ExternalIDs.IMDBID), nil
 }
 
 // seasonRegularCast reads the season document's folded `credits` section — the

@@ -45,6 +45,7 @@
   } from '../common/api.js'
   import { ApiError } from '../../../lib/api/client.js'
   import BrandIcon from '../common/components/BrandIcon.svelte'
+  import ImdbScore from '../common/components/ImdbScore.svelte'
   import CastRow from './CastRow.svelte'
   import ChoiceDialog from '../common/components/ChoiceDialog.svelte'
   import DetailHero from '../common/components/DetailHero.svelte'
@@ -134,8 +135,6 @@
   let trackError = $state(null)
   /** @type {string | null} rating failure, shown by the bar itself */
   let rateError = $state(null)
-
-  const PLACEHOLDER_TIP = 'Coming in a later slice'
 
   const STATUS_LABELS = {
     watching: 'Watching',
@@ -795,14 +794,9 @@
                     <span class="score-votes pending">no votes</span>
                   {/if}
                 </div>
-                <div class="score-divider" aria-hidden="true"></div>
-                <div class="score">
-                  <span class="score-logo imdb-logo">
-                    <BrandIcon path={IMDB_PATH} size={36} label="IMDb" />
-                  </span>
-                  <span class="score-value pending" title={PLACEHOLDER_TIP}>—</span>
-                  <span class="score-votes pending">coming soon</span>
-                </div>
+                {#if show.imdb_ratings && show.imdb_id}
+                  <ImdbScore imdbId={show.imdb_id} />
+                {/if}
               </div>
             </div>
 

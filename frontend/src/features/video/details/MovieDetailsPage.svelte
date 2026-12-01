@@ -4,6 +4,7 @@
   import { TMDB_PATH, IMDB_PATH } from '../../../lib/brandMarks.js'
   import { formatDay, languageName, localDayOf } from '../common/format.js'
   import BrandIcon from '../common/components/BrandIcon.svelte'
+  import ImdbScore from '../common/components/ImdbScore.svelte'
   import CastRow from './CastRow.svelte'
   import ChoiceDialog from '../common/components/ChoiceDialog.svelte'
   import DetailHero from '../common/components/DetailHero.svelte'
@@ -523,14 +524,9 @@
                     <span class="score-votes pending">no votes</span>
                   {/if}
                 </div>
-                <div class="score-divider" aria-hidden="true"></div>
-                <div class="score">
-                  <span class="score-logo imdb-logo">
-                    <BrandIcon path={IMDB_PATH} size={36} label="IMDb" />
-                  </span>
-                  <span class="score-value pending" title={PLACEHOLDER_TIP}>—</span>
-                  <span class="score-votes pending">coming soon</span>
-                </div>
+                {#if movie.imdb_ratings && movie.imdb_id}
+                  <ImdbScore imdbId={movie.imdb_id} />
+                {/if}
               </div>
             </div>
 

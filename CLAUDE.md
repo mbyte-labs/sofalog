@@ -656,7 +656,7 @@ false. `countListTargets` gained a `dropped` arm and `ListSummary.key` the value
 filter; `WatchlistCard`'s optional `addedVerb` prop makes its sub-line read "Dropped …".
 
 **Trending and Discover lists shipped too** — pulled forward on request; they belonged to no
-milestone and are the **eighth provider call site** (D-034): `GET /video/trending`
+milestone and are the **eighth provider call site** (D-034; the IMDb score lookup, D-042, is the ninth): `GET /video/trending`
 (`window=day|week`, `type`, `page`), `GET /video/discover` (`type`, `sort`, `page` and the
 filters `vote_min`, `vote_max`, `votes_min`, `language`, `year_from`, `year_to`, repeated `genre`
 and `provider`) and `GET /video/discover/options`, behind the Trending page (`TrendingPage.svelte`,
@@ -828,11 +828,12 @@ out listed and disabled until linking exists. **IMDb scores are built** (D-041, 
 user supplies** — kept encrypted outside Room in `data/omdb/OmdbKeyStore.kt` (the
 `TmdbSessionStore` pattern: never logged, never in a backup). `ImdbRepository.slot` feeds the
 movie, show and episode pages' `RatingsSection(imdb = …)`; **null hides the stack** (no key, or no
-IMDb id). A score is fetched **only while its page is on screen** and cached seven days in
+IMDb id). A score is fetched **only while its page is on screen** and cached one day in
 `imdb_ratings` (Room v2, `MIGRATION_1_2`) — never from the catalog refresh, a list or a loop, since
 the free key allows 1,000 requests a day. An episode is looked up by its SHOW's IMDb id plus its
 position; specials never. Removing the key empties the cache. The pure rules are `domain/Imdb.kt`
-(`ImdbTest`); the disclosure is on About. The server and SPA have no OMDb. **The Discover page is built** (`ui/discover/`,
+(`ImdbTest`); the disclosure is on About. The web app's IMDb scores are a different decision
+with a different key model (D-042, below in "Local-first"). **The Discover page is built** (`ui/discover/`,
 drawer entry "Discover"): D-034's subset — the weekly Trending list and the Popular list
 (`/discover/*` by popularity, filtered by a minimum TMDB score (default 5.5), original language and genres), one
 All / Movies / Shows filter over both, live on every view and never stored; the rules are
@@ -1001,11 +1002,21 @@ asking first, like a Go module or an npm package.
   nothing of its own. A **person** details view (D-027) is the same rule with no tracked half: no
   catalog row exists or ever will, so every view is live and 503s when TMDB is down; its library
   marks are a local join, not a call The **trending and popular lists** (D-034) are the eighth
-  and last call site — D-027's rule applied to a list: `GET /video/trending` and `GET /video/popular`
+  call site — D-027's rule applied to a list: `GET /video/trending` and `GET /video/popular`
   are live on every view, store nothing, 503 whenever TMDB is down, and mark their entries against
-  the library through the same local join.
-- The **image proxies** are not a ninth call site: a filename is fetched once and served from
-  `data/cache` after, and it only became requestable because one of the eight above named it. Video
+  the library through the same local join. The **IMDb score lookup** (D-042) is the ninth and
+  last: `GET /video/imdb-rating` (package `features/video/imdb`), asked by the movie, show and
+  episode pages **beside** their details request — never inside it — through
+  `ImdbScore.svelte`. One server-wide `OMDB_API_KEY`, one shared `imdb_ratings` cache
+  (migration `0002`, no `user_` prefix), refetched on view once a day old. It **never returns a
+  503**: an outage, a spent daily limit or a refused key serves the cached answer or an
+  all-null one. The details DTOs carry only `imdb_ratings` (bool, the `jellyfin_synced`
+  pattern) and, on `EpisodeDetails`, `show_imdb_id` — an episode is looked up by its show's
+  IMDb id plus season and episode numbers, never for Specials, and not at all while the show
+  is untracked. Never fetch scores on a schedule, in a list or in a loop: the free key is 1,000
+  requests a day for the whole server.
+- The **image proxies** are not a tenth call site: a filename is fetched once and served from
+  `data/cache` after, and it only became requestable because one of the nine above named it. Video
   thumbnails proxy from **YouTube** (`/api/v1/video/youtube-thumbs/{key}`, D-017) — an image source,
   not a metadata provider, single size variant, never hot-linked.
 - A **full text metadata snapshot** is stored in the DB for every tracked item — descriptions,
@@ -1062,15 +1073,17 @@ asking first, like a Go module or an npm package.
   household's Jellyfin server for the library scan (D-033), and `JELLYFIN_SCAN_INTERVAL` (default
   `6h`, same syntax and floor as the refresh intervals, `0` = "Scan now" only) its cadence. The URL
   must be absolute http(s); a trailing slash is trimmed. Server-wide, never per-user.
+- `OMDB_API_KEY` (optional) turns on IMDb scores on the movie, show and episode pages (D-042).
+  Server-wide, never per-user; unset means no call to OMDb and no IMDb stack on any page.
 - `DEFAULT_TIMEZONE` (IANA name, default `UTC`) is the zone of every user who has not picked one
   (D-038): where their day ends server-side and the zone the SPA renders in. An unknown name or
   `Local` is a startup error. Not `TZ` — Go feeds that into `time.Local`, which nothing may read.
   Every instant is stored in UTC regardless.
-- TMDB key, Steam Web API key, OIDC client secret, the Jellyfin API key and every user's TMDB
-  session id (D-029) are
+- TMDB key, Steam Web API key, OIDC client secret, the Jellyfin API key, the OMDb key (D-042) and
+  every user's TMDB session id (D-029) are
   **server-side only**: never in an API response, never in the SPA bundle, never logged. "Never
   logged" includes error strings — `net/http` embeds the full request URL in transport errors, so
-  `server/provider` redacts `api_key`, `Bearer`, `session_id`, `request_token` and the MediaBrowser
+  `server/provider` redacts `api_key` (and OMDb's `apikey`), `Bearer`, `session_id`, `request_token` and the MediaBrowser
   `Token="…"` values before
   returning any error.
 - Config is environment variables, with an optional gitignored `.env` layered **under** the real

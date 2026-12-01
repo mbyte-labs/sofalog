@@ -62,7 +62,7 @@ grep -rniE "create table (if not exists )?items" server/migrations/ 2>/dev/null
 # No provider call on a render path: handlers must never talk to a provider directly.
 # ytimg is in the list because video thumbnails proxy from YouTube (D-017) — a handler
 # reaching it directly, or the SPA hot-linking it, is the failure that decision rules out.
-grep -rnE "http\.(Get|Post|Client)|themoviedb|api\.steampowered|steamcdn|ytimg" \
+grep -rnE "http\.(Get|Post|Client)|themoviedb|api\.steampowered|steamcdn|ytimg|omdbapi" \
   --include="handlers*.go" server/ 2>/dev/null
 
 # Layering (D-014): service and store files never touch net/http.

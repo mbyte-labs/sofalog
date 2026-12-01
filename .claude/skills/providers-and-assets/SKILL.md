@@ -10,7 +10,7 @@ Discovery uses providers; rendering never does.
 
 ## The invariant, stated once
 
-Provider calls are allowed in exactly eight places:
+Provider calls are allowed in exactly nine places (the ninth is the IMDb score lookup through OMDb, D-042 — `GET /video/imdb-rating`, cached a day, never a 503):
 
 1. **Search** — user typed a query. Results are never written to the library.
 2. **Add-item enrichment** — an item just became tracked; fetch metadata + enqueue images.

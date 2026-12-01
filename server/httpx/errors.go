@@ -22,6 +22,7 @@ var (
 	// missing. 503 — only reachable from search, add, the live details views
 	// (an untracked item's first view, D-015; any person view, D-027) and the
 	// trending and discover lists (D-034); any other read path returning this
-	// means the no-provider-on-render-path rule was violated.
+	// means the no-provider-on-render-path rule was violated. The IMDb score
+	// lookup (D-042) calls a provider too and deliberately never returns it.
 	ErrProviderUnavailable = errors.New("provider unavailable")
 )

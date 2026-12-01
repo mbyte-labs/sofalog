@@ -82,6 +82,12 @@ type Config struct {
 
 	SteamAPIKey string
 
+	// OMDbAPIKey is the server's OMDb key (D-042): with it set, the movie,
+	// show and episode pages show IMDb's score beside TMDB's. Empty means the
+	// feature is off — no call, no slot. Server-side only: never in a
+	// response, never logged.
+	OMDbAPIKey string
+
 	// TMDBWatchRegion selects which country's "where to watch" listing the
 	// video detail pages project out of a stored snapshot (D-022). ISO-3166-1
 	// alpha-2, uppercase; "RO" when unset. It is never sent to TMDB — the
@@ -266,6 +272,7 @@ func load(getenv func(string) string) (Config, error) {
 		TMDBAPIKeyV3: getenv("TMDB_API_KEY_V3"),
 		TMDBAPIKeyV4: getenv("TMDB_API_KEY_V4"),
 		SteamAPIKey:  getenv("STEAM_API_KEY"),
+		OMDbAPIKey:   strings.TrimSpace(getenv("OMDB_API_KEY")),
 
 		TMDBWatchRegion:            "RO",
 		DefaultTimezone:            "UTC",

@@ -1,11 +1,11 @@
 // Package provider holds the clients for sofalog's external metadata sources —
 // TMDB and Steam — plus YouTube's thumbnail CDN, which is an image
-// source only and carries no metadata (D-017), and the household's own Jellyfin
+// source only and carries no metadata (D-017), the household's own Jellyfin
 // server, which is not a metadata source at all but a library to compare
-// against (D-033). It is shared infrastructure rather than a feature: it knows
+// against (D-033), and OMDb, asked only for a title's IMDb score (D-042). It is shared infrastructure rather than a feature: it knows
 // nothing about users, watch statuses or SQL.
 //
-// Provider calls are allowed in exactly eight places: search, add-item
+// Provider calls are allowed in exactly nine places: search, add-item
 // enrichment, user-triggered Steam sync, the one scheduled TMDB refresh, the
 // details views — the movie, show and season snapshot/refresh (D-015) and
 // the person page, which has no snapshot half and is served live on every
@@ -13,8 +13,10 @@
 // the one WRITE to a provider: a user's own Link/Unlink, and a background
 // worker pushing ratings out of a durable queue — the Jellyfin library
 // scan (D-033), a background read of the user's own server that writes no
-// catalog data — and the trending and discover lists (D-034), discovery
-// served live on every view like the person page and never stored. Any
+// catalog data — the trending and discover lists (D-034), discovery
+// served live on every view like the person page and never stored — and
+// the IMDb score lookup (D-042), OMDb asked for one title's score when its
+// page is viewed and the cached one is a day old, never failing the page. Any
 // other render path that reaches this package is a bug — the library must
 // keep working when a provider does not.
 //
@@ -103,7 +105,8 @@ var ErrSessionInvalid = errors.New("tmdb session invalid")
 // of secret, so it has the same two arms: the query form and the JSON body
 // form TMDB echoes on some errors.
 var (
-	apiKeyParamRe    = regexp.MustCompile(`(?i)([?&]api_key=)[^&\s"]+`)
+	// api_key is TMDB's spelling, apikey OMDb's (D-042).
+	apiKeyParamRe    = regexp.MustCompile(`(?i)([?&]api_?key=)[^&\s"]+`)
 	bearerTokenRe    = regexp.MustCompile(`(?i)(bearer\s+)\S+`)
 	sessionParamRe   = regexp.MustCompile(`(?i)([?&]session_id=)[^&\s"]+`)
 	sessionJSONRe    = regexp.MustCompile(`(?i)("session_id"\s*:\s*")[^"]+`)

@@ -25,7 +25,7 @@ import ro.mbyte.sofalog.domain.maskOmdbKey
 /**
  * IMDb scores through the user's own OMDb key (SPEC D-041). Without a saved key nothing here
  * calls anyone and every page hides its IMDb slot. With one, a score is asked for **only when its
- * page is on screen** — the movie, show and episode pages — and kept for a week; nothing fetches
+ * page is on screen** — the movie, show and episode pages — and kept for a day; nothing fetches
  * in a loop, a list or the catalog refresh, because the free key allows 1,000 requests a day.
  */
 class ImdbRepository(
@@ -42,7 +42,7 @@ class ImdbRepository(
 
     /**
      * A page's IMDb slot, live: null while no key is saved or the title has no lookup. Collecting
-     * it is the page view — a missing or week-old score is fetched then, and a failed fetch
+     * it is the page view — a missing or day-old score is fetched then, and a failed fetch
      * leaves whatever was stored.
      */
     fun slot(lookup: Flow<ImdbLookup?>): Flow<ImdbSlot?> = channelFlow {

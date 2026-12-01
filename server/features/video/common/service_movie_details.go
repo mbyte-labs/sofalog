@@ -130,6 +130,11 @@ type MovieDetails struct {
 	// kind. Server config on the DTO, exactly as Streaming.Region is.
 	Copies         []string `json:"copies"`
 	JellyfinSynced bool     `json:"jellyfin_synced"`
+	// IMDbRatings reports that an OMDb key is configured (D-042): the page
+	// then asks GET /video/imdb-rating for IMDBID's score. Server config on
+	// the DTO, like JellyfinSynced; the score itself never rides here, so
+	// this view never waits on OMDb.
+	IMDbRatings bool `json:"imdb_ratings"`
 	// Where the movie streams, rents or sells in the configured region
 	// (D-022). Catalog data, not per-user: it comes out of the same snapshot
 	// as the cast, so it renders with TMDB down. Null when the snapshot holds

@@ -182,7 +182,7 @@ fun ImdbRatingsScreen(onMenu: () -> Unit, onAbout: () -> Unit) {
                     enabled = !busy && draft.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 ) { Text(if (busy) "Checking…" else "Save key") }
-                SettingsNote("Saving checks the key with OMDb once. A score is then fetched when you open a title's page and kept for a week.")
+                SettingsNote("Saving checks the key with OMDb once. A score is then fetched when you open a title's page and kept for a day.")
             }
         }
     }

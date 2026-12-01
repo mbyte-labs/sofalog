@@ -61,6 +61,11 @@ type Core struct {
 	// zero disables the job. Read once, when the owning feature is built.
 	RefreshEvery, ArchiveEvery, JellyfinEvery time.Duration
 
+	// OMDb is the IMDb score lookup's client (D-042). Set by the root wiring
+	// after NewCore; nil on a Core built by hand in a test, which reads as
+	// "not configured" — ask through IMDbRatings.
+	OMDb *provider.OMDb
+
 	// DefaultZone is DEFAULT_TIMEZONE (D-038): the zone of a user who never
 	// chose one. Nil on a Core built by hand in a test, where it reads as
 	// UTC; read it through DefaultLocation, and a user's day through ClockFor.

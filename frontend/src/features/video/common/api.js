@@ -383,6 +383,8 @@ export function getDiscoverOptions() {
  * @property {boolean} jellyfin_synced a Jellyfin server is configured (D-033),
  *   so the `jellyfin` entry in `copies` is the library scan's answer, not this
  *   user's label: the tile is read-only and the copy routes refuse the kind
+ * @property {boolean} imdb_ratings an OMDb key is configured on the server
+ *   (D-042): the page then asks `getIMDbRating` for the IMDb score
  * @property {Streaming | null} streaming where the movie streams, rents or
  *   sells in the configured region (D-022) — catalog data from the same
  *   snapshot as the cast, so it renders with TMDB down. Null when the snapshot
@@ -571,6 +573,8 @@ export function getMovieDetails({ tmdbId, id }) {
  * @property {boolean} jellyfin_synced a Jellyfin server is configured (D-033),
  *   so every season's `jellyfin` copy is the library scan's answer: the show
  *   page's tile is read-only
+ * @property {boolean} imdb_ratings an OMDb key is configured on the server
+ *   (D-042): the page then asks `getIMDbRating` for the IMDb score
  * @property {'watching'|'watched'|'dropped'|null} status the system-maintained
  *   watch status, null when untracked. Distinct from `show_status`, which is
  *   TMDB's production status
@@ -797,6 +801,11 @@ export function getSeasonDetails({ id, tmdbId, season }) {
  *   untracked view
  * @property {boolean} jellyfin_synced the season's flag (D-033), borrowed with
  *   `season_copies`: the jellyfin entry is the library scan's answer
+ * @property {boolean} imdb_ratings an OMDb key is configured on the server
+ *   (D-042): the page then asks `getIMDbRating` for the IMDb score — an
+ *   episode's by `show_imdb_id` plus its season and episode numbers
+ * @property {string | null} show_imdb_id the owning SHOW's IMDb id; null while
+ *   the show is untracked, when TMDB has none, and with no key configured
  * @property {Streaming | null} streaming where to watch, borrowed from the
  *   show two rungs up (D-022) — the same listing the season page shows, from
  *   the same call, so the two can never disagree. Null while the show is
@@ -1763,4 +1772,35 @@ export function getStats({ period } = {}) {
   if (period) qs.set('period', period)
   const q = qs.toString()
   return api.get(`/video/stats${q ? `?${q}` : ''}`)
+}
+
+/**
+ * A title's IMDb score, fetched from OMDb by the server and cached there
+ * (D-042). `fetched_at` null means there is no answer yet — OMDb could not be
+ * reached and nothing was cached; a `fetched_at` with a null `rating` is IMDb
+ * having no score for the title.
+ *
+ * @typedef {Object} IMDbRating
+ * @property {number | null} rating 0-10, one decimal
+ * @property {number | null} votes
+ * @property {string | null} fetched_at RFC3339 UTC
+ */
+
+/**
+ * The IMDb score of a movie or a show by its own IMDb id, or of an episode by
+ * its SHOW's id plus `season` and `episode` (both or neither; specials have
+ * none). Never a 503: an outage serves the cached score, or an unanswered one.
+ * 404 when the server has no OMDb key — check the details DTO's
+ * `imdb_ratings` before asking.
+ *
+ * @param {{ imdbId: string, season?: number, episode?: number }} params
+ * @returns {Promise<IMDbRating>}
+ */
+export function getIMDbRating({ imdbId, season, episode }) {
+  const qs = new URLSearchParams({ imdb_id: imdbId })
+  if (season != null && episode != null) {
+    qs.set('season', String(season))
+    qs.set('episode', String(episode))
+  }
+  return api.get(`/video/imdb-rating?${qs}`)
 }

@@ -17,6 +17,7 @@ import (
 	"mbyte.ro/sofalog/features/video/details"
 	"mbyte.ro/sofalog/features/video/discover"
 	"mbyte.ro/sofalog/features/video/history"
+	"mbyte.ro/sofalog/features/video/imdb"
 	"mbyte.ro/sofalog/features/video/jellyfin"
 	"mbyte.ro/sofalog/features/video/lists"
 	"mbyte.ro/sofalog/features/video/media"
@@ -41,6 +42,7 @@ type Service struct {
 	upnext      *upnext.Service
 	upcoming    *upcoming.Service
 	history     *history.Service
+	imdb        *imdb.Service
 	watches     *watches.Service
 	ratings     *ratings.Service
 	lists       *lists.Service
@@ -61,15 +63,18 @@ type Service struct {
 // tmdbLinkRedirectURI is the TMDB account link's callback URL (D-029).
 // jellyfinClient is the library scan's client and jellyfinEvery its cadence
 // (D-033); an unconfigured client disables the scan entirely, a zero cadence
-// leaves only the settings page's "scan now".
-func NewService(database *db.DB, tmdb *provider.TMDB, cache *assets.Cache, youtube *provider.YouTube, tree *assets.Tree, queue *assets.Queue, watchRegion string, refreshEvery, archiveEvery time.Duration, tmdbLinkRedirectURI string, jellyfinClient *provider.Jellyfin, jellyfinEvery time.Duration, defaultZone *time.Location) *Service {
+// leaves only the settings page's "scan now". omdb is the IMDb score lookup's
+// client (D-042); an unconfigured one turns the feature off.
+func NewService(database *db.DB, tmdb *provider.TMDB, cache *assets.Cache, youtube *provider.YouTube, tree *assets.Tree, queue *assets.Queue, watchRegion string, refreshEvery, archiveEvery time.Duration, tmdbLinkRedirectURI string, jellyfinClient *provider.Jellyfin, jellyfinEvery time.Duration, defaultZone *time.Location, omdb *provider.OMDb) *Service {
 	c := common.NewCore(database, tmdb, cache, youtube, tree, queue, watchRegion, refreshEvery, archiveEvery, tmdbLinkRedirectURI, jellyfinClient, jellyfinEvery)
 	c.DefaultZone = defaultZone
+	c.OMDb = omdb
 	return &Service{
 		core:        c,
 		upnext:      upnext.NewService(c),
 		upcoming:    upcoming.NewService(c),
 		history:     history.NewService(c),
+		imdb:        imdb.NewService(c),
 		watches:     watches.NewService(c),
 		ratings:     ratings.NewService(c),
 		lists:       lists.NewService(c),
@@ -127,4 +132,5 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	stats.NewHandler(h.svc.stats).RegisterRoutes(mux)
 	tmdbaccount.NewHandler(h.svc.tmdbaccount, h.cookie).RegisterRoutes(mux)
 	jellyfin.NewHandler(h.svc.jellyfin).RegisterRoutes(mux)
+	imdb.NewHandler(h.svc.imdb).RegisterRoutes(mux)
 }

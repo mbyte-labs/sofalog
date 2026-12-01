@@ -2381,6 +2381,58 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /video/imdb-rating:
+    get:
+      operationId: getIMDbRating
+      summary: A title's IMDb score
+      description: >
+        IMDb's score and vote count for one title, fetched from OMDb with the
+        server's own key and cached for every account (D-042). `imdb_id`
+        alone addresses a movie or a show by its own IMDb id; with `season`
+        and `episode` (both or neither, each at least 1 — specials have no
+        IMDb counterpart) it is a SHOW's id and the answer is that episode's,
+        resolved by OMDb through IMDb's numbering. Served from the cache; OMDb
+        is asked only when the cached answer is missing or a day old. It never
+        fails the page: when OMDb is unreachable, its daily limit is spent or
+        it refuses the key, the cached answer is served, or one with every
+        field null when nothing was ever cached — this route never returns a
+        503. A title OMDb does not know is a 200 with a null `rating`.
+      parameters:
+        - name: imdb_id
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^tt\d{5,12}$'
+          description: An IMDb title id, e.g. `tt0133093`.
+        - name: season
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: episode
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: The score, or an unanswered one.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IMDbRating"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: The server has no OMDb key (`imdb_ratings` is false).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
   /video/jellyfin:
     get:
       operationId: getJellyfinStatus
@@ -3004,7 +3056,7 @@ components:
           user_rating,
           copies,
           streaming,
-          similar, jellyfin_synced]
+          similar, jellyfin_synced, imdb_ratings]
       properties:
         id:
           type: integer
@@ -3177,6 +3229,13 @@ components:
             The kinds the requesting user holds a copy of this movie on
             (D-021), kind-ordered. Never null; [] on a live untracked view,
             which carries no user state.
+        imdb_ratings:
+          type: boolean
+          description: >
+            Whether the server has an OMDb key (D-042). When true the client
+            asks `GET /video/imdb-rating` for the IMDb score of `imdb_id`. Server config
+            on the DTO, like `jellyfin_synced`; the score itself never rides
+            this response, so this view never waits on OMDb.
         jellyfin_synced:
           type: boolean
           description: >
@@ -3446,7 +3505,8 @@ components:
           fetched_at,
           season_copies,
           streaming,
-          show_dropped, jellyfin_synced]
+          show_dropped, jellyfin_synced,
+          imdb_ratings, show_imdb_id]
       properties:
         season_id:
           type: integer
@@ -3503,6 +3563,22 @@ components:
             episode, so this is borrowed for display and is changed from the
             season endpoints. Never null; [] on a live untracked view, which
             carries no user state.
+        imdb_ratings:
+          type: boolean
+          description: >
+            Whether the server has an OMDb key (D-042). When true the client
+            asks `GET /video/imdb-rating` for the IMDb score, by `show_imdb_id` plus the season and episode numbers. Server config
+            on the DTO, like `jellyfin_synced`; the score itself never rides
+            this response, so this view never waits on OMDb.
+        show_imdb_id:
+          type: string
+          nullable: true
+          description: >
+            The owning show's IMDb title id, read from its stored snapshot —
+            sofalog holds no IMDb id for an episode, so its score is asked for
+            by this id plus the season and episode numbers. Null while the
+            show is untracked, when TMDB has none, and when no OMDb key is
+            configured.
         jellyfin_synced:
           type: boolean
           description: >
@@ -3751,7 +3827,7 @@ components:
           progress,
           streaming,
           similar,
-          jellyfin_synced,
+          jellyfin_synced, imdb_ratings,
         ]
       properties:
         id:
@@ -3976,6 +4052,13 @@ components:
             Whether the requesting user has this show among their favorites —
             the third independent axis (D-030), orthogonal to `status`,
             `watched` and `watchlisted` alike. False on a live untracked view.
+        imdb_ratings:
+          type: boolean
+          description: >
+            Whether the server has an OMDb key (D-042). When true the client
+            asks `GET /video/imdb-rating` for the IMDb score of `imdb_id`. Server config
+            on the DTO, like `jellyfin_synced`; the score itself never rides
+            this response, so this view never waits on OMDb.
         jellyfin_synced:
           type: boolean
           description: >
@@ -4706,6 +4789,29 @@ components:
             Null on success. `auth_failed` — the server refused the API key;
             `provider_unavailable` — it could not be reached or answered
             badly; `internal` — a bug, logged server-side.
+    IMDbRating:
+      type: object
+      required: [rating, votes, fetched_at]
+      description: >
+        A title's IMDb score as OMDb reports it (D-042). Shared by every
+        account: it is a fact about the title.
+      properties:
+        rating:
+          type: number
+          nullable: true
+          description: 0-10 with one decimal. Null when IMDb has no score.
+        votes:
+          type: integer
+          nullable: true
+        fetched_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: >
+            When the answer was fetched from OMDb, RFC3339 UTC. Null means
+            there is no answer yet — OMDb could not be asked and nothing was
+            cached; `rating` and `votes` are then null too.
+
     JellyfinStatus:
       description: >
         The Jellyfin library scan's state (D-033). In server memory only, so a

@@ -51,9 +51,9 @@ class ImdbTest {
     }
 
     @Test
-    fun aScoreIsStaleAfterAWeek() {
-        assertFalse(imdbRatingStale("2026-12-01T10:00:00Z", "2026-12-08T09:59:59Z"))
-        assertTrue(imdbRatingStale("2026-12-01T10:00:00Z", "2026-12-08T10:00:00Z"))
+    fun aScoreIsStaleAfterADay() {
+        assertFalse(imdbRatingStale("2026-12-01T10:00:00Z", "2026-12-02T09:59:59Z"))
+        assertTrue(imdbRatingStale("2026-12-01T10:00:00Z", "2026-12-02T10:00:00Z"))
         assertTrue(imdbRatingStale("garbage", "2026-12-08T10:00:00Z"))
     }
 

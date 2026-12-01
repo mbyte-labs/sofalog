@@ -144,6 +144,13 @@ func run() error {
 				"scan", describeInterval(cfg.JellyfinScanInterval))
 		}
 	}
+	// IMDb scores through OMDb (D-042): optional, and never probed at startup —
+	// the free key's budget is per day, and a wrong key only costs the pages
+	// their IMDb score, which the first lookup's warning names.
+	omdb := provider.NewOMDb(cfg.OMDbAPIKey)
+	if omdb.Configured() {
+		slog.Info("omdb: IMDb ratings enabled")
+	}
 	// Config already validated the name; loading it again cannot fail.
 	defaultZone, err := tz.Load(cfg.DefaultTimezone)
 	if err != nil {
@@ -152,7 +159,7 @@ func run() error {
 	slog.Info("time zone: default for users who have not chosen one", "zone", cfg.DefaultTimezone)
 	videoSvc := video.NewService(database, tmdb, cache, youtube, tree, queue, cfg.TMDBWatchRegion,
 		cfg.TMDBRefreshInterval, cfg.TMDBArchiveRefreshInterval, cfg.TMDBLinkRedirectURI(),
-		jellyfin, cfg.JellyfinScanInterval, defaultZone)
+		jellyfin, cfg.JellyfinScanInterval, defaultZone, omdb)
 	// The video feature's background work: the scheduled TMDB refresh (D-006,
 	// D-025), the TMDB rating outbox worker (D-029), the Jellyfin library scan
 	// (D-033) and any backup restore running past its request. Run starts the

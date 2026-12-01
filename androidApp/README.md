@@ -227,7 +227,7 @@ app cancels it — this is not background work. Until the app is opened, nothing
 OMDb key — the app is built with none. The page explains how to get one, checks it with OMDb when
 it is saved, and can remove it. With a key saved, the movie, show and episode pages show IMDb's
 score and vote count beside TMDB's; without one that stack is hidden and OMDb is never contacted.
-A score is fetched only when its page is opened and kept for a week (`imdb_ratings`), because the
+A score is fetched only when its page is opened and kept for a day (`imdb_ratings`), because the
 free key allows 1,000 requests a day; an episode is looked up by its show's IMDb id and its season
 and episode numbers, so a show IMDb numbers differently can show no score for an episode. The key
 is stored encrypted in the no-backup directory (`data/omdb/OmdbKeyStore.kt`) and is in no backup;

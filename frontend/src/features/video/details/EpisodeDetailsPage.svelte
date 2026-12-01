@@ -30,6 +30,7 @@
   import { getEpisodeDetails, markEpisodeWatched, rateTarget, clearRating } from '../common/api.js'
   import { ApiError } from '../../../lib/api/client.js'
   import BrandIcon from '../common/components/BrandIcon.svelte'
+  import ImdbScore from '../common/components/ImdbScore.svelte'
   import CastRow from './CastRow.svelte'
   import ChoiceDialog from '../common/components/ChoiceDialog.svelte'
   import DetailHero from '../common/components/DetailHero.svelte'
@@ -365,6 +366,14 @@
                       : 'episode score'}
                   </span>
                 </div>
+                <!-- IMDb has no season 0, so a special is never looked up. -->
+                {#if details.imdb_ratings && details.show_imdb_id && details.season_number > 0 && episode.episode_number > 0}
+                  <ImdbScore
+                    imdbId={details.show_imdb_id}
+                    season={details.season_number}
+                    episode={episode.episode_number}
+                  />
+                {/if}
               </div>
             </div>
 

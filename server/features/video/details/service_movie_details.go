@@ -66,6 +66,7 @@ func (s *Service) MovieDetails(ctx context.Context, userID int64, p MovieDetails
 			}
 			d := common.MovieDetailsFromRow(live, nil, s.WatchRegion)
 			d.JellyfinSynced = s.JellyfinSynced()
+			d.IMDbRatings = s.IMDbRatings()
 			return d, nil
 		}
 		if err != nil {
@@ -104,6 +105,7 @@ func (s *Service) MovieDetails(ctx context.Context, userID int64, p MovieDetails
 		return common.MovieDetails{}, err
 	}
 	d.JellyfinSynced = s.JellyfinSynced()
+	d.IMDbRatings = s.IMDbRatings()
 	return d, nil
 }
 

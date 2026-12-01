@@ -474,7 +474,7 @@ An explicit requirement: with **no provider access at all**, everything except *
 behaves normally — browsing the library, marking episodes watched, changing statuses, and rating.
 Loss of provider access degrades discovery, never the existing library.
 
-Provider calls are therefore allowed in exactly eight places:
+Provider calls are therefore allowed in exactly nine places:
 
 1. **Search** — the user typed a query; results are never written to the library
 2. **Add-item enrichment** — an item just became tracked; fetch metadata and enqueue images.
@@ -519,13 +519,19 @@ Provider calls are therefore allowed in exactly eight places:
    service filter is the **one** request that sends `TMDB_WATCH_REGION` to TMDB (as
    `watch_region`). **TMDB's alone**, like site 5
    ([D-034](#d-034--the-trending-and-popular-lists-are-always-live-and-never-a-catalog-row))
+9. **The IMDb score lookup** — `GET /video/imdb-rating`, asked by the movie, show and episode
+   pages **beside** their details request, never inside it. Served from a shared cache; OMDb is
+   asked only when the cached answer is missing or a day old, and only when the server has an
+   `OMDB_API_KEY`. An outage, a spent daily limit or a refused key serves the cached score (or an
+   unanswered one), so this is the one call site that **never returns a 503** and never holds a
+   page back. **OMDb's alone** ([D-042](#d-042--imdb-scores-on-the-web-app-come-from-omdb-with-one-server-wide-key-and-a-shared-cache))
 
 The **episode details view** does not extend that list. An episode has no snapshot of its own — it
 is one entry in its season's, projected out of `seasons.metadata_json`.
 It resolves its season through the season view's own path, so whatever provider call it causes is
 that call site, not a new one, and it stores nothing of its own.
 
-The **image proxies** look like a ninth and are not. A poster, cast photo, gallery image or video
+The **image proxies** look like a tenth and are not. A poster, cast photo, gallery image or video
 thumbnail is fetched once for a given filename and then served from `data/cache` — the miss rides
 whichever of the sanctioned calls above named that filename in the first place. No page render and no
 read API response ever waits on a provider. Video thumbnails come from YouTube rather than a
@@ -2534,7 +2540,9 @@ start, but the video section is meant to reach it, and the first screen is Up Ne
   client**, so the rule that keys are server-side only, never in an API response, stands untouched.
   OMDb is the one other service the device may call, and only with a key the user supplies
   ([D-041](#d-041--imdb-scores-on-the-android-app-come-from-omdb-with-the-users-own-key)); the
-  server has no such provider.
+  server has its own OMDb key and its own rule
+  ([D-042](#d-042--imdb-scores-on-the-web-app-come-from-omdb-with-one-server-wide-key-and-a-shared-cache)),
+  and never hands that key to the app.
 - **Artwork comes from TMDB's image CDN into the app's own cache**; a tracked item's posters are
   kept, the rest are fetched on demand. The app never reads `data/assets` from a server.
 - **The domain rules exist twice**, in Go and in Kotlin: the status recompute and its sticky
@@ -2719,9 +2727,9 @@ fraction of the machinery.
 
 **Decision:** the Android app shows a title's IMDb score beside its TMDB score on the **movie,
 show and episode** pages, fetched from OMDb with a key **the user supplies** under Settings →
-IMDb ratings. With no key saved the IMDb stack is hidden and the app never contacts OMDb. The
-server and the SPA gain nothing: no provider, no column, no route — the web pages keep their
-placeholder.
+IMDb ratings. With no key saved the IMDb stack is hidden and the app never contacts OMDb. This
+decision is the app's alone; the web app's IMDb scores are [D-042](#d-042--imdb-scores-on-the-web-app-come-from-omdb-with-one-server-wide-key-and-a-shared-cache) — a different key model on
+purpose.
 
 **Why a user-supplied key:** OMDb's free key allows 1,000 requests a day **per key**. A key built
 into the app would be shared by every install and spent by the first few; a key each user creates
@@ -2737,7 +2745,7 @@ The rules:
 - **Saving checks the key with one request.** A key OMDb refuses, or one that could not be
   checked because OMDb was unreachable, is not saved. A key whose daily limit is spent is a
   working key.
-- **A score is fetched only when its page is on screen**, and kept for seven days in
+- **A score is fetched only when its page is on screen**, and kept for one day in
   `imdb_ratings` (Room schema version 2). Never from the catalog refresh, a list, a grid or any
   loop — the daily limit is the reason. "IMDb has no score" is stored too, so it is not asked for
   again on every view; an outage or a spent limit stores nothing and the stored score, if any,
@@ -2755,7 +2763,61 @@ The rules:
   IMDb id and the user's key), and that sofalog is not affiliated with IMDb or OMDb.
 
 **Rejected:** a key built into the app — one shared daily limit for every install.
-**Rejected:** an OMDb provider on the server — a server-wide key is a different feature with its
-own call-site and caching questions, and nothing here needs it. **Rejected:** fetching scores in
+**Not this decision:** an OMDb provider on the server — a server-wide key is a different feature
+with its own call-site and caching questions, settled in [D-042](#d-042--imdb-scores-on-the-web-app-come-from-omdb-with-one-server-wide-key-and-a-shared-cache). **Rejected:** fetching scores in
 the catalog refresh so they are always warm — a library of a few hundred titles would spend the
 day's limit in one tick. **Rejected:** scraping IMDb — against its terms, and brittle.
+
+### D-042 — IMDb scores on the web app come from OMDb, with one server-wide key and a shared cache
+
+**Decision:** when the server has an `OMDB_API_KEY`, the movie, show and episode pages show
+IMDb's score and vote count beside TMDB's. The key is the **server's** — one for the household,
+set by whoever runs it — and the fetched scores are cached once, for **every** account. Without
+the key nothing calls OMDb and the pages show no IMDb stack. This is the **ninth provider call
+site** (§5).
+
+**Why not the app's model** ([D-041](#d-041--imdb-scores-on-the-android-app-come-from-omdb-with-the-users-own-key)):
+the app is one person's device, so its key is theirs. A server already has an operator who holds
+its TMDB and Jellyfin keys; a per-account OMDb key would be a secret per user to store with no
+application secret to encrypt it, to serve one household that shares a library of titles anyway.
+A score is a fact about a title, not about a user, so one cache serves everyone.
+
+The rules:
+
+- **`GET /video/imdb-rating?imdb_id=…[&season=&episode=]`** is its own request, sent by the page
+  beside its details request. The details views never wait on OMDb: they carry only
+  `imdb_ratings` (bool — server config on the DTO, like `jellyfin_synced`) and, on the episode
+  view, `show_imdb_id`.
+- **The cache is the shared `imdb_ratings` table** (`lookup`, `rating`, `votes`, `fetched_at`; no
+  `user_` prefix, migration `0002`). `lookup` is the IMDb id, or `<show id>/<season>/<episode>`.
+  Not a D-008 reference and not joined to the catalog — an untracked title can have a row.
+- **One day of staleness, on view.** A cached answer younger than 24 hours is served with no
+  call; an older or missing one is fetched when its page is viewed. Nothing fetches on a
+  schedule, in a list or in a loop — the free key allows 1,000 requests a day for the whole
+  server. "IMDb has no score" and "OMDb does not list it" are cached too, as a null rating.
+- **It never fails the page and never returns a 503.** An outage, a spent daily limit or a
+  refused key serves the cached answer however old, or one with every field null when nothing
+  was cached; the failure is logged. Unconfigured is a 404; a malformed `imdb_id` (anything but
+  `tt` + digits), a lone `season` or `episode`, or season 0 is a 422 and reaches nobody.
+- **A movie and a show are addressed by their own IMDb id**, which the details DTOs already
+  carry from TMDB's `external_ids` — so an untracked title has a score too. **An episode is
+  addressed by its show's id plus its season and episode numbers**; sofalog holds no IMDb id for
+  an episode. `show_imdb_id` is read from the tracked show's stored body, so an untracked show's
+  episode has none and shows no IMDb stack. Where TMDB and IMDb number a show differently the
+  episode's score can be missing or a neighbour's; accepted. Specials are never looked up. The
+  season page and every card show no IMDb score.
+- **The key is a server secret like the others**: `OMDB_API_KEY`, never in a response, never
+  logged. OMDb takes it only as the `apikey` query parameter, so `server/provider` redacts that
+  spelling too, and a refused key is `provider.ErrOMDbAuth`, which does not wrap
+  `ErrProviderUnavailable`.
+- **Any signed-in account may ask**, and the `imdb_id` comes from the client: that an account
+  could spend the day's requests on arbitrary ids is accepted for a household server, bounded by
+  the id's shape and the one-day cache.
+- **The disclosure is an article on Settings → Data Sources**, which also says how to turn the
+  feature on. There is no settings page of its own: nothing here is a user's to set.
+
+**Rejected:** per-account keys — see above. **Rejected:** putting the score on the details DTOs
+— a tracked view would wait on a second provider, or serve a stale score with no way to refresh
+it without one. **Rejected:** refreshing scores in the scheduled TMDB refresh — a library of a
+few hundred titles would spend the daily limit in one tick. **Rejected:** a 503 when OMDb is
+down — the score is decoration on a page that is otherwise complete.

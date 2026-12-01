@@ -167,6 +167,9 @@ type ShowDetails struct {
 	// every season's `jellyfin` copy is the scan's answer and the show page's
 	// tile is read-only — see MovieDetails.JellyfinSynced.
 	JellyfinSynced bool `json:"jellyfin_synced"`
+	// IMDbRatings reports that an OMDb key is configured (D-042) — see
+	// MovieDetails.IMDbRatings.
+	IMDbRatings bool `json:"imdb_ratings"`
 	// Status is the system-maintained watch status — watching | watched |
 	// dropped — or null when untracked. Distinct from ShowStatus above, which
 	// is TMDB's production status.
@@ -371,6 +374,7 @@ func (s *Service) showDetailsFrom(t provider.TMDBTVDetails, raw json.RawMessage,
 		Similar:        []common.SimilarTitle{},
 		FetchedAt:      s.Now().UTC().Format(time.RFC3339),
 		JellyfinSynced: s.JellyfinSynced(),
+		IMDbRatings:    s.IMDbRatings(),
 	}
 
 	d.Year = common.YearOf(t.FirstAirDate)

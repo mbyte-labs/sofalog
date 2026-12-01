@@ -389,6 +389,11 @@ func TestRedact(t *testing.T) {
 			want: "/search/movie?query=dune&api_key=REDACTED&page=2",
 		},
 		{
+			name: "OMDb spells it apikey",
+			in:   `Get "https://www.omdbapi.com/?apikey=secret&i=tt0133093": timeout`,
+			want: `Get "https://www.omdbapi.com/?apikey=REDACTED&i=tt0133093": timeout`,
+		},
+		{
 			name: "bearer token",
 			in:   "Authorization: Bearer eyJhbGciOi.abc.def failed",
 			want: "Authorization: Bearer REDACTED failed",

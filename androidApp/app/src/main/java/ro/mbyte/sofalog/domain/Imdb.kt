@@ -81,7 +81,7 @@ fun imdbEpisodeLookup(showImdbId: String?, season: Int, episode: Int): ImdbLooku
     showImdbId?.takeIf { isImdbTitleId(it) && season > 0 && episode > 0 }?.let { ImdbLookup(it, season, episode) }
 
 /** How long a stored score — or a stored "IMDb has none" — is served before it is asked for again. */
-val IMDB_STALE_AFTER: Duration = Duration.ofDays(7)
+val IMDB_STALE_AFTER: Duration = Duration.ofDays(1)
 
 fun imdbRatingStale(fetchedAt: String, now: String): Boolean = runCatching {
     Duration.between(Instant.parse(fetchedAt), Instant.parse(now)) >= IMDB_STALE_AFTER

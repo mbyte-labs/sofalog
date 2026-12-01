@@ -4,7 +4,7 @@
   // today; Steam (games) gets its entry when that feature lands. The brand mark
   // is inline path data from the bundle: naming a provider here must not mean
   // fetching anything from it.
-  import { JELLYFIN_PATH, TMDB_PATH } from '../../lib/brandMarks.js'
+  import { IMDB_PATH, JELLYFIN_PATH, TMDB_PATH } from '../../lib/brandMarks.js'
 </script>
 
 <section>
@@ -156,6 +156,62 @@
     </ul>
   </article>
 
+  <!-- IMDb scores through OMDb (D-042): optional, on only when the server has
+       an OMDb key. Not affiliated with either — said here, the one home of
+       provider notices. -->
+  <article class="source">
+    <header>
+      <h2>
+        <a
+          class="brand-link imdb"
+          href="https://www.omdbapi.com"
+          target="_blank"
+          rel="noreferrer noopener"
+          title="omdbapi.com"
+        >
+          <span class="sr-only">IMDb ratings via OMDb</span>
+          <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+            <path d={IMDB_PATH} fill="currentColor" />
+          </svg>
+        </a>
+      </h2>
+    </header>
+
+    <p class="used-for">
+      IMDb scores, through the OMDb API, if this server has an OMDb key. Used for movies and TV
+      shows.
+    </p>
+
+    <h3>What it provides</h3>
+    <ul>
+      <li>
+        The IMDb score and vote count shown beside the TMDB score on movie, show and episode pages.
+        An episode is looked up by its show and its season and episode numbers, so a show IMDb
+        numbers differently can show no score for an episode.
+      </li>
+    </ul>
+
+    <h3>How your data is handled</h3>
+    <ul>
+      <li>
+        A score is fetched when someone opens a title's page and the stored one is more than a day
+        old, then kept on this server for everyone. If OMDb cannot be reached, the stored score is
+        shown.
+      </li>
+      <li>
+        Only the title's IMDb id and the server's key are sent — nothing about you, your library or
+        what you watched.
+      </li>
+      <li>The key lives on this server only and is never sent to the browser.</li>
+      <li>
+        It is off until the server's administrator sets <code>OMDB_API_KEY</code>; a free key from
+        omdbapi.com allows 1,000 requests a day.
+      </li>
+    </ul>
+
+    <p class="notice">Sofalog is not affiliated with, endorsed or certified by IMDb or OMDb.</p>
+  </article>
+
   <p class="footnote">The game data source will be listed here once that feature is built.</p>
 
   <!-- The policy is published with the project site, not bundled here: Google
@@ -226,6 +282,11 @@
     display: inline-flex;
     opacity: 0.9;
     transition: opacity var(--ease-lift);
+  }
+
+  /* IMDb's brand yellow drives the mark's currentColor fill. */
+  .brand-link.imdb {
+    color: #f5c518;
   }
 
   .brand-link:hover {
