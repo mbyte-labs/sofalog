@@ -180,7 +180,9 @@ convention and `/verify` greps rather than by package boundaries (D-014):
     falls back to its cookie: an unknown or revoked token is a 401 even beside a valid session.
   - **A token reaches every `/api/v1` route except `/api/v1/auth/*`**, which answers 403 — one
     prefix with no exceptions, enforced in the auth middleware. A leaked token can therefore not
-    mint another, list or revoke tokens, or change the account's password, email or users.
+    mint another, list or revoke tokens, or change the account's password, email or users. The
+    one thing it may do to a token is revoke **itself**, through a route outside this prefix —
+    the Android app's unlink (D-040; not built).
   - **Tokens never expire.** The table has no expiry column; `last_used_at` (rewritten at most once
     an hour) is what shows a stale device to revoke by hand.
   - **A password change or reset leaves them alone.** They are a credential of their own, revoked
@@ -256,7 +258,10 @@ existing nginx / Traefik / Nginx Proxy Manager. The app must behave correctly th
   3. Final stage — minimal `alpine`/`distroless` image (~20–30 MB)
 - `docker-compose.yml`: `app` (with a `./data` volume) + `caddy` (TLS termination).
 - Provider API keys are server-side configuration only — never in an API response, never in the SPA
-  bundle, never logged. The compose file *names* every variable and takes its value from
+  bundle, never logged. The one exception is the OMDb key, which a linked Android app is handed
+  over a route that answers a device token only
+  ([D-040](#d-040--the-android-app-is-a-local-first-client-standalone-or-an-outbox-and-a-snapshot-against-a-server-that-stays-the-source-of-truth)).
+  The compose file *names* every variable and takes its value from
   `.env` or the environment; a key is never written into a committed file or baked into an image
   layer. Error strings are part of "never logged": the provider clients redact `api_key` and
   `Bearer` values, because `net/http` puts the full request URL into its transport errors.
@@ -1026,7 +1031,8 @@ does not start on a later milestone before the active one closes.
 **The Android app is a track of its own beside the milestones**
 ([D-040](#d-040--the-android-app-is-a-local-first-client-standalone-or-an-outbox-and-a-snapshot-against-a-server-that-stays-the-source-of-truth)),
 in three phases: the standalone app (no server change); the server side — API tokens with the
-Devices page, `episodes.tmdb_id`, the snapshot and the command batch; then linking.
+Devices page, `episodes.tmdb_id`, the snapshot, the configuration read, the command batch, the
+backup-file importer and the token's self-revoke; then linking.
 
 **M1 is deliberately more than a movies list with a toggle.** The local-first asset pipeline and the
 catalog/per-user split ship in the first slice, because both are architectural — retrofitting either
@@ -1078,6 +1084,10 @@ Decided against rather than forgotten:
 
 Deferred but anticipated: **importing sofalog's own export archive back in** — the Restore
 page's disabled "Sofalog dump" card. Until it lands, restore is done by restoring the data volume.
+The Android backup file's server-side importer
+([D-040](#d-040--the-android-app-is-a-local-first-client-standalone-or-an-outbox-and-a-snapshot-against-a-server-that-stays-the-source-of-truth))
+is not that archive: it carries a user's video state only — no catalog, no images, no games —
+and is reached by a linked device, not from the Restore page.
 
 ---
 
@@ -2563,13 +2573,16 @@ start, but the video section is meant to reach it, and the first screen is Up Ne
   untracked title need the internet, exactly as they need TMDB on the web.
 - **The device calls TMDB itself**, with a key built into the app — a build-time secret supplied
   outside the repository, never committed. It is extractable from the APK like every TMDB app's,
-  and that is accepted. The consequence that matters: **the server never hands a key to a
-  client**, so the rule that keys are server-side only, never in an API response, stands untouched.
-  OMDb is the one other service the device may call, and only with a key the user supplies
-  ([D-041](#d-041--imdb-scores-on-the-android-app-come-from-omdb-with-the-users-own-key)); the
-  server has its own OMDb key and its own rule
+  and that is accepted. The consequence that matters: **the server never hands its TMDB key to a
+  client**, so for that key — and the Steam, Jellyfin and OIDC secrets — the rule that keys are
+  server-side only, never in an API response, stands untouched.
+  OMDb is the one other service the device may call: standalone, only with a key the user supplies
+  ([D-041](#d-041--imdb-scores-on-the-android-app-come-from-omdb-with-the-users-own-key)). The
+  server has its own OMDb key
   ([D-042](#d-042--imdb-scores-on-the-web-app-come-from-omdb-with-one-server-wide-key-and-a-shared-cache)),
-  and never hands that key to the app.
+  and **a linked app is handed that one key** through the configuration read described below —
+  the single exception to the rule, decided on request so a linked phone shows IMDb scores
+  without a second key and away from the home network.
 - **Artwork comes from TMDB's image CDN into the app's own cache**; a tracked item's posters are
   kept, the rest are fetched on demand. The app never reads `data/assets` from a server.
 - **The domain rules exist twice**, in Go and in Kotlin: the status recompute and its sticky
@@ -2628,23 +2641,132 @@ defaulting to `RO`; changing it costs each tracked title one refetch on its next
   un-rate, watchlist / favorite / copy add and remove, drop, un-drop — carrying a
   **client-generated id** and **TMDB-addressed targets**. The screen updates from the local
   database at once, by the Kotlin rules.
-- **On open, if the server answers: push, then pull.** The outbox is sent in order to one batch
-  endpoint. The server replays each command **through the existing service functions**, so the
-  tracking gate, the 422s and the recompute are the ones every other caller gets; it records the
-  command id, so a batch retried after a lost response applies nothing twice — which matters
-  because a dated watch always inserts ([D-009](#d-009--rewatch-history-is-first-class-for-video)).
-  Each command comes back applied, already applied, **refused** (the device drops it and tells
-  the user) or **retry** (the server could not reach TMDB to materialise the title; it stays
-  queued).
+- **Each time the app comes on screen, if the server answers: push, then pull.** That is every
+  return to the foreground, not only a cold start. **A write made while the app is on screen is
+  also pushed shortly after it lands** — a push alone, with no pull — so the web sees a phone's
+  mark within seconds instead of at the next open. The pull stays a foreground event. None of
+  this is background work: nothing runs once the app leaves the screen.
+- **The push is one ordered batch.** The outbox is sent in order to one batch endpoint, which
+  must be as happy with one command as with a thousand. The server replays each command
+  **through the existing service functions**, so the tracking gate, the 422s and the recompute
+  are the ones every other caller gets. Each command comes back **applied**, **already applied**,
+  **refused** (the device drops it and tells the user; the next pull corrects what the screen
+  showed optimistically), **retry** (the server could not reach TMDB to materialise the title;
+  it stays queued) or **unsupported** (the server does not know the command's type; it stays
+  queued and the app says the server needs updating). **A retry holds back that title, not the
+  batch:** every later command of the batch on the same title is answered retry too, so order is
+  kept where it matters, and the rest of the batch is still applied. An unsupported command holds
+  its title back the same way.
+- **Unsupported is not refused, because the app is usually the newer side.** It updates from a
+  store; a server is updated by hand. A server that answered an unknown command type as refused
+  would make the device drop a write the user made, so the first version of the batch already
+  answers it apart, and the configuration read (below) carries the **protocol version** the
+  server speaks, so the app can say what is wrong before the user queues a week of such commands.
+- **A retry is for an outage only.** A title TMDB answers 404 for is **refused**: it will never
+  materialise, and a retry with no end would hold that title's commands back for good. An outage
+  — the provider unreachable, or the request's own time budget (below) spent — is a retry.
+- **An episode the server does not hold is refreshed for, not refused.** The device fetches TMDB
+  itself, so its catalog can be ahead of the server's: an episode that aired this morning is on
+  the phone and not yet in the server's season snapshot. On every other path an episode number
+  the show does not have is a 404, and that stands. On the batch path alone, an episode command
+  whose show is tracked but whose episode resolves by neither its own TMDB id nor its position
+  makes the server refresh **that one season** once and resolve again: found, it is applied; TMDB
+  down, it is a retry; still unknown, it is refused.
+- **The batch is bounded on both sides.** The app sends at most **100 commands per request** and
+  goes on with the next request while the answers allow. The server starts no new TMDB fetch once
+  a request has run for **20 seconds**: from then on a command that needs one is answered retry
+  (holding its title back), and commands that need none are still applied. A request therefore
+  never outlives a reverse proxy's timeout, however many untracked titles a batch names.
+- **Applied command ids are recorded, in the command's own transaction.** A per-user table (a
+  new numbered migration) holds each applied id with its outcome, so a batch retried after a lost
+  response applies nothing twice — which matters because a dated watch always inserts
+  ([D-009](#d-009--rewatch-history-is-first-class-for-video)). The id is written in the **same
+  transaction as the command's effect**; recorded after it, a crash between the two would
+  double-apply on the retry. Rows older than 90 days are pruned by the hourly tick: a retry
+  follows a lost response at the next sync, so that is a wide margin.
+- **A command carries an instant, never "now" — every command that writes a dated row, not only
+  a mark.** A mark is sent with the instant the device stamped, and a bulk mark in the `now` mode
+  is sent as `fixed` with that instant, so both databases hold the same row. A rating, a
+  watchlist or favorite add, a copy and a drop carry theirs too, and it becomes the rating's
+  `updated_at`, the listing's or the copy's added date, the drop's instant. The service functions
+  those commands replay through take an **optional instant that only the batch passes**; every
+  other caller keeps the server's clock. Without it a watchlist add made on Monday and pushed on
+  Friday comes back in the next snapshot as added on Friday, and every date-ordered list
+  reshuffles after a sync. As with a dated watch
+  ([D-009](#d-009--rewatch-history-is-first-class-for-video)), the instant moves the row's own
+  timestamp and nothing else: the recompute's `today` and `now` keep the real clock. And it is a
+  **label, never a comparison** — commands are applied in the order they arrive, so a rating
+  made on the phone on Monday and pushed on Friday replaces one made on the web on Wednesday.
+- **The future check has a tolerance on this path.** Everywhere else a `watched_at` after the
+  server's clock is a 422, and stays one. The app pushes seconds after a write, so a phone a few
+  seconds ahead of the server would have a fresh mark refused, and refused means dropped. A
+  command's instant up to **ten minutes** ahead of the server's clock is therefore accepted **as
+  sent**; further ahead is refused. It is not clamped to the server's clock: the two databases
+  would then hold different rows, and the delete below would miss.
+- **A watch is deleted without a local id**, which the shared instant allows: the command names
+  the title and the watch's `watched_at`, and the server deletes **one** matching row. Two rows
+  of one target at one instant are indistinguishable, so which one goes does not matter; no
+  matching row is "already applied", not a refusal.
 - **The pull is a full snapshot of the user's video state, and it replaces the local copy** —
-  history, ratings, watchlist, favorites, hand-set copies, the dropped flags, the time zone and
-  the watch region, every target TMDB-addressed. A per-user **revision** rides the snapshot and
-  the request, and an unchanged revision answers with no body. Commands still queued are
+  history, ratings, watchlist, favorites, hand-set copies and the dropped flags, every target
+  TMDB-addressed, **in the backup file's shape** (grouped per title; described below). It is user
+  state only: no catalog data, no artwork, no settings, nothing derived — the device rebuilds
+  each show's status from the log with its own single writer. Commands still queued are
   re-applied on top. **This is why nothing merges:** a deletion made on the web is simply absent
   from the next snapshot, and a conflict is settled by the server having applied the commands in
   order before answering. No tombstones, no change feed, no last-writer-wins clock comparison.
+- **The revision is a hash of the snapshot, and opaque to the app.** The app sends back the
+  revision it last finished applying; the server builds the snapshot, hashes it, and answers
+  with no body when the two match. A stored per-user counter was the alternative: one point read
+  instead of a full read of the user's rows, but every writer of user state, present and future,
+  would have to bump it, and one forgotten bump is a phone that silently stops updating. The full
+  read is small at this scale, and because the app never interprets the value the server may
+  change the mechanism without changing the protocol.
+- **Applying a snapshot is the backup restore's run, per title and visibly.** The device fetches
+  catalog data from TMDB itself, so a first link of a large library is thousands of TMDB calls —
+  the expensive part of linking, not the snapshot. Each title is materialised outside any
+  transaction and written in one of its own, with progress on screen, the provider breaker, and
+  the app usable throughout; a title already on the device costs no call. It differs from a
+  backup restore in one way: **a title the snapshot does not name loses its user state**, since
+  the snapshot is the whole truth and a backup file is not. The device records the revision
+  **only when the whole snapshot has been applied**, so a run cut short — by an outage or by
+  leaving the app — is simply pulled again and converges. A title TMDB no longer lists is skipped
+  and reported and does not hold the revision back; an outage does. Applying a snapshot never
+  writes to the outbox and never mirrors to TMDB.
+- **Applying costs nothing for a title that already matches.** Every write the phone itself makes
+  changes the revision, so nearly every return to the foreground brings a snapshot. The app
+  compares each title's group with what it holds and opens no transaction and makes no call for
+  one that already matches; progress is shown only when a title has to be fetched from TMDB. This
+  is the device's own rule and changes nothing on the wire.
+- **Push and pull never overlap, and an acknowledged command outlives a stale snapshot.** One
+  sync runs at a time, and a push is not sent while a snapshot is being fetched. Applying one is
+  long, though, and a write made meanwhile is pushed as usual — acknowledged, it would leave the
+  outbox while the snapshot in hand still predates it. So a command acknowledged after that
+  snapshot was fetched is **kept until the apply has written its title**: reaching the title, the
+  apply re-applies it on top, exactly as it does a command still queued. A title the apply has
+  already written takes the write like any local write and needs nothing. Without this the title
+  would be replaced by a state from before the command, the mark would vanish from the screen,
+  and nothing would be queued to put it back before the next return to the foreground.
+- **A second read returns the user's server configuration**, fetched with each foreground sync:
+  the server's **TMDB account link** for this user (its state and its three sync switches —
+  what the app's TMDB screen shows while linked, below), the server's **OMDb key** (null when it
+  has none), the user's **effective time zone**
+  ([D-038](#d-038--every-instant-is-stored-in-utc-every-day-is-measured-in-the-users-zone)),
+  the server's **watch region** and the **protocol version** it speaks (an integer, starting at
+  1, raised when a command type or a snapshot field is added). These left the snapshot: they are
+  settings, not log. A linked
+  app measures its day in that zone and lists providers for that region, and **neither is
+  editable on the device while linked** — the zone is set on the web, since its route is under
+  `/auth`, which a token cannot reach (§3). **This route answers a token and nothing else**, so
+  the key it carries never reaches a browser; it is never logged, and the app keeps it in the
+  encrypted store its own key uses, apart from that key, and deletes it on unlinking. While
+  linked the server's key is the one used; the user's own
+  ([D-041](#d-041--imdb-scores-on-the-android-app-come-from-omdb-with-the-users-own-key)) is the
+  fallback when the server has none. Any paired device of any account can therefore read the
+  server's OMDb key — accepted for a household server.
 - **Unreachable is normal, not an error.** Away from the home network the app keeps working from
-  its database and the outbox grows; nothing is retried until the next open.
+  its database and the outbox grows; a failed push is silent and nothing is retried until the
+  next write or the next return to the foreground.
 - **Identity across databases is TMDB's.** Ids are local to each database
   ([D-013](#d-013--catalog-rows-keep-integer-primary-keys)), so nothing on the wire is a local id.
   A movie and a show are their `tmdb_id`. An episode is its **own TMDB id**, with show + season +
@@ -2667,14 +2789,41 @@ defaulting to `RO`; changing it costs each tracked title one refetch on its next
   and the reason the app survives the server being down. The server's snapshots are not served to
   the app.
 
-**Switching modes.** Linking a standalone app asks once: **upload** what the device holds (as
-ordinary commands, so the server's rules apply) or **discard** it and take the server's state.
-Unlinking keeps the local copy and the app continues standalone; the token is revoked.
+**Switching modes.** Linking a standalone app asks once: **upload** what the device holds or
+**discard** it and take the server's state.
+
+- **The upload is the backup file, sent to a server-side importer — not a run of commands.** The
+  app writes its backup document (below) and posts it; the server runs it as a job in the Ticket
+  Box restore's shape — one per user, in memory, a 202 and a status to poll, the larger body
+  limit — and the app pulls the snapshot when it ends. It is the device's own restore, on the
+  server: **file-wins-per-title**, the same reader discipline, materialise outside the
+  transaction, one transaction and one recompute per title, the breaker, skip-and-report. Every
+  movie and show the file names is replaced by the file's state; a title it does not name is
+  untouched. The prompt says so: "for every title on this phone, the phone's history replaces
+  the server's".
+- **Why not commands.** A dated watch always inserts
+  ([D-009](#d-009--rewatch-history-is-first-class-for-video)), so a library restored from the
+  same Ticket Box file on the phone and on the server — the likeliest way to arrive at this
+  prompt with both sides full — would have every watch doubled. A file that wins per title
+  converges instead, and the same upload twice changes nothing. It is also one job rather than
+  tens of thousands of commands, each a transaction and a recompute, with thousands of TMDB
+  fetches behind HTTP requests.
+- **What it sends to TMDB is the import rule** (below): what the importer adds or updates goes
+  through the server's ordinary mirroring, under the user's switches, and it **never queues a
+  removal** — a rating or a listing the file lacks goes from sofalog and stays on TMDB.
+- **Unlinking keeps the local copy** and the app continues standalone. The app **revokes its own
+  token**, through a route outside `/auth` that deletes the presenting token and no other — the
+  one thing about tokens a token may do; `/api/v1/auth/*` still answers a token 403 without
+  exception (§3). With the server unreachable the app forgets the token anyway and says the
+  device is still listed on the web's Devices page, to be revoked there.
 
 **The app's Settings mirror the web's, as far as a device can.** Data Sources, the time zone and
-the watch region are the device's own. The account's server parts (name, sign-in, matching), Users
-and Log out — which on a device means "remove the link to the server" — are listed and disabled
-until linking exists.
+the watch region are the device's own while it is standalone; linked, the zone and the region are
+the server's, shown and not editable (the configuration read above). The TMDB account shown is
+the server's too; its three sync switches are the one server setting the phone can change. The
+account's server parts
+(name, sign-in, matching), Users and Log out — which on a device means "remove the link to the
+server" — are listed and disabled until linking exists.
 
 **The TMDB account link and the Ticket Box restore run on the device** — reversed on request; this
 decision first kept both on the web. A standalone user has no server to run them, and both are
@@ -2736,9 +2885,51 @@ what a person arriving from Trakt or TMDB needs on day one.
   **Stop** action (the job ends as cancelled; committed groups stay), since the only alternative
   on a phone is killing the app. What it sends to TMDB is the import rule above.
 
-Both write through the tracking gate like any other action, and both must be revisited when
-linking ships: with a server as the source of truth their writes have to become commands, or the
-pages hide while linked.
+Both write through the tracking gate like any other action. **While linked, the server does
+this work instead:**
+
+- **The device's TMDB link is inert for as long as the app is linked to a server** — whether or
+  not the server has a TMDB link of its own. Mirroring to TMDB is the server's job in that mode:
+  it mirrors every write it applies, the device's commands included, once they arrive. Inert
+  means the device's outbox takes no rows and sends none, the setup's pull and push are not
+  offered, and the app's TMDB account screen is read-only. Linking to a server **empties the
+  device's TMDB outbox**; the device's link and its stored session are kept, and mirroring
+  resumes when the app is unlinked — from then on, with no backfill of what happened meanwhile.
+- **While linked, the app's TMDB account screen shows the server's link, not the device's.** The
+  configuration read carries the server's link for this user — whether one exists, whether it is
+  broken, the TMDB username, whether the setup is done, and the three "keep in sync" switches
+  (ratings, watchlist, favorites) — the fields `GET /video/tmdb/link` already answers, so the
+  two cannot describe it differently. The screen renders them as the web's page does: the
+  account's name and the three switches in the state the server holds. **The switches are
+  editable from the phone, and a tap changes the server's setting**: it is a direct request to
+  the web's own `PUT /video/tmdb/link/sync`, which a token reaches, and the screen takes its new
+  state from the answer. It is **not a command and never queued** — a switch is a setting, not
+  log, and one flipped offline and applied days later would delete or start a mirror the user
+  had stopped thinking about. With the server unreachable the tap fails, the switch goes back,
+  and the screen says the server could not be reached. The server's rules are the ones that
+  apply: a switch turned on never backfills, one turned off deletes that kind's pending rows,
+  and the switches are offered only for a working link whose setup is done
+  ([D-036](#d-036--the-link-is-followed-by-a-one-time-setup-pull-push-or-skip-per-kind-and-per-kind-switches)).
+  **Linking, unlinking and the setup stay on the web**, and the screen says so — the approval is
+  a browser flow that needs the session; with no link on the server it reads "your server has no
+  TMDB account — link one in the web app's settings". The device's own switches are kept in its
+  database, untouched and unseen, and are the ones shown again once the app is unlinked. None of
+  this makes the device a mirror: a server with no link mirrors nothing, and the device does not
+  step in. An earlier draft had it step in; it was
+  dropped because a device can mirror only its **own** writes — nothing made on the web, and
+  nothing a snapshot brings, ever goes through its outbox — so the TMDB account would hold half
+  the library; because a flag read at the last foreground goes stale, and a device and a server
+  both believing the job theirs send everything twice; and because the device's link may be to a
+  different TMDB account than the server's.
+- **A Ticket Box file is uploaded to the server**, to the same `POST /video/restore/ticket-box`
+  the web uses; the app polls the job, shows its report, then pulls the snapshot. The server's
+  rules apply unchanged, including its mirroring, and the "Also send to my TMDB account" question
+  is not asked. No restore command exists, and the server must be reachable to start one.
+- **The app's own backup file is uploaded to the server too**, to the importer the link's upload
+  uses (above); the app polls the job, shows its report, then pulls the snapshot. Restoring one
+  **on the device** is disabled while linked — the server is the copy of record in that mode, and
+  a local restore would be undone by the next snapshot. The server must be reachable to start
+  one; creating a backup stays available.
 
 **Not in the app:** the Jellyfin scan and its synced tile
 ([D-033](#d-033--the-jellyfin-tile-mirrors-the-households-server-when-one-is-configured)) and
@@ -2748,11 +2939,28 @@ reach the app only where they are ordinary user state.
 
 **Delivery** is its own track beside the milestones, in three phases: **(1)** the standalone
 app, which changes nothing on the server; **(2)** the server side — API tokens and the Devices
-page, `episodes.tmdb_id`, the revision, the snapshot and the command batch, each landing with its
-`api/openapi.yaml` change; **(3)** linking. Route names and the revision's mechanism are settled
-when phase 2 is built. Of phase 2, `episodes.tmdb_id` and the **API tokens** (`/auth/tokens`,
-[§3](#authentication)) and the **Devices page** are built; the revision, the snapshot and the
-command batch are not.
+page, `episodes.tmdb_id`, the snapshot with its revision, the configuration read, the command
+batch with its table of applied ids, the backup-file importer and the token's self-revoke, each
+landing with its `api/openapi.yaml` change; **(3)** linking. Route names are settled when phase 2
+is built. Of phase 2, `episodes.tmdb_id` and the **API tokens** (`/auth/tokens`,
+[§3](#authentication)) and the **Devices page** are built; the snapshot, the configuration read,
+the command batch, the importer and the self-revoke are not.
+
+**A server on plain `http://` is accepted, with a warning at pairing.** A home server reached by
+its LAN address usually has no certificate, and requiring one would shut out the very setup the
+linked mode exists for. Three rules hold it:
+
+- **The warning is a confirm, shown once, before the link is saved.** When the scanned or typed
+  `url` is `http://`, the app says that the connection is not encrypted — anyone on the same
+  network can read the token and the library it opens, and the token never expires — and that
+  `https://` is the answer for a server reached from outside the home. Declining links nothing.
+  An `https://` address shows no warning.
+- **The app permits cleartext as a whole, and only the user's server ever uses it.** Android
+  cannot allow cleartext for a host unknown at build time, so the permission is app-wide; the
+  TMDB, OMDb and image hosts are `https` constants in the app and are never built from input.
+- **The address is the mint's `base_url` and nothing rewrites it.** The app neither upgrades
+  `http` to `https` nor falls back the other way: a server that moves to `https` is paired again
+  from its Devices page, which is where the new address comes from.
 
 **What D-004 still means.** The **SPA** stays exactly as it was: no IndexedDB mirror, no write
 queue, mutations need the server. And "works with providers down" is still satisfied server-side.
@@ -2766,7 +2974,12 @@ snapshot that is well under a megabyte for a history of twenty thousand plays. *
 handing the server's TMDB key to a paired device — any account could extract the household's key,
 and it reverses a rule that a built-in key leaves intact. **Rejected:** serving the app its
 catalog and artwork from the server — a second code path that fails precisely when the server is
-unreachable. **Rejected:** background sync — a battery and permissions cost for a state the user
+unreachable. **Rejected:** uploading a standalone library as commands when linking — it doubles
+every watch both sides already hold. **Rejected:** clamping a command's future instant to the
+server's clock — the two databases then hold different rows and a delete by instant misses.
+**Rejected:** requiring `https://` to pair — it protects the token and locks out a server with no
+certificate on a home network, the common case.
+**Rejected:** background sync — a battery and permissions cost for a state the user
 only looks at when the app is open. **Rejected:** a Kotlin Multiplatform or shared-logic module
 to avoid the duplicated rules — the server is Go; shared fixtures hold the two together at a
 fraction of the machinery.
@@ -2781,7 +2994,11 @@ purpose.
 
 **Why a user-supplied key:** OMDb's free key allows 1,000 requests a day **per key**. A key built
 into the app would be shared by every install and spent by the first few; a key each user creates
-is theirs alone. It is optional, so the app stays complete without it.
+is theirs alone. It is optional, so the app stays complete without it. **A linked app is the
+exception:** it is handed its server's key and uses that one, falling back to the user's own
+only when the server has none
+([D-040](#d-040--the-android-app-is-a-local-first-client-standalone-or-an-outbox-and-a-snapshot-against-a-server-that-stays-the-source-of-truth)).
+The phone and the server then spend the same key's daily limit from two separate caches.
 
 The rules:
 
@@ -2854,8 +3071,11 @@ The rules:
   episode has none and shows no IMDb stack. Where TMDB and IMDb number a show differently the
   episode's score can be missing or a neighbour's; accepted. Specials are never looked up. The
   season page and every card show no IMDb score.
-- **The key is a server secret like the others**: `OMDB_API_KEY`, never in a response, never
-  logged. OMDb takes it only as the `apikey` query parameter, so `server/provider` redacts that
+- **The key is a server secret like the others**: `OMDB_API_KEY`, never logged and never in a
+  response — **with one exception**, the configuration read a linked Android app makes, which
+  answers a device token only
+  ([D-040](#d-040--the-android-app-is-a-local-first-client-standalone-or-an-outbox-and-a-snapshot-against-a-server-that-stays-the-source-of-truth)).
+  It never reaches the SPA. OMDb takes it only as the `apikey` query parameter, so `server/provider` redacts that
   spelling too, and a refused key is `provider.ErrOMDbAuth`, which does not wrap
   `ErrProviderUnavailable`.
 - **Any signed-in account may ask**, and the `imdb_id` comes from the client: that an account

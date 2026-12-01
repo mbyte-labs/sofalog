@@ -10,8 +10,8 @@ module, no iOS or desktop target, and none is planned: code is written against t
 AndroidX directly.
 
 **Its scope is [`SPEC.md`](../SPEC.md) D-040**: video only, local-first with its own database and its
-own TMDB access, usable standalone or linked to a server (an outbox of commands pushed on open,
-then the server's snapshot replacing local state). No background work, notifications or widgets.
+own TMDB access, usable standalone or linked to a server (an outbox of commands pushed each time the app
+comes on screen and after each write, then the server's snapshot replacing local state). No background work, notifications or widgets.
 
 **What exists today is the first slice of phase 1 (standalone):** Up Next, TMDB search, movie,
 show, season and episode pages, tracking a show, marking movies and episodes watched (now), the whole-show

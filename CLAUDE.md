@@ -808,12 +808,68 @@ Code is organised **per feature** (D-014, D-037). The Go module is `server/` (mo
 `app`); nothing under `server/` or `frontend/` depends on it and `/verify` does not build it. Its
 scope is **D-040**: video only, **local-first** — the device's own database is the only thing the
 UI reads, and the device calls TMDB itself with a key built into the app (a build-time secret,
-never committed; **the server never hands a key to a client**). It runs **standalone** (no server;
+never committed; **the server never hands its TMDB key to a client**). It runs **standalone** (no server;
 a backup file is the safety net) or **linked**, where the server is the source of truth: writes go
 to the local database plus an **outbox of commands** (client-generated id, TMDB-addressed targets),
-and on open the app **pushes the outbox, then replaces its user state with the server's full
-snapshot** — it never merges, and nothing on the wire is a local id. Pairing is an API token shown
-as a QR code on a SPA Devices page. The Up Next / status / aired / upcoming / stats rules exist in
+and each time it comes on screen the app **pushes the outbox, then replaces its user state with
+the server's full snapshot** — it never merges, and nothing on the wire is a local id. Pairing is
+an API token shown as a QR code on a SPA Devices page. **The linked protocol is settled in D-040
+and not built**; fourteen rules hold it:
+
+- **Push on every foreground and shortly after each write while on screen; pull on foreground
+  only.** Still no background work. **Push and pull never overlap**, and a command acknowledged
+  after the snapshot in hand was fetched is kept until that apply has written its title, then
+  re-applied on top like a queued one — or a stale snapshot would erase a mark just made.
+- **Every command that writes a dated row carries an instant, never "now"** (bulk `now` is sent
+  as `fixed`): marks, and also ratings, watchlist / favorite adds, copies and drops, through an
+  **optional instant on the service functions that only the batch passes**. It moves the row's
+  own timestamp and nothing else, and is a label, never a comparison — arrival order decides.
+- **On the batch path an instant up to ten minutes ahead of the server's clock is accepted as
+  sent** — never clamped. Every other route keeps the 422 on a future `watched_at`.
+- **A watch is deleted by title + `watched_at`**: one matching row goes, none is "already
+  applied".
+- **Each command answers applied / already applied / refused / retry / unsupported.** A retry
+  (TMDB down while materialising) holds back later commands **on the same title**, not the
+  batch. **Unsupported** is an unknown command type: it stays queued and the app says the server
+  needs updating — never refused, which would drop the write. A TMDB 404 is refused, not a retry.
+- **An episode the server does not hold makes it refresh that one season once** and resolve
+  again, on the batch path only (applied / retry on an outage / refused if still unknown). Every
+  other caller's 404 for an unknown episode number stands.
+- **The batch is bounded**: the app sends at most 100 commands per request; the server starts no
+  new TMDB fetch after 20 seconds of a request and answers such commands retry.
+- **Applied command ids live in a per-user table** (a new migration), written **in the same
+  transaction as the command's effect**, pruned after 90 days by the hourly tick.
+- **The snapshot is user state only, in the backup file's shape** — no settings, no catalog,
+  nothing derived. **Its revision is a hash of the snapshot**, opaque to the app; an unchanged
+  one answers with no body. Never a counter every writer must bump.
+- **The app applies a snapshot per title, visibly** (the backup restore's run), drops the user
+  state of any title the snapshot does not name, and records the revision only once the whole
+  snapshot is applied. A title that already matches costs no transaction and no call. Applying
+  never fills an outbox and never mirrors to TMDB.
+- **A configuration read** returns the server's TMDB link for the user (state, username, setup
+  done, the three sync switches — `GET /video/tmdb/link`'s fields), the server's
+  **OMDb key** (the one key a client is ever handed), the user's effective time zone, the watch
+  region and the **protocol version**. **It answers a device token only**, never a session. Zone
+  and region are read-only on a linked device.
+- **A server on plain `http://` is accepted, with a one-time confirm at pairing** that names the
+  risk (the never-expiring token crosses the network unencrypted). Cleartext is permitted
+  app-wide because Android cannot scope it to a host unknown at build time, so the TMDB, OMDb
+  and image hosts stay `https` constants. The app never rewrites the paired address either way.
+- **The device's TMDB link is inert for as long as the app is linked**, whether or not the
+  server has a TMDB link: no outbox rows, no setup, a read-only screen; linking empties the
+  device's TMDB outbox and unlinking resumes mirroring with no backfill. The server mirrors, or
+  nobody does. **That screen shows the server's link and its three switches, and the switches
+  are editable**: a tap is a direct call to the web's `PUT /video/tmdb/link/sync` — never a
+  queued command; unreachable means the switch goes back. Linking, unlinking and the setup stay
+  on the web. The device's own switches return on unlinking.
+- **Files go to the server while linked.** A Ticket Box file is uploaded to the existing restore
+  route. The app's own backup file is uploaded to a **server-side importer** — a job in the
+  Ticket Box restore's shape, file-wins-per-title, never queueing a TMDB removal — which is also
+  what linking's **"upload"** uses: never a run of commands, which would double every watch both
+  sides hold. Restoring a backup on the device is disabled while linked. **Unlinking revokes the
+  app's own token** through a route outside `/auth` that deletes the presenting token only.
+
+ The Up Next / status / aired / upcoming / stats rules exist in
 Go **and** Kotlin and are held together by shared JSON fixtures both test suites run: change a
 rule on one side, change the fixture and the other side. **No background work, notifications or
 widgets; no games; no Jellyfin or matching screens.** **The catalog refresh runs in the
@@ -826,7 +882,7 @@ entry "Settings"): About (the app's Data Sources: logo and version, the story, w
 them — never `ZoneId.systemDefault()` or the `WATCH_REGION` default directly), with Users and Log
 out listed and disabled until linking exists. **IMDb scores are built** (D-041, `ui/settings/ImdbRatingsScreen.kt`, Settings entry
 "IMDb ratings"): the app's one call to a service other than TMDB, and only with an OMDb key **the
-user supplies** — kept encrypted outside Room in `data/omdb/OmdbKeyStore.kt` (the
+user supplies** (a linked app will use its server's key first, D-040) — kept encrypted outside Room in `data/omdb/OmdbKeyStore.kt` (the
 `TmdbSessionStore` pattern: never logged, never in a backup). `ImdbRepository.slot` feeds the
 movie, show and episode pages' `RatingsSection(imdb = …)`; **null hides the stack** (no key, or no
 IMDb id). A score is fetched **only while its page is on screen** and cached one day in
@@ -876,7 +932,7 @@ Ticket Box run (`RestoreRepository`, `RestoreSource.SOFALOG`) with every group *
 in the file is replaced by the file's state, what the file lacks is removed, and a title the file
 does not name is untouched — keep `exact = false` meaning today's Ticket Box semantics. Delivery is three
 phases — standalone app, then the server side (tokens, `episodes.tmdb_id`, snapshot, command
-batch), then linking. **Phase 2's first piece is built: `episodes.tmdb_id`** (migration `0003`),
+batch, backup-file importer, token self-revoke), then linking. **Phase 2's first piece is built: `episodes.tmdb_id`** (migration `0003`),
 nullable and deliberately **not unique** — a second UNIQUE would fail the refresh upsert on a TMDB
 renumber, so `upsertEpisodes` releases an id from its old position instead, and every reader
 scopes by `show_id` (`GetEpisodeByShowTMDBID`). Existing rows are filled at startup by
@@ -896,8 +952,8 @@ as text. The code holds `{"sofalog":1,"url":"<BASE_URL>","token":"sfl_…"}` —
 deliberately not a `sofalog://` link — and the `url` is the mint's additive **`base_url`**, which
 the handler takes from `BASE_URL`, never from the request or `document.baseURI`. The secret lives
 only in that component's state. `features/auth/qr.js` is the ONE importer of `qrcode-generator`
-and is itself imported lazily, like `stats/chartjs.js`. The snapshot and the command batch are
-not built. **Phase 1's first slice is built** (Room database, TMDB client, Up Next,
+and is itself imported lazily, like `stats/chartjs.js`. The snapshot, the configuration read, the
+command batch, the backup-file importer and the token's self-revoke are not built. **Phase 1's first slice is built** (Room database, TMDB client, Up Next,
 search, movie/show/season/episode pages, marking and bulk marking, watch removal; the movie and show
 pages are at parity with the web's — rating, watchlist, favorite, copies, streaming, cast, media,
 similar, and for a show the season grid, drop / un-drop and the bulk mark's rewatch and
@@ -1103,7 +1159,9 @@ asking first, like a Go module or an npm package.
   Every instant is stored in UTC regardless.
 - TMDB key, Steam Web API key, OIDC client secret, the Jellyfin API key, the OMDb key (D-042) and
   every user's TMDB session id (D-029) are
-  **server-side only**: never in an API response, never in the SPA bundle, never logged. "Never
+  **server-side only**: never in an API response, never in the SPA bundle, never logged. The one
+  exception is the OMDb key, handed to a linked Android app over a route that answers a device
+  token only (D-040). "Never
   logged" includes error strings — `net/http` embeds the full request URL in transport errors, so
   `server/provider` redacts `api_key` (and OMDb's `apikey`), `Bearer`, `session_id`, `request_token` and the MediaBrowser
   `Token="…"` values before
@@ -1114,7 +1172,8 @@ asking first, like a Go module or an npm package.
 - Sessions are server-side rows in `sessions` + an HTTP-only `SameSite=Lax` cookie. Passwords are
   **argon2id**. No JWTs. **API tokens** (D-040) are the one other credential: opaque bearer
   secrets of which only the SHA-256 is stored, never logged and never in a response after the
-  mint, and refused on every `/api/v1/auth/` route.
+  mint, and refused on every `/api/v1/auth/` route (a token revokes itself through a route
+  outside that prefix — D-040, not built).
 - **The email is the identity** (`users.email`, `NOT NULL UNIQUE`) — there is no `username` column.
   `display_name` is an optional, **non-unique** label; an empty one falls back to the email's local
   part in the client (D-019). Email is also what an OIDC sign-in matches on, so a sign-in with no
