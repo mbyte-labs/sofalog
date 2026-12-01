@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -17,7 +18,7 @@ func chainedMux(t *testing.T, database *db.DB) http.Handler {
 	t.Helper()
 	svc := NewService(database, nil, "UTC")
 	mux := http.NewServeMux()
-	NewHandler(svc, rootCookie()).RegisterRoutes(mux)
+	NewHandler(svc, rootCookie(), testBaseURL).RegisterRoutes(mux)
 	mux.HandleFunc("GET /api/v1/health", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
@@ -149,5 +150,87 @@ func TestMiddlewareSlidesExpiry(t *testing.T) {
 		if c.Name == sessionCookieName {
 			t.Errorf("fresh session got a Set-Cookie: %+v", c)
 		}
+	}
+}
+
+// A bearer token authenticates every API route except the account ones, and
+// is judged alone: it neither falls back to a cookie nor touches it.
+func TestMiddlewareBearerToken(t *testing.T) {
+	t.Parallel()
+	database := testDB(t)
+	userID := seedUserWithPassword(t, database, "mihai@example.test", "hunter2hunter2", true)
+	otherID := seedUserWithPassword(t, database, "ana@example.test", "hunter2hunter2", false)
+	session := mintSession(t, database, otherID)
+	svc := NewService(database, nil, "UTC")
+	minted, err := svc.MintToken(context.Background(), userID, "phone")
+	if err != nil {
+		t.Fatalf("MintToken: %v", err)
+	}
+	h := chainedMux(t, database)
+
+	// Valid token: the handler sees the token's user...
+	rec := call(h, "GET", "/api/v1/protected", "", "", minted.Secret)
+	if rec.Code != http.StatusOK || int64(decodeBody(t, rec)["user_id"].(float64)) != userID {
+		t.Fatalf("valid bearer: %d %s", rec.Code, rec.Body)
+	}
+	// ...even beside another user's cookie: the bearer wins.
+	rec = call(h, "GET", "/api/v1/protected", "", session, minted.Secret)
+	if rec.Code != http.StatusOK || int64(decodeBody(t, rec)["user_id"].(float64)) != userID {
+		t.Errorf("bearer beside a cookie: %d %s", rec.Code, rec.Body)
+	}
+	// The scheme is case-insensitive.
+	req := httptest.NewRequest("GET", "/api/v1/protected", nil)
+	req.Header.Set("Authorization", "bearer "+minted.Secret)
+	lower := httptest.NewRecorder()
+	h.ServeHTTP(lower, req)
+	if lower.Code != http.StatusOK {
+		t.Errorf("lower-case scheme: %d", lower.Code)
+	}
+
+	// A bad token is a 401 even with a perfectly good cookie beside it, on
+	// public routes too, and the cookie is left alone.
+	for _, path := range []string{"/api/v1/protected", "/api/v1/health", "/"} {
+		rec := call(h, "GET", path, "", session, "sfl_not-a-real-token")
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("bad bearer on %s: %d, want 401", path, rec.Code)
+		}
+		if len(rec.Result().Cookies()) != 0 {
+			t.Errorf("bad bearer on %s set a cookie: %v", path, rec.Result().Cookies())
+		}
+	}
+	if rec := call(h, "GET", "/api/v1/protected", "", session, ""); rec.Code != http.StatusOK {
+		t.Errorf("the cookie stopped working after a bad bearer: %d", rec.Code)
+	}
+
+	// Account routes refuse a token outright — the public ones included,
+	// and an admin's token is no exception.
+	for _, tc := range []struct{ method, path string }{
+		{"GET", "/api/v1/auth/tokens"},
+		{"POST", "/api/v1/auth/tokens"},
+		{"DELETE", "/api/v1/auth/tokens/1"},
+		{"GET", "/api/v1/auth/users"},
+		{"PUT", "/api/v1/auth/users/1/password"},
+		{"GET", "/api/v1/auth/session"},
+		{"POST", "/api/v1/auth/logout"},
+		{"GET", "/api/v1/auth/does-not-exist"},
+	} {
+		rec := call(h, tc.method, tc.path, `{"name":"x"}`, "", minted.Secret)
+		if rec.Code != http.StatusForbidden || errorCode(t, rec) != "forbidden" {
+			t.Errorf("%s %s with a bearer: %d, want 403", tc.method, tc.path, rec.Code)
+		}
+	}
+	// Nothing was minted through the token.
+	if list, _ := svc.ListTokens(context.Background(), userID); len(list) != 1 {
+		t.Errorf("tokens after the refused mint = %d, want 1", len(list))
+	}
+
+	// Another Authorization scheme is not a token request: the cookie decides.
+	req = httptest.NewRequest("GET", "/api/v1/protected", nil)
+	req.Header.Set("Authorization", "Basic dXNlcjpwYXNz")
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: session})
+	basic := httptest.NewRecorder()
+	h.ServeHTTP(basic, req)
+	if basic.Code != http.StatusOK || int64(decodeBody(t, basic)["user_id"].(float64)) != otherID {
+		t.Errorf("Basic header beside a cookie: %d %s", basic.Code, basic.Body)
 	}
 }

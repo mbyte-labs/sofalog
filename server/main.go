@@ -210,7 +210,9 @@ func run() error {
 
 	authSvc := auth.NewService(database, oidcClient, cfg.DefaultTimezone)
 	authCookie := auth.CookieConfig{Path: cfg.BasePath(), Secure: cfg.CookieSecure}
-	auth.NewHandler(authSvc, authCookie).RegisterRoutes(mux)
+	// The address a paired device is told to reach the server at (D-040):
+	// BASE_URL itself, without the trailing slash a sub-path may carry.
+	auth.NewHandler(authSvc, authCookie, strings.TrimRight(cfg.BaseURL.String(), "/")).RegisterRoutes(mux)
 	mux.Handle("/", web.Handler(cfg.BasePath()))
 
 	srv := &http.Server{

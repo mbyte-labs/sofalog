@@ -21,9 +21,13 @@ func testMux(t *testing.T, database *db.DB, cookie CookieConfig) *http.ServeMux 
 	svc := NewService(database, nil, "UTC")
 	svc.now = func() time.Time { return testNow }
 	mux := http.NewServeMux()
-	NewHandler(svc, cookie).RegisterRoutes(mux)
+	NewHandler(svc, cookie, testBaseURL).RegisterRoutes(mux)
 	return mux
 }
+
+// testBaseURL stands in for BASE_URL: what a mint reports as the server's
+// address.
+const testBaseURL = "https://media.example.test/sofalog"
 
 func rootCookie() CookieConfig { return CookieConfig{Path: "/", Secure: false} }
 

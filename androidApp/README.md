@@ -233,7 +233,10 @@ and episode numbers, so a show IMDb numbers differently can show no score for an
 is stored encrypted in the no-backup directory (`data/omdb/OmdbKeyStore.kt`) and is in no backup;
 removing it also forgets the fetched scores. The rules are `domain/Imdb.kt`, covered by `ImdbTest`.
 
-Not yet: check-in, and everything about linking to a server.
+Not yet: check-in, and everything about linking to a server. What linking will scan is settled:
+the web app's Devices page shows a QR code holding one JSON document,
+`{"sofalog":1,"url":"<server address>","token":"sfl_…"}` — `sofalog` is its format version, and
+the token is sent as `Authorization: Bearer …` (SPEC D-040).
 
 ## TMDB key
 

@@ -27,6 +27,7 @@
   import LoginPage from './features/auth/LoginPage.svelte'
   import SetupPage from './features/auth/SetupPage.svelte'
   import UsersPage from './features/auth/UsersPage.svelte'
+  import DevicesPage from './features/auth/DevicesPage.svelte'
   import AccountPage from './features/auth/AccountPage.svelte'
   import { displayLabel, getSessionStatus } from './features/auth/api.js'
   import { session, applyStatus, markSessionError } from './features/auth/session.svelte.js'
@@ -78,6 +79,7 @@
     // The Jellyfin library scan's status and "scan now" (D-033).
     { path: 'settings/jellyfin', component: JellyfinPage },
     { path: 'settings/users', component: UsersPage },
+    { path: 'settings/devices', component: DevicesPage },
     { path: 'settings/account', component: AccountPage },
   ]
 

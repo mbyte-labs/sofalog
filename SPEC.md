@@ -104,7 +104,7 @@ server/                Go module: mbyte.ro/sofalog
   db/                  ← open SQLite/Postgres, pragmas, transactions, migration runner
   provider/            ← shared TMDB / Steam clients
   assets/              ← download queue, path builders, cache pruning, deletion sweep
-  auth/                ← FEATURE, kept top-level: users, sessions, login, OIDC; API tokens in M5
+  auth/                ← FEATURE, kept top-level: users, sessions, login, OIDC, API tokens
   features/
     video/             ← COMPONENT: movies + shows; video.go only wires the features together
       common/          ← what 2+ features share: Core (deps + shared catalog operations),
@@ -167,8 +167,31 @@ convention and `/verify` greps rather than by package boundaries (D-014):
   login, first-run setup, user creation and password changes all refuse, and accounts attach to an
   identity by **verified email** (or are provisioned on first sign-in). Admin is mapped from an IdP
   group/role claim and re-evaluated on every sign-in.
-- **API tokens** (bearer keys) for third-party clients consuming the JSON API. Only a hash is
-  stored, never the token.
+- **API tokens** (bearer keys) for third-party clients consuming the JSON API — first of all the
+  Android app, whose pairing is one
+  ([D-040](#d-040--the-android-app-is-a-local-first-client-standalone-or-an-outbox-and-a-snapshot-against-a-server-that-stays-the-source-of-truth)).
+  **Built.** A signed-in **session** mints one (`POST /auth/tokens`, with a device name), so it
+  works under OIDC where no password exists; `GET /auth/tokens` lists the account's live tokens and
+  `DELETE /auth/tokens/{id}` revokes one. Six rules hold them:
+  - **Only a hash is stored, never the token.** The secret is `sfl_` + 32 random bytes, returned
+    once by the mint; the row keeps its SHA-256 — a fast hash, because the secret is random rather
+    than chosen, and equality on it is how a request finds its row.
+  - **Sent as `Authorization: Bearer …`, and judged alone.** A request carrying a token never
+    falls back to its cookie: an unknown or revoked token is a 401 even beside a valid session.
+  - **A token reaches every `/api/v1` route except `/api/v1/auth/*`**, which answers 403 — one
+    prefix with no exceptions, enforced in the auth middleware. A leaked token can therefore not
+    mint another, list or revoke tokens, or change the account's password, email or users.
+  - **Tokens never expire.** The table has no expiry column; `last_used_at` (rewritten at most once
+    an hour) is what shows a stale device to revoke by hand.
+  - **A password change or reset leaves them alone.** They are a credential of their own, revoked
+    one by one — or all at once when the account is deleted, by the foreign key's cascade.
+  - **Self only, and at most 20 live tokens per account.** There is no admin bypass and no user id
+    in the path; revoking stamps `revoked_at` and keeps the row.
+
+  The mint also answers **`base_url`** — `BASE_URL` itself, never the request's host — so a client
+  holding the response knows both halves of a pairing. The SPA's **Devices page**
+  (`settings/devices`) is the UI: the list with each device's last use, a two-step Revoke, and a
+  mint whose result is shown once as a QR code (D-040 has the payload).
 - Schema: `users.email` is `NOT NULL UNIQUE` (the identifier), `users.display_name` is nullable and
   **not** unique, `users.password_hash` is **nullable** (an OIDC-only user has no local password),
   `users.match_watchlist` is the [D-028](#d-028--matching-watchlists-is-opt-in-and-only-ever-shows-the-overlap-with-your-own-list) consent flag (`NOT NULL DEFAULT 0`, written only by its
@@ -2588,7 +2611,16 @@ defaulting to `RO`; changing it costs each tracked title one refetch on its next
   code** on a Devices page in the SPA; the code carries `BASE_URL` and the token, the app scans
   it. A session mints the token, so it works under OIDC, where no password exists to type
   ([D-018](#d-018--configuring-oidc-disables-local-authentication-entirely)). Only the hash is
-  stored (§3), each device is listed by name and revocable on its own. This pulls **API tokens
+  stored (§3), each device is listed by name and revocable on its own. The token is a credential
+  for the data, not for the account: it reaches every route except those under `/auth`, never
+  expires, and survives a password change (§3 has the rules). **The code's content is settled:**
+  one JSON document, `{"sofalog":1,"url":"<BASE_URL>","token":"sfl_…"}`, keys in that order —
+  `sofalog` is the payload's format version, `url` the mint's `base_url` (no trailing slash),
+  `token` the secret. JSON rather than a `sofalog://` link on purpose: a link is delivered to
+  whichever app registered the scheme and carries the secret as a URL parameter, while a document
+  is read only by the app's own scanner. The page also shows the two values as text, so a device
+  with no camera pairs by hand. The secret exists in the browser only while that panel is open —
+  never in storage, a URL or a log. This pulls **API tokens
   forward from M5** ([D-007](#d-007--oidc-and-api-tokens-ship-in-m5-but-the-schema-makes-room-in-migration-1)
   made room for them in the first migration).
 - **Every write lands in the local database and in an outbox, in one local transaction.** An
@@ -2718,7 +2750,9 @@ reach the app only where they are ordinary user state.
 app, which changes nothing on the server; **(2)** the server side — API tokens and the Devices
 page, `episodes.tmdb_id`, the revision, the snapshot and the command batch, each landing with its
 `api/openapi.yaml` change; **(3)** linking. Route names and the revision's mechanism are settled
-when phase 2 is built.
+when phase 2 is built. Of phase 2, `episodes.tmdb_id` and the **API tokens** (`/auth/tokens`,
+[§3](#authentication)) and the **Devices page** are built; the revision, the snapshot and the
+command batch are not.
 
 **What D-004 still means.** The **SPA** stays exactly as it was: no IndexedDB mirror, no write
 queue, mutations need the server. And "works with providers down" is still satisfied server-side.

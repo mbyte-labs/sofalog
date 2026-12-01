@@ -881,7 +881,23 @@ nullable and deliberately **not unique** — a second UNIQUE would fail the refr
 renumber, so `upsertEpisodes` releases an id from its old position instead, and every reader
 scopes by `show_id` (`GetEpisodeByShowTMDBID`). Existing rows are filled at startup by
 `Core.BackfillEpisodeTMDBIDs` out of the stored season documents — in Go, never in the migration,
-because JSON extraction is not portable SQL. Nothing reads the column yet. **Phase 1's first slice is built** (Room database, TMDB client, Up Next,
+because JSON extraction is not portable SQL. Nothing reads the column yet. **Phase 2's second
+piece is built too: API tokens** (`server/auth/*_tokens.go`, the baseline's `api_tokens` table —
+no migration). `POST` / `GET /auth/tokens` and `DELETE /auth/tokens/{id}` mint, list and revoke
+the signed-in user's own; the secret (`sfl_` + 32 random bytes) is returned once and only its
+SHA-256 is stored. `auth.Sessions` resolves `Authorization: Bearer …` before the cookie and
+**never falls back to it**, and **a token-authenticated request is a 403 on every
+`/api/v1/auth/` path** — one prefix, no exceptions, so a token cannot mint, list or revoke tokens
+or touch the account. Tokens never expire, survive a password change, and die with the account
+(cascade). **The Devices page is built too** (`features/auth/DevicesPage.svelte`, route
+`settings/devices`, a section on `SettingsPage.svelte`): the user's devices with their last use, a
+two-step Revoke, and a mint whose answer is shown **once** as a QR code plus the same two values
+as text. The code holds `{"sofalog":1,"url":"<BASE_URL>","token":"sfl_…"}` — a JSON document,
+deliberately not a `sofalog://` link — and the `url` is the mint's additive **`base_url`**, which
+the handler takes from `BASE_URL`, never from the request or `document.baseURI`. The secret lives
+only in that component's state. `features/auth/qr.js` is the ONE importer of `qrcode-generator`
+and is itself imported lazily, like `stats/chartjs.js`. The snapshot and the command batch are
+not built. **Phase 1's first slice is built** (Room database, TMDB client, Up Next,
 search, movie/show/season/episode pages, marking and bulk marking, watch removal; the movie and show
 pages are at parity with the web's — rating, watchlist, favorite, copies, streaming, cast, media,
 similar, and for a show the season grid, drop / un-drop and the bulk mark's rewatch and
@@ -1096,7 +1112,9 @@ asking first, like a Go module or an npm package.
   environment (`$ENV_FILE`, then `./.env`, then `../.env`). A real variable always wins. `env.example`
   is the committed template — placeholders only, never a real value.
 - Sessions are server-side rows in `sessions` + an HTTP-only `SameSite=Lax` cookie. Passwords are
-  **argon2id**. No JWTs.
+  **argon2id**. No JWTs. **API tokens** (D-040) are the one other credential: opaque bearer
+  secrets of which only the SHA-256 is stored, never logged and never in a response after the
+  mint, and refused on every `/api/v1/auth/` route.
 - **The email is the identity** (`users.email`, `NOT NULL UNIQUE`) — there is no `username` column.
   `display_name` is an optional, **non-unique** label; an empty one falls back to the email's local
   part in the client (D-019). Email is also what an OIDC sign-in matches on, so a sign-in with no

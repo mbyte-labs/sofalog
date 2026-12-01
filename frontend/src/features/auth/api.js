@@ -103,6 +103,44 @@ export function deleteUser(id) {
 }
 
 /**
+ * One paired device: an API token as the list shows it. Never the secret.
+ * @typedef {Object} APIToken
+ * @property {number} id
+ * @property {string} name the label given when it was created
+ * @property {string} created_at RFC3339 UTC
+ * @property {string | null} last_used_at RFC3339 UTC; null until first used.
+ *   The server rewrites it at most once an hour.
+ */
+
+/**
+ * Your own live API tokens, newest first (D-040).
+ * @returns {Promise<{ tokens: APIToken[] }>}
+ */
+export function listTokens() {
+  return api.get('/auth/tokens')
+}
+
+/**
+ * Mint an API token for a device. `secret` is returned by this call and never
+ * again — the server keeps only a hash — and `base_url` is the address the
+ * device should reach this server at.
+ * @param {string} name
+ * @returns {Promise<{ token: APIToken, secret: string, base_url: string }>}
+ */
+export function mintToken(name) {
+  return api.post('/auth/tokens', { name })
+}
+
+/**
+ * Revoke one of your tokens. Not idempotent: an already revoked one is a 404.
+ * @param {number} id
+ * @returns {Promise<null>}
+ */
+export function revokeToken(id) {
+  return api.del(`/auth/tokens/${id}`)
+}
+
+/**
  * The backend builds validation messages by wrapping its ErrValidation
  * sentinel, so they reach the client as "invalid input: <the useful part>".
  * The prefix is server-side vocabulary, not something to show a household

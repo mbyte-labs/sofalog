@@ -23,10 +23,14 @@ type CookieConfig struct {
 type Handler struct {
 	svc    *Service
 	cookie CookieConfig
+	// baseURL is BASE_URL without a trailing slash: the address a paired
+	// device is told to reach this server at (D-040). Server config, never
+	// derived from the request.
+	baseURL string
 }
 
-func NewHandler(svc *Service, cookie CookieConfig) *Handler {
-	return &Handler{svc: svc, cookie: cookie}
+func NewHandler(svc *Service, cookie CookieConfig, baseURL string) *Handler {
+	return &Handler{svc: svc, cookie: cookie, baseURL: baseURL}
 }
 
 // RegisterRoutes registers the feature's /api/v1 routes on mux.
@@ -43,6 +47,9 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/auth/users/{id}/display-name", h.putUserDisplayName)
 	mux.HandleFunc("PUT /api/v1/auth/users/{id}/match-watchlist", h.putUserMatchWatchlist)
 	mux.HandleFunc("PUT /api/v1/auth/users/{id}/timezone", h.putUserTimezone)
+	mux.HandleFunc("POST /api/v1/auth/tokens", h.postToken)
+	mux.HandleFunc("GET /api/v1/auth/tokens", h.getTokens)
+	mux.HandleFunc("DELETE /api/v1/auth/tokens/{id}", h.deleteToken)
 
 	// Browser-navigation endpoints: these answer with redirects, not JSON.
 	mux.HandleFunc("GET /api/v1/auth/oidc/start", h.getOIDCStart)

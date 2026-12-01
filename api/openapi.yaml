@@ -9,10 +9,13 @@ info:
 servers:
   - url: /api/v1
 
-# Every operation requires the session cookie unless it opts out with
-# `security: []` — the server enforces the same fail-closed rule.
+# Every operation requires a credential — the session cookie or an API token —
+# unless it opts out with `security: []`; the server enforces the same
+# fail-closed rule. The account operations under /auth name `sessionCookie`
+# alone: an API token is refused there with a 403.
 security:
   - sessionCookie: []
+  - bearerToken: []
 
 paths:
   /health:
@@ -155,6 +158,8 @@ paths:
   /auth/users:
     post:
       operationId: postAuthUsers
+      security:
+        - sessionCookie: []
       summary: Create a user (admin only)
       description: >
         Adds an account. Admin only — registration is otherwise closed.
@@ -192,6 +197,8 @@ paths:
           $ref: "#/components/responses/ValidationError"
     get:
       operationId: getAuthUsers
+      security:
+        - sessionCookie: []
       summary: List accounts (admin only)
       description: >
         Every account on the instance, ordered by email. Admin only — a
@@ -218,6 +225,8 @@ paths:
   /auth/users/{id}:
     delete:
       operationId: deleteAuthUser
+      security:
+        - sessionCookie: []
       summary: Delete an account (admin only)
       description: >
         Deletes the account and, by database cascade, everything that user
@@ -254,6 +263,8 @@ paths:
   /auth/users/{id}/password:
     put:
       operationId: putAuthUserPassword
+      security:
+        - sessionCookie: []
       summary: Change a password
       description: >
         An admin may reset another user's password without knowing it, in
@@ -385,6 +396,8 @@ paths:
   /auth/users/{id}/email:
     put:
       operationId: putAuthUserEmail
+      security:
+        - sessionCookie: []
       summary: Change an account's email
       description: >
         The email is the login identifier, so this changes how someone signs
@@ -444,6 +457,8 @@ paths:
   /auth/users/{id}/display-name:
     put:
       operationId: putAuthUserDisplayName
+      security:
+        - sessionCookie: []
       summary: Set an account's display name
       description: >
         Sets or clears the human label shown in the UI. Your own, or anyone's
@@ -489,6 +504,8 @@ paths:
   /auth/users/{id}/match-watchlist:
     put:
       operationId: putAuthUserMatchWatchlist
+      security:
+        - sessionCookie: []
       summary: Allow or forbid matching your watchlist
       description: >
         Flips the "Allow matching watchlist" consent (D-028). While on, other
@@ -533,6 +550,8 @@ paths:
   /auth/users/{id}/timezone:
     put:
       operationId: putAuthUserTimezone
+      security:
+        - sessionCookie: []
       summary: Set your time zone
       description: >
         Sets the IANA zone this account's day is measured in (D-038), or clears
@@ -578,6 +597,147 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/ValidationError"
+  /auth/tokens:
+    get:
+      operationId: getAuthTokens
+      security:
+        - sessionCookie: []
+      summary: List your API tokens
+      description: >
+        The signed-in user's live API tokens, newest first — the devices
+        paired with this account (D-040). A revoked token is not listed. The
+        secret is never returned here: it is shown once, by the mint.
+
+
+        SESSION ONLY, like every operation under /auth: a request
+        authenticated by an API token is refused with a 403.
+      responses:
+        "200":
+          description: The caller's live tokens; an empty array when there are none.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tokens]
+                properties:
+                  tokens:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/APIToken"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      operationId: postAuthTokens
+      security:
+        - sessionCookie: []
+      summary: Mint an API token
+      description: >
+        Issues a bearer token for the signed-in user, named after the device
+        or client that will hold it. The response carries the token's
+        `secret` — the ONLY time it is ever returned; the server keeps a hash
+        and cannot show it again. Send it as `Authorization: Bearer <secret>`.
+
+
+        A token never expires; it works until revoked or until its account is
+        deleted, and a password change leaves it alone. An account holds at
+        most 20 live tokens (422 beyond that). Available on single-sign-on
+        instances too: a session mints the token, no password is involved.
+
+
+        PAIRING. `base_url` is the server's own configured address. The web
+        UI's Devices page shows the pair once as a QR code holding the JSON
+        document `{"sofalog":1,"url":"<base_url>","token":"<secret>"}` —
+        `sofalog` is that document's format version — which the Android app
+        scans to link itself to this server.
+
+
+        SESSION ONLY: a token cannot mint another (403).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                  description: A label for the device; trimmed, not unique.
+                  example: Pixel 9
+      responses:
+        "201":
+          description: >
+            The token was created. Sent with `Cache-Control: no-store`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, secret, base_url]
+                properties:
+                  token:
+                    $ref: "#/components/schemas/APIToken"
+                  base_url:
+                    type: string
+                    format: uri
+                    description: >
+                      The address this server is reachable at — its `BASE_URL`
+                      setting, without a trailing slash, never derived from
+                      the request. What a paired device is told to call.
+                    example: https://media.example.com
+                  secret:
+                    type: string
+                    description: >
+                      The bearer credential, prefixed `sfl_`. Returned by this
+                      response and never again.
+                    example: sfl_3q2-7wEXAMPLEONLYq0V9xJk1c8mZt5LrN4aYhB6dUo
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /auth/tokens/{id}:
+    delete:
+      operationId: deleteAuthToken
+      security:
+        - sessionCookie: []
+      summary: Revoke an API token
+      description: >
+        Ends one of the signed-in user's tokens at once: the next request
+        carrying it is a 401. NOT idempotent — it names one live token, so a
+        repeat is a 404, as is another account's token (there is no admin
+        bypass).
+
+
+        SESSION ONLY: a token cannot revoke a token, itself included (403).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "204":
+          description: The token was revoked.
+        "400":
+          description: The id is not an integer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /video/up-next:
     get:
       operationId: getUpNext
@@ -6715,6 +6875,29 @@ components:
         oidc_name:
           type: string
           description: Provider label for the sign-in button.
+    APIToken:
+      type: object
+      description: >
+        An API token as the device list shows it. Never the secret, never its
+        hash.
+      required: [id, name, created_at, last_used_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          example: Pixel 9
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: >
+            When the token last authenticated a request; null until it has.
+            Rewritten at most once an hour, so it reads as "around then".
     UserListEntry:
       description: >
         One row of the admin user list. Carries the join date the list
@@ -6865,5 +7048,15 @@ components:
         Server-side session referenced by the HTTP-only sofalog_session
         cookie, created by /auth/login, /auth/setup or the
         /auth/oidc/callback single sign-on flow, and revoked by /auth/logout.
-        The session is identical whichever way it was created. API tokens for
-        third-party clients arrive in M5.
+        The session is identical whichever way it was created.
+    bearerToken:
+      type: http
+      scheme: bearer
+      description: >
+        An API token minted by `POST /auth/tokens`, sent as
+        `Authorization: Bearer sfl_…` — how a paired device or a third-party
+        client authenticates (D-040). It acts as its account on every
+        operation EXCEPT those under /auth, which answer 403: a token cannot
+        mint, list or revoke tokens, nor change the account. A request that
+        carries a token is judged by it alone — an unknown or revoked one is
+        a 401 even beside a valid session cookie.

@@ -30,6 +30,11 @@
       blurb: 'Mark what is on your Jellyfin server, and scan it now.',
     },
     {
+      href: '/settings/devices',
+      title: 'Devices',
+      blurb: 'Pair the Android app with this server, and revoke a device.',
+    },
+    {
       href: '/settings/account',
       title: 'Account',
       // Under single sign-on there is no password here to change.
