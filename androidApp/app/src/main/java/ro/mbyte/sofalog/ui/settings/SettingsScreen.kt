@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbLinkStatus
 import ro.mbyte.sofalog.ui.common.ActionCard
+import ro.mbyte.sofalog.ui.common.imdbRepository
 import ro.mbyte.sofalog.ui.common.tmdbAccount
 import ro.mbyte.sofalog.ui.details.DetailScaffold
 import ro.mbyte.sofalog.ui.details.parts.DetailIcons
@@ -70,9 +71,11 @@ fun SettingsScreen(
     onRestore: () -> Unit,
     onDelete: () -> Unit,
     onTmdb: () -> Unit,
+    onImdb: () -> Unit,
     onAccount: () -> Unit,
 ) {
     val status by tmdbAccount().status.collectAsStateWithLifecycle(TmdbLinkStatus())
+    val imdbKey by imdbRepository().hasKey.collectAsStateWithLifecycle(false)
     SettingsPage("Settings", onMenu) {
         ActionCard(
             DetailIcons.Box,
@@ -96,6 +99,13 @@ fun SettingsScreen(
                 status.linked -> "Linked as @${status.account?.tmdbUsername}"
                 else -> "Not linked"
             },
+        )
+        ActionCard(
+            DetailIcons.Imdb,
+            "IMDb ratings",
+            "Show IMDb scores on movie, show and episode pages, using your own free OMDb key.",
+            onImdb,
+            badge = if (imdbKey) "Key saved" else "Not set up",
         )
         ActionCard(
             DetailIcons.Person,

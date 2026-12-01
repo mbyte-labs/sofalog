@@ -114,6 +114,17 @@ fun AboutScreen(onMenu: () -> Unit) {
                         // TMDB's official square logo, the form meant for small sizes: never tinted.
                         Image(painterResource(R.drawable.tmdb_logo_square), contentDescription = "TMDB", modifier = Modifier.width(40.dp))
                     }
+                    DataRow(
+                        "On OMDb",
+                        "Only if you save your own OMDb key under Settings → IMDb ratings. Then, when " +
+                            "you open a movie, show or episode page, this device asks OMDb for that " +
+                            "title's IMDb score, sending the title's IMDb id and your key — nothing " +
+                            "about you or what you watched. The key is stored encrypted on this " +
+                            "device and is never part of a backup. Sofalog is not affiliated with " +
+                            "IMDb or OMDb.",
+                    ) {
+                        Icon(DetailIcons.Imdb, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+                    }
                     HorizontalDivider()
                     Image(
                         painterResource(R.drawable.tmdb_logo),

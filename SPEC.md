@@ -2531,8 +2531,10 @@ start, but the video section is meant to reach it, and the first screen is Up Ne
 - **The device calls TMDB itself**, with a key built into the app — a build-time secret supplied
   outside the repository, never committed. It is extractable from the APK like every TMDB app's,
   and that is accepted. The consequence that matters: **the server never hands a key to a
-  client**, so the rule that keys are server-side only, never in an API response, stands untouched. No
-  OMDb: the server has no such provider, and the app gains none without its own decision.
+  client**, so the rule that keys are server-side only, never in an API response, stands untouched.
+  OMDb is the one other service the device may call, and only with a key the user supplies
+  ([D-041](#d-041--imdb-scores-on-the-android-app-come-from-omdb-with-the-users-own-key)); the
+  server has no such provider.
 - **Artwork comes from TMDB's image CDN into the app's own cache**; a tracked item's posters are
   kept, the rest are fetched on demand. The app never reads `data/assets` from a server.
 - **The domain rules exist twice**, in Go and in Kotlin: the status recompute and its sticky
@@ -2712,3 +2714,48 @@ unreachable. **Rejected:** background sync — a battery and permissions cost fo
 only looks at when the app is open. **Rejected:** a Kotlin Multiplatform or shared-logic module
 to avoid the duplicated rules — the server is Go; shared fixtures hold the two together at a
 fraction of the machinery.
+
+### D-041 — IMDb scores on the Android app come from OMDb, with the user's own key
+
+**Decision:** the Android app shows a title's IMDb score beside its TMDB score on the **movie,
+show and episode** pages, fetched from OMDb with a key **the user supplies** under Settings →
+IMDb ratings. With no key saved the IMDb stack is hidden and the app never contacts OMDb. The
+server and the SPA gain nothing: no provider, no column, no route — the web pages keep their
+placeholder.
+
+**Why a user-supplied key:** OMDb's free key allows 1,000 requests a day **per key**. A key built
+into the app would be shared by every install and spent by the first few; a key each user creates
+is theirs alone. It is optional, so the app stays complete without it.
+
+The rules:
+
+- **The key is a secret and is kept like the TMDB session id** — outside the database, in a file
+  in the no-backup directory, encrypted with a device-keystore key (`data/omdb/OmdbKeyStore.kt`).
+  It is never logged, never in the app's backup file, never in an OS backup or device transfer.
+  Errors carry a reason and nothing else: the key rides in OMDb's URL, so a transport error is
+  never chained.
+- **Saving checks the key with one request.** A key OMDb refuses, or one that could not be
+  checked because OMDb was unreachable, is not saved. A key whose daily limit is spent is a
+  working key.
+- **A score is fetched only when its page is on screen**, and kept for seven days in
+  `imdb_ratings` (Room schema version 2). Never from the catalog refresh, a list, a grid or any
+  loop — the daily limit is the reason. "IMDb has no score" is stored too, so it is not asked for
+  again on every view; an outage or a spent limit stores nothing and the stored score, if any,
+  keeps showing.
+- **A movie and a show are looked up by their own IMDb id**, already in the stored TMDB body
+  (`external_ids`). **An episode is looked up by its show's IMDb id and its season and episode
+  numbers** — the app holds no IMDb id for an episode. Where TMDB and IMDb number a show
+  differently the episode's score can be missing or belong to a neighbour; that is accepted.
+  Specials (season 0) are never looked up. The season page and every card show no IMDb score.
+- **Removing the key forgets what it fetched**: the key file and the `imdb_ratings` rows go
+  together, and "Delete everything" removes both.
+- **The cache is catalog data, not library state**: it is in no backup file and no outbox, and a
+  linked server never hears of it.
+- **The disclosure lives on About**, the app's one home for provider notices: what is sent (an
+  IMDb id and the user's key), and that sofalog is not affiliated with IMDb or OMDb.
+
+**Rejected:** a key built into the app — one shared daily limit for every install.
+**Rejected:** an OMDb provider on the server — a server-wide key is a different feature with its
+own call-site and caching questions, and nothing here needs it. **Rejected:** fetching scores in
+the catalog refresh so they are always warm — a library of a few hundred titles would spend the
+day's limit in one tick. **Rejected:** scraping IMDb — against its terms, and brittle.

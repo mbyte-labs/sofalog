@@ -36,6 +36,7 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import ro.mbyte.sofalog.SofalogApp
 import ro.mbyte.sofalog.data.BackupRepository
+import ro.mbyte.sofalog.data.ImdbRepository
 import ro.mbyte.sofalog.data.RestoreRepository
 import ro.mbyte.sofalog.data.VideoRepository
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbAccountService
@@ -61,6 +62,9 @@ fun restoreRepository(): RestoreRepository = (LocalContext.current.applicationCo
 
 @Composable
 fun backupRepository(): BackupRepository = (LocalContext.current.applicationContext as SofalogApp).backup
+
+@Composable
+fun imdbRepository(): ImdbRepository = (LocalContext.current.applicationContext as SofalogApp).imdb
 
 /** runCatching that lets coroutine cancellation through. */
 suspend fun <T> attempt(block: suspend () -> T): Result<T> = try {

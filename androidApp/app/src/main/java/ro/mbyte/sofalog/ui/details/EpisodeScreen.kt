@@ -45,7 +45,10 @@ import kotlinx.coroutines.launch
 import ro.mbyte.sofalog.data.CopyKind
 import ro.mbyte.sofalog.data.ShowBundle
 import ro.mbyte.sofalog.data.ShowUserState
+import ro.mbyte.sofalog.data.ImdbRepository
 import ro.mbyte.sofalog.data.VideoRepository
+import ro.mbyte.sofalog.domain.ImdbSlot
+import ro.mbyte.sofalog.domain.imdbEpisodeLookup
 import ro.mbyte.sofalog.domain.SeasonDetails
 import ro.mbyte.sofalog.domain.ShowDetails
 import ro.mbyte.sofalog.domain.ShowStatus
@@ -58,6 +61,7 @@ import ro.mbyte.sofalog.ui.common.WatchLogForm
 import ro.mbyte.sofalog.ui.common.attempt
 import ro.mbyte.sofalog.ui.common.formatDay
 import ro.mbyte.sofalog.ui.common.formatWatchInstant
+import ro.mbyte.sofalog.ui.common.imdbRepository
 import ro.mbyte.sofalog.ui.common.repository
 import ro.mbyte.sofalog.ui.common.userMessage
 import ro.mbyte.sofalog.ui.details.parts.CastSection
@@ -111,6 +115,7 @@ private data class EpisodeExtras(
  */
 class EpisodeViewModel(
     private val repo: VideoRepository,
+    private val imdbRepo: ImdbRepository,
     private val tmdbId: Long,
     private val seasonNumber: Int,
     private val episodeNumber: Int,
@@ -140,6 +145,13 @@ class EpisodeViewModel(
     ) { held, season, parent, user, extra ->
         EpisodeUiState(held, season, parent, user, extra.pendingRating, extra.loadError, extra.busy, extra.message)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EpisodeUiState())
+
+    /**
+     * The IMDb stack; null hides it. An episode is looked up by its SHOW's IMDb id and its
+     * position — the app holds no IMDb id for an episode (D-041).
+     */
+    val imdb: StateFlow<ImdbSlot?> = imdbRepo.slot(show.map { imdbEpisodeLookup(it.imdbId, seasonNumber, episodeNumber) })
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
         viewModelScope.launch {
@@ -224,10 +236,12 @@ fun EpisodeScreen(
     onOpenPerson: (Long) -> Unit,
 ) {
     val repo = repository()
+    val imdbRepo = imdbRepository()
     val vm: EpisodeViewModel = viewModel(
-        factory = viewModelFactory { initializer { EpisodeViewModel(repo, tmdbId, seasonNumber, episodeNumber) } },
+        factory = viewModelFactory { initializer { EpisodeViewModel(repo, imdbRepo, tmdbId, seasonNumber, episodeNumber) } },
     )
     val state by vm.state.collectAsStateWithLifecycle()
+    val imdb by vm.imdb.collectAsStateWithLifecycle()
     var overlay by remember { mutableStateOf<EpisodeOverlay?>(null) }
     val bundle = state.bundle
     val show = bundle?.show
@@ -312,6 +326,7 @@ fun EpisodeScreen(
                             wide = wide,
                             page = page,
                             scoreCaption = "episode score".takeIf { votes == null },
+                            imdb = imdb,
                             dimVotes = true,
                         )
                     }

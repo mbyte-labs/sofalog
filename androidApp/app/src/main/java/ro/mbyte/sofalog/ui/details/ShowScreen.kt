@@ -83,10 +83,13 @@ import kotlinx.coroutines.launch
 import ro.mbyte.sofalog.data.CopyKind
 import ro.mbyte.sofalog.data.ShowBundle
 import ro.mbyte.sofalog.data.ShowUserState
+import ro.mbyte.sofalog.data.ImdbRepository
 import ro.mbyte.sofalog.data.VideoRepository
 import ro.mbyte.sofalog.data.db.SeasonEntity
 import ro.mbyte.sofalog.data.db.WatchEntity
 import ro.mbyte.sofalog.data.tmdb.TmdbClient
+import ro.mbyte.sofalog.domain.ImdbSlot
+import ro.mbyte.sofalog.domain.imdbTitleLookup
 import ro.mbyte.sofalog.domain.BulkWatchMode
 import ro.mbyte.sofalog.domain.EpisodeRef
 import ro.mbyte.sofalog.domain.SeasonProgress
@@ -103,6 +106,7 @@ import ro.mbyte.sofalog.ui.common.attempt
 import ro.mbyte.sofalog.ui.common.episodeCode
 import ro.mbyte.sofalog.ui.common.formatDay
 import ro.mbyte.sofalog.ui.common.formatWatchInstant
+import ro.mbyte.sofalog.ui.common.imdbRepository
 import ro.mbyte.sofalog.ui.common.repository
 import ro.mbyte.sofalog.ui.common.userMessage
 import ro.mbyte.sofalog.ui.details.parts.Byline
@@ -165,7 +169,11 @@ private data class ShowExtras(
  * Backs the show page. A tracked show is read from the database and stays live; an untracked one
  * is a preview fetched once and never stored — the first rating, listing, copy or mark tracks it.
  */
-class ShowViewModel(private val repo: VideoRepository, private val tmdbId: Long) : ViewModel() {
+class ShowViewModel(
+    private val repo: VideoRepository,
+    private val imdbRepo: ImdbRepository,
+    private val tmdbId: Long,
+) : ViewModel() {
     /** The live, unsaved view of a show the library does not hold. */
     private val preview = MutableStateFlow<ShowBundle?>(null)
     private val extras = MutableStateFlow(ShowExtras())
@@ -186,6 +194,10 @@ class ShowViewModel(private val repo: VideoRepository, private val tmdbId: Long)
     ) { show, parsed, user, extra ->
         ShowUiState(show, parsed, extra.optimistic ?: user, extra.loadError, extra.busy, extra.message, extra.refreshing)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShowUiState())
+
+    /** The IMDb stack; null hides it. Being collected is what asks OMDb for a missing score (D-041). */
+    val imdb: StateFlow<ImdbSlot?> = imdbRepo.slot(details.map { imdbTitleLookup(it.imdbId) })
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
         viewModelScope.launch {
@@ -321,8 +333,10 @@ fun ShowScreen(
     onOpenPerson: (Long) -> Unit,
 ) {
     val repo = repository()
-    val vm: ShowViewModel = viewModel(factory = viewModelFactory { initializer { ShowViewModel(repo, tmdbId) } })
+    val imdbRepo = imdbRepository()
+    val vm: ShowViewModel = viewModel(factory = viewModelFactory { initializer { ShowViewModel(repo, imdbRepo, tmdbId) } })
     val state by vm.state.collectAsStateWithLifecycle()
+    val imdb by vm.imdb.collectAsStateWithLifecycle()
     var overlay by remember { mutableStateOf<ShowOverlay?>(null) }
     val bundle = state.bundle
     val show = bundle?.show
@@ -416,7 +430,7 @@ fun ShowScreen(
                             onRate = vm::rate,
                             wide = wide,
                             page = page,
-                            imdbSlot = true,
+                            imdb = imdb,
                             extra = {
                                 val rated = state.user.episodeRatings.size
                                 EpisodeAverage(

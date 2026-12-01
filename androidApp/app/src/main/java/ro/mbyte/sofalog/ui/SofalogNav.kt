@@ -63,6 +63,7 @@ import ro.mbyte.sofalog.ui.settings.RestoreScreen
 import ro.mbyte.sofalog.ui.settings.SettingsScreen
 import ro.mbyte.sofalog.ui.settings.SofalogRestoreScreen
 import ro.mbyte.sofalog.ui.settings.TicketBoxRestoreScreen
+import ro.mbyte.sofalog.ui.settings.ImdbRatingsScreen
 import ro.mbyte.sofalog.ui.settings.TmdbAccountScreen
 import ro.mbyte.sofalog.ui.settings.ZonePickerScreen
 import ro.mbyte.sofalog.ui.stats.StatsScreen
@@ -90,6 +91,7 @@ private const val SETTINGS_TICKET_BOX = "settings/restore/ticket-box"
 private const val SETTINGS_SOFALOG_RESTORE = "settings/restore/sofalog"
 private const val SETTINGS_BACKUP = "settings/backup"
 private const val SETTINGS_TMDB = "settings/tmdb"
+private const val SETTINGS_IMDB = "settings/imdb"
 
 /** Titles are addressed by TMDB id everywhere: it names tracked and untracked items alike. */
 @Composable
@@ -187,6 +189,7 @@ fun SofalogNav() {
                     onRestore = { push(SETTINGS_RESTORE) },
                     onDelete = { push(SETTINGS_DELETE) },
                     onTmdb = { push(SETTINGS_TMDB) },
+                    onImdb = { push(SETTINGS_IMDB) },
                     onAccount = { push(SETTINGS_ACCOUNT) },
                 )
             }
@@ -232,6 +235,9 @@ fun SofalogNav() {
             }
             composable(SETTINGS_TMDB) {
                 TmdbAccountScreen(onMenu = openMenu, onAbout = { push(ABOUT) })
+            }
+            composable(SETTINGS_IMDB) {
+                ImdbRatingsScreen(onMenu = openMenu, onAbout = { push(ABOUT) })
             }
             composable(HISTORY) {
                 HistoryScreen(

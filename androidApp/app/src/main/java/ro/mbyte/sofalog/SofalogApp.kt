@@ -9,9 +9,12 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import ro.mbyte.sofalog.data.BackupRepository
 import ro.mbyte.sofalog.data.CatalogRefresher
+import ro.mbyte.sofalog.data.ImdbRepository
 import ro.mbyte.sofalog.data.RestoreRepository
 import ro.mbyte.sofalog.data.VideoRepository
 import ro.mbyte.sofalog.data.db.AppDatabase
+import ro.mbyte.sofalog.data.omdb.OmdbClient
+import ro.mbyte.sofalog.data.omdb.OmdbKeyStore
 import ro.mbyte.sofalog.data.tmdb.TmdbClient
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbAccountService
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbSessionStore
@@ -27,7 +30,8 @@ class SofalogApp : Application() {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val db by lazy { AppDatabase.open(this) }
-    private val tmdb by lazy { TmdbClient(BuildConfig.TMDB_API_KEY, OkHttpClient()) }
+    private val http by lazy { OkHttpClient() }
+    private val tmdb by lazy { TmdbClient(BuildConfig.TMDB_API_KEY, http) }
 
     val repository: VideoRepository by lazy {
         VideoRepository(db = db, tmdb = tmdb, clock = Clock.System).also { repo ->
@@ -43,6 +47,9 @@ class SofalogApp : Application() {
             appScope.launch { service.reconcile() }
         }
     }
+
+    /** IMDb scores through the user's own OMDb key (D-041); idle until one is saved. */
+    val imdb: ImdbRepository by lazy { ImdbRepository(db.imdbDao(), OmdbClient(http), OmdbKeyStore(this), Clock.System) }
 
     /** Re-fetches stale snapshots while the app is on screen; started and stopped by the activity. */
     val catalogRefresh: CatalogRefresher by lazy { CatalogRefresher(repository, appScope) }

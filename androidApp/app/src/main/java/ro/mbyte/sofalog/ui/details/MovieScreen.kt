@@ -55,16 +55,20 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ro.mbyte.sofalog.data.CopyKind
 import ro.mbyte.sofalog.data.MovieUserState
+import ro.mbyte.sofalog.data.ImdbRepository
 import ro.mbyte.sofalog.data.VideoRepository
 import ro.mbyte.sofalog.data.db.MovieEntity
 import ro.mbyte.sofalog.data.db.WatchEntity
+import ro.mbyte.sofalog.domain.ImdbSlot
 import ro.mbyte.sofalog.domain.MovieDetails
+import ro.mbyte.sofalog.domain.imdbTitleLookup
 import ro.mbyte.sofalog.domain.parseMovieDetails
 import ro.mbyte.sofalog.ui.common.CenteredLoading
 import ro.mbyte.sofalog.ui.common.CenteredMessage
 import ro.mbyte.sofalog.ui.common.WatchLogForm
 import ro.mbyte.sofalog.ui.common.attempt
 import ro.mbyte.sofalog.ui.common.formatWatchInstant
+import ro.mbyte.sofalog.ui.common.imdbRepository
 import ro.mbyte.sofalog.ui.common.repository
 import ro.mbyte.sofalog.ui.common.userMessage
 import ro.mbyte.sofalog.ui.details.parts.CastSection
@@ -109,7 +113,11 @@ private data class MovieExtras(
     val optimistic: MovieUserState? = null,
 )
 
-class MovieViewModel(private val repo: VideoRepository, private val tmdbId: Long) : ViewModel() {
+class MovieViewModel(
+    private val repo: VideoRepository,
+    private val imdbRepo: ImdbRepository,
+    private val tmdbId: Long,
+) : ViewModel() {
     /** The live, unsaved view of a movie the library does not hold. */
     private val preview = MutableStateFlow<MovieEntity?>(null)
     private val extras = MutableStateFlow(MovieExtras())
@@ -128,6 +136,10 @@ class MovieViewModel(private val repo: VideoRepository, private val tmdbId: Long
     ) { (row, details), watches, user, extra ->
         MovieUiState(row, details, watches, extra.optimistic ?: user, extra.loadError, extra.busy, extra.message)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MovieUiState())
+
+    /** The IMDb stack; null hides it. Being collected is what asks OMDb for a missing score (D-041). */
+    val imdb: StateFlow<ImdbSlot?> = imdbRepo.slot(movie.map { (_, details) -> imdbTitleLookup(details.imdbId) })
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
         viewModelScope.launch {
@@ -201,8 +213,10 @@ private sealed interface MovieOverlay {
 @Composable
 fun MovieScreen(tmdbId: Long, onMenu: () -> Unit, onOpenMovie: (Long) -> Unit, onOpenPerson: (Long) -> Unit) {
     val repo = repository()
-    val vm: MovieViewModel = viewModel(factory = viewModelFactory { initializer { MovieViewModel(repo, tmdbId) } })
+    val imdbRepo = imdbRepository()
+    val vm: MovieViewModel = viewModel(factory = viewModelFactory { initializer { MovieViewModel(repo, imdbRepo, tmdbId) } })
     val state by vm.state.collectAsStateWithLifecycle()
+    val imdb by vm.imdb.collectAsStateWithLifecycle()
     var overlay by remember { mutableStateOf<MovieOverlay?>(null) }
     val movie = state.movie
 
@@ -250,7 +264,7 @@ fun MovieScreen(tmdbId: Long, onMenu: () -> Unit, onOpenMovie: (Long) -> Unit, o
                         )
                     }
                     item(key = "ratings") {
-                        RatingsSection(movie.voteAverage, details.votes, state.user.rating, vm::rate, wide, page, imdbSlot = true)
+                        RatingsSection(movie.voteAverage, details.votes, state.user.rating, vm::rate, wide, page, imdb = imdb)
                     }
                     item(key = "details") {
                         DetailsSection(

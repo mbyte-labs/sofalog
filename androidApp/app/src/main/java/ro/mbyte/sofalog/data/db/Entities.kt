@@ -187,6 +187,20 @@ const val SETTING_TIMEZONE = "timezone"
 const val SETTING_WATCH_REGION = "watch_region"
 
 /**
+ * IMDb scores fetched from OMDb with the user's own key (SPEC D-041): a cache, one row per title
+ * looked up. [lookup] is a movie's or a show's IMDb id, or `<show id>/<season>/<episode>`. A row
+ * with no rating is IMDb having none — kept so it is not asked for again on every view. Catalog
+ * data, never library state: it is in no backup file, and removing the key empties the table.
+ */
+@Entity(tableName = "imdb_ratings")
+data class ImdbRatingEntity(
+    @PrimaryKey val lookup: String,
+    val rating: Double?,
+    val votes: Long?,
+    @ColumnInfo(name = "fetched_at") val fetchedAt: String,
+)
+
+/**
  * The linked TMDB account (D-029, D-036): at most one row, id 1. The link is the consent, the
  * setup the opt-in — linking alone sends nothing. The session id is deliberately NOT a column: it
  * is a secret and lives outside the database, where no backup reaches it (TmdbSessionStore).

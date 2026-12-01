@@ -1,6 +1,7 @@
 package ro.mbyte.sofalog.ui.details.parts
 
 import androidx.compose.foundation.BorderStroke
+import ro.mbyte.sofalog.domain.ImdbSlot
 import ro.mbyte.sofalog.domain.UserZone
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -637,8 +638,11 @@ fun RatingsSection(
     extra: (@Composable () -> Unit)? = null,
     /** Said under the score instead of the vote count, where TMDB publishes none. */
     scoreCaption: String? = null,
-    /** The IMDb stack beside TMDB's — the movie and show pages, as on the web. */
-    imdbSlot: Boolean = false,
+    /**
+     * The IMDb stack beside TMDB's — the movie, show and episode pages. Null hides it: no OMDb
+     * key is saved, or the title has no IMDb id (D-041).
+     */
+    imdb: ImdbSlot? = null,
     /** Dims even a real vote count — the episode page, as on the web. */
     dimVotes: Boolean = false,
 ) {
@@ -663,10 +667,19 @@ fun RatingsSection(
                         ) {
                             Image(painterResource(R.drawable.tmdb_logo_square), contentDescription = "TMDB", modifier = Modifier.height(36.dp))
                         }
-                        if (imdbSlot) {
+                        if (imdb != null) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
-                            // A placeholder, exactly as on the web: there is no IMDb score to show yet.
-                            ScoreStack(value = "—", caption = "coming soon", valueColor = dim, captionColor = dim) {
+                            ScoreStack(
+                                value = imdb.rating?.let { "%.1f".format(Locale.ENGLISH, it) } ?: "—",
+                                // Blank until OMDb has answered; "no rating" is IMDb having none.
+                                caption = when {
+                                    imdb.votes != null -> "%,d votes".format(Locale.ENGLISH, imdb.votes)
+                                    imdb.loaded -> if (imdb.rating == null) "no rating" else "no votes"
+                                    else -> " "
+                                },
+                                valueColor = if (imdb.rating != null) MaterialTheme.colorScheme.onSurface else dim,
+                                captionColor = if (!dimVotes && imdb.votes != null) MaterialTheme.colorScheme.onSurface else dim,
+                            ) {
                                 Icon(DetailIcons.Imdb, contentDescription = "IMDb", modifier = Modifier.size(36.dp), tint = ImdbYellow)
                             }
                         }

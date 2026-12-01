@@ -823,7 +823,16 @@ user's zone — each tick ending with the local status sweep — it is what retu
 entry "Settings"): About (the app's Data Sources: logo and version, the story, where the data lives, community links, and the one home of the TMDB notice), the time zone and the where-to-watch country (a `settings` table;
 `domain/UserZone.kt`'s `UserZone` and `WatchRegion` are the ONE place the rest of the app reads
 them — never `ZoneId.systemDefault()` or the `WATCH_REGION` default directly), with Users and Log
-out listed and disabled until linking exists. **The Discover page is built** (`ui/discover/`,
+out listed and disabled until linking exists. **IMDb scores are built** (D-041, `ui/settings/ImdbRatingsScreen.kt`, Settings entry
+"IMDb ratings"): the app's one call to a service other than TMDB, and only with an OMDb key **the
+user supplies** — kept encrypted outside Room in `data/omdb/OmdbKeyStore.kt` (the
+`TmdbSessionStore` pattern: never logged, never in a backup). `ImdbRepository.slot` feeds the
+movie, show and episode pages' `RatingsSection(imdb = …)`; **null hides the stack** (no key, or no
+IMDb id). A score is fetched **only while its page is on screen** and cached seven days in
+`imdb_ratings` (Room v2, `MIGRATION_1_2`) — never from the catalog refresh, a list or a loop, since
+the free key allows 1,000 requests a day. An episode is looked up by its SHOW's IMDb id plus its
+position; specials never. Removing the key empties the cache. The pure rules are `domain/Imdb.kt`
+(`ImdbTest`); the disclosure is on About. The server and SPA have no OMDb. **The Discover page is built** (`ui/discover/`,
 drawer entry "Discover"): D-034's subset — the weekly Trending list and the Popular list
 (`/discover/*` by popularity, filtered by a minimum TMDB score (default 5.5), original language and genres), one
 All / Movies / Shows filter over both, live on every view and never stored; the rules are

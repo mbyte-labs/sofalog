@@ -34,6 +34,8 @@ watch), and three cards: Search, Trending on TMDB (the Discover page) and Settin
 **Settings** (`ui/settings/`, in the menu) mirrors the web app's as far as a device can. Like
 every page, each one carries the menu button in its top bar; going back is the system gesture:
 - **About** — the logo and version, the story, where your data lives and the community links; the one home of the TMDB notice.
+- **IMDb ratings** — save, replace or remove your own OMDb key; with one saved the movie, show
+  and episode pages show IMDb's score (SPEC D-041, below).
 - **Account** — the **time zone** (follows the device until one is picked; it decides where the
   day ends and how every instant is shown) and the **where-to-watch country** (default `RO`; each
   tracked title refetches its listing once, on its next view). Both live in the `settings` table
@@ -220,6 +222,16 @@ brings in any new season, which is what puts a finished show back on Up Next whe
 is announced. Every tick ends with the local status sweep, a tick that finished is not repeated
 for fifteen minutes, three outages in a row abandon fetching until the next one, and leaving the
 app cancels it — this is not background work. Until the app is opened, nothing is fetched.
+
+**IMDb ratings** (Settings → IMDb ratings, SPEC D-041) are optional and need the user's own free
+OMDb key — the app is built with none. The page explains how to get one, checks it with OMDb when
+it is saved, and can remove it. With a key saved, the movie, show and episode pages show IMDb's
+score and vote count beside TMDB's; without one that stack is hidden and OMDb is never contacted.
+A score is fetched only when its page is opened and kept for a week (`imdb_ratings`), because the
+free key allows 1,000 requests a day; an episode is looked up by its show's IMDb id and its season
+and episode numbers, so a show IMDb numbers differently can show no score for an episode. The key
+is stored encrypted in the no-backup directory (`data/omdb/OmdbKeyStore.kt`) and is in no backup;
+removing it also forgets the fetched scores. The rules are `domain/Imdb.kt`, covered by `ImdbTest`.
 
 Not yet: check-in, and everything about linking to a server.
 
