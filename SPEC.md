@@ -1784,15 +1784,19 @@ decade of viewings by hand, which is the failure "your data lives on your server
   nothing else. The job outlives its request (the goroutine runs on a context detached from the
   request's cancellation) and is cancelled at process shutdown; a second start while one runs is a
   409. There is no cancel route: re-running is the correction.
-- **No episode TMDB id column — but the restore resolves by the id first.** The schema's comment on
-  `episodes` still holds (a second UNIQUE would turn a TMDB renumber into a hard failure), and the
+- **The restore needs no episode TMDB id column — it resolves by the id first all the same.** The
   position within the show stays the handle every other path uses. The file's episode id is not
   ignored, though: an export's positions are whatever Ticket Box cached, and TMDB renumbers — a real
   backup named Top Gear's specials 0x1–0x15 where TMDB now lists them at 0x401 and up, so a
-  position-only import skipped them. The id needs no column to be useful, because every stored
+  position-only import skipped them. The id needs no column to be useful here, because every stored
   season document keeps TMDB's episode ids verbatim: the restore reads the show's season documents,
   places the entry by its id within that show, and falls back to the position only when the file
   has no id or the show's listing does not know it. Restore-only; no other path changes.
+  **A nullable `episodes.tmdb_id` was added later for a different caller**
+  ([D-040](#d-040--the-android-app-is-a-local-first-client-standalone-or-an-outbox-and-a-snapshot-against-a-server-that-stays-the-source-of-truth)),
+  deliberately **not unique**, so the baseline comment's objection — a second UNIQUE would turn a
+  TMDB renumber into a hard failure of the refresh upsert — still holds. The restore keeps reading
+  the season documents.
 
 **Rejected:** a Trakt API lookup to resolve version-1 files. It would have made sofalog a Trakt
 client for one purpose, added a rate-limited provider (about fifty minutes of lookups for a real
@@ -2614,9 +2618,19 @@ defaulting to `RO`; changing it costs each tracked title one refetch on its next
   A movie and a show are their `tmdb_id`. An episode is its **own TMDB id**, with show + season +
   number as the fallback — TMDB renumbers, as the Ticket Box restore found
   ([D-023](#d-023--a-ticket-box-dump-is-the-one-import-path)). That needs a nullable
-  `episodes.tmdb_id`, a new migration backfilled from the stored season documents, which already
-  carry it. D-023 declined that column for the restore alone; a sync protocol is the second
-  caller that earns it.
+  `episodes.tmdb_id`. D-023 declined that column for the restore alone; a sync protocol is the
+  second caller that earns it. **The column is built** (migration `0003`, the first piece of
+  phase 2), on three rules. It is **not unique**: the baseline refused a second UNIQUE because a
+  TMDB renumber would then fail the refresh upsert, so position stays the natural key and
+  `upsertEpisodes` — the one writer — **releases** an id from any other position of the show
+  before giving it to the new one, which keeps one row per id per show without a constraint that
+  could fail; a body naming no id keeps the id the row has. Readers scope by `show_id`
+  (`GetEpisodeByShowTMDBID`). And existing rows are filled by a **Go step at startup**
+  (`BackfillEpisodeTMDBIDs`, before the background loops) out of the stored season documents,
+  which already carry the id — not by the migration, because extracting a value from JSON is
+  dialect-specific and SQL must run unmodified on both engines. It has no marker: the rows still
+  holding NULL say what is left, it only fills a row that has none, and a phantom episode TMDB no
+  longer lists simply stays NULL.
 - **Catalog metadata is still fetched by the device from TMDB**, linked or not — one code path,
   and the reason the app survives the server being down. The server's snapshots are not served to
   the app.

@@ -24,15 +24,19 @@ type episodeRow struct {
 	RuntimeMin    *int
 	Overview      *string
 	StillPath     *string
+	// TMDBID is TMDB's own episode id (D-040). Nil for a row written before
+	// the column existed and not yet backfilled, and for an episode whose
+	// season document names none.
+	TMDBID *int64
 }
 
 const episodeColumns = `id, show_id, season_number, episode_number, title,
-air_date, runtime_min, overview, still_path`
+air_date, runtime_min, overview, still_path, tmdb_id`
 
 func scanEpisode(row *sql.Row) (episodeRow, error) {
 	var e episodeRow
 	err := row.Scan(&e.ID, &e.ShowID, &e.SeasonNumber, &e.EpisodeNumber, &e.Title,
-		&e.AirDate, &e.RuntimeMin, &e.Overview, &e.StillPath)
+		&e.AirDate, &e.RuntimeMin, &e.Overview, &e.StillPath, &e.TMDBID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return episodeRow{}, fmt.Errorf("%w: no such episode", httpx.ErrNotFound)
 	}
@@ -64,6 +68,19 @@ func GetEpisodeByShowKey(ctx context.Context, d *db.DB, showID int64, season, ep
 	const q = `SELECT ` + episodeColumns + ` FROM episodes
 WHERE show_id = ? AND season_number = ? AND episode_number = ?`
 	return scanEpisode(d.ReadRow(ctx, q, showID, season, episode))
+}
+
+// GetEpisodeByShowTMDBID resolves an episode by TMDB's own episode id within
+// one show — the addressing form that survives a renumber (D-040). The show
+// scope is not redundant: the column is deliberately not unique. The writer
+// keeps an id on one row per show, so the ORDER BY only makes the answer
+// deterministic if that ever fails to hold.
+func GetEpisodeByShowTMDBID(ctx context.Context, d *db.DB, showID, tmdbID int64) (episodeRow, error) {
+	const q = `SELECT ` + episodeColumns + ` FROM episodes
+WHERE show_id = ? AND tmdb_id = ?
+ORDER BY id
+LIMIT 1`
+	return scanEpisode(d.ReadRow(ctx, q, showID, tmdbID))
 }
 
 // EpisodeIDsBySeason maps one season's episode numbers to their local episode
@@ -186,18 +203,40 @@ WHERE show_id = ? AND still_path IS NOT NULL`
 // key — and would silently discard a user's marks on a provider blip. The
 // accepted cost is that a phantom episode can hold a show at 'watching'. Real
 // removal belongs to the D-008 sweep, which does its mirror deletes explicitly.
+//
+// tmdb_id follows the position, like every other column — but an id is first
+// RELEASED from any other position of the show that holds it. TMDB renumbers
+// (a two-parter split, specials moved), the old position's row may survive as
+// a phantom, and without the release two rows would claim one id. The column
+// is not unique, so this is what keeps "one row per id per show" true; a swap
+// of two positions converges within the one pass. A body that names no id
+// keeps the one the row has: an id never becomes unknown again.
 func upsertEpisodes(ctx context.Context, tx db.Tx, showID int64, seasonNumber int, eps []provider.TMDBTVSeasonEpisode) error {
 	const q = `
 INSERT INTO episodes (show_id, season_number, episode_number, title, air_date,
-                      runtime_min, overview, still_path)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                      runtime_min, overview, still_path, tmdb_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (show_id, season_number, episode_number) DO UPDATE SET
     title       = excluded.title,
     air_date    = excluded.air_date,
     runtime_min = excluded.runtime_min,
     overview    = excluded.overview,
-    still_path  = excluded.still_path`
+    still_path  = excluded.still_path,
+    tmdb_id     = COALESCE(excluded.tmdb_id, episodes.tmdb_id)`
+	const release = `
+UPDATE episodes SET tmdb_id = NULL
+WHERE show_id = ? AND tmdb_id = ?
+  AND NOT (season_number = ? AND episode_number = ?)`
 	for _, e := range eps {
+		// 0 is "the body named no id", never an id.
+		var tmdbID *int64
+		if e.ID > 0 {
+			id := e.ID
+			tmdbID = &id
+			if _, err := tx.Exec(ctx, release, showID, e.ID, seasonNumber, e.EpisodeNumber); err != nil {
+				return err
+			}
+		}
 		// TMDB sends 0 for an unknown runtime, which is not the same as a
 		// zero-minute episode — the season DTO already treats it as absent.
 		var runtime *int
@@ -207,7 +246,7 @@ ON CONFLICT (show_id, season_number, episode_number) DO UPDATE SET
 		}
 		if _, err := tx.Exec(ctx, q, showID, seasonNumber, e.EpisodeNumber,
 			NilIfEmpty(e.Name), NilIfEmpty(e.AirDate), runtime,
-			NilIfEmpty(e.Overview), NilIfEmpty(e.StillPath)); err != nil {
+			NilIfEmpty(e.Overview), NilIfEmpty(e.StillPath), tmdbID); err != nil {
 			return err
 		}
 	}
@@ -262,4 +301,65 @@ WHERE e.id = ?`
 		return historyEpisodeRow{}, err
 	}
 	return r, nil
+}
+
+// seasonEpisodeDocument is one stored season document whose show still has an
+// episode row without a TMDB id — the unit the startup backfill works on.
+type seasonEpisodeDocument struct {
+	ShowID       int64
+	SeasonNumber int
+	MetadataJSON string
+}
+
+// seasonsMissingEpisodeTMDBIDs lists the season documents the backfill has to
+// read: those with at least one episode row still holding no TMDB id. Once the
+// column is filled this returns nothing — bar a season with a phantom episode
+// TMDB no longer lists, which has no id to be given and is simply re-read.
+func seasonsMissingEpisodeTMDBIDs(ctx context.Context, d *db.DB) ([]seasonEpisodeDocument, error) {
+	const q = `
+SELECT s.show_id, s.season_number, s.metadata_json
+FROM seasons s
+WHERE EXISTS (
+    SELECT 1 FROM episodes e
+    WHERE e.show_id = s.show_id
+      AND e.season_number = s.season_number
+      AND e.tmdb_id IS NULL
+)
+ORDER BY s.show_id, s.season_number`
+	rows, err := d.Read(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var docs []seasonEpisodeDocument
+	for rows.Next() {
+		var doc seasonEpisodeDocument
+		if err := rows.Scan(&doc.ShowID, &doc.SeasonNumber, &doc.MetadataJSON); err != nil {
+			return nil, err
+		}
+		docs = append(docs, doc)
+	}
+	return docs, rows.Err()
+}
+
+// backfillEpisodeTMDBID gives one episode row its TMDB id, and reports whether
+// it did. Two guards make it safe to repeat and safe beside the live writer:
+// it only fills a row that has none (upsertEpisodes may have written a newer
+// answer since the document was read), and it never hands out an id another
+// row of the show already holds.
+func backfillEpisodeTMDBID(ctx context.Context, tx db.Tx, showID int64, seasonNumber, episodeNumber int, tmdbID int64) (bool, error) {
+	const q = `
+UPDATE episodes SET tmdb_id = ?
+WHERE show_id = ? AND season_number = ? AND episode_number = ?
+  AND tmdb_id IS NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM episodes o WHERE o.show_id = ? AND o.tmdb_id = ?
+  )`
+	res, err := tx.Exec(ctx, q, tmdbID, showID, seasonNumber, episodeNumber, showID, tmdbID)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }

@@ -300,8 +300,9 @@ hold it:
   reads `schemaVersion` leniently first so a v1 file gets "not supported, export again", then decodes
   with `DisallowUnknownFields` so an undefined field is a 422 naming it. Ticket Box and sofalog
   bump together (v3 dropped Trakt ids, v4 added `favorites`, v5 an ignored `imdbId`). Version 1 named episodes by
-  the episode's own TMDB id, which nothing can resolve to a show; **no episode TMDB id column** was
-  added — an episode entry is scoped by `showTmdbId`, then resolved by its own `tmdbId` FIRST through
+  the episode's own TMDB id, which nothing can resolve to a show; the restore reads **no episode TMDB
+  id column** (the nullable `episodes.tmdb_id` exists for the Android track, D-040, and the restore
+  does not use it) — an episode entry is scoped by `showTmdbId`, then resolved by its own `tmdbId` FIRST through
   the show's stored season documents (`seasonDocumentsByShow` + `episodeResolver`, restore-only) and
   by `season` + `episode` only as the fallback: Ticket Box's positions are what it cached, and TMDB
   renumbers (Top Gear's specials moved 0x1 → 0x401). Every other path still addresses by position.
@@ -875,7 +876,12 @@ Ticket Box run (`RestoreRepository`, `RestoreSource.SOFALOG`) with every group *
 in the file is replaced by the file's state, what the file lacks is removed, and a title the file
 does not name is untouched — keep `exact = false` meaning today's Ticket Box semantics. Delivery is three
 phases — standalone app, then the server side (tokens, `episodes.tmdb_id`, snapshot, command
-batch), then linking. **Phase 1's first slice is built** (Room database, TMDB client, Up Next,
+batch), then linking. **Phase 2's first piece is built: `episodes.tmdb_id`** (migration `0003`),
+nullable and deliberately **not unique** — a second UNIQUE would fail the refresh upsert on a TMDB
+renumber, so `upsertEpisodes` releases an id from its old position instead, and every reader
+scopes by `show_id` (`GetEpisodeByShowTMDBID`). Existing rows are filled at startup by
+`Core.BackfillEpisodeTMDBIDs` out of the stored season documents — in Go, never in the migration,
+because JSON extraction is not portable SQL. Nothing reads the column yet. **Phase 1's first slice is built** (Room database, TMDB client, Up Next,
 search, movie/show/season/episode pages, marking and bulk marking, watch removal; the movie and show
 pages are at parity with the web's — rating, watchlist, favorite, copies, streaming, cast, media,
 similar, and for a show the season grid, drop / un-drop and the bulk mark's rewatch and

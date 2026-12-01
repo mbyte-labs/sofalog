@@ -708,6 +708,9 @@ func (c *TMDB) TVDetails(ctx context.Context, tmdbID int64) (TMDBTVDetails, json
 // details page's episode list. Unlike the show root's seasons array, the
 // season document carries the full episode records.
 type TMDBTVSeasonEpisode struct {
+	// ID is TMDB's own episode id — what survives a renumber, and what the
+	// episodes.tmdb_id column stores (D-040). 0 when a body carries none.
+	ID            int64  `json:"id"`
 	EpisodeNumber int    `json:"episode_number"`
 	Name          string `json:"name"`
 	Overview      string `json:"overview"`

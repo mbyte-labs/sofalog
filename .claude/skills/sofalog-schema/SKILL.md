@@ -161,8 +161,10 @@ CREATE TABLE seasons (
 );
 CREATE INDEX idx_seasons_show ON seasons(show_id, season_number);
 
--- No tmdb_id: nothing addresses an episode by one, and a second UNIQUE would
--- turn a TMDB renumber from a silent re-point into a failing refresh upsert.
+-- tmdb_id (migration 0003, D-040) is TMDB's own episode id: NULLABLE and
+-- deliberately NOT UNIQUE — a second UNIQUE would turn a TMDB renumber from a
+-- silent re-point into a failing refresh upsert. upsertEpisodes releases an id
+-- from its old position instead; every reader also scopes by show_id.
 -- No metadata_json either: an episode's score, vote count and episode_type are
 -- read out of its SEASON's snapshot.
 CREATE TABLE episodes (
@@ -175,11 +177,13 @@ CREATE TABLE episodes (
     runtime_min    INTEGER,
     overview       TEXT,
     still_path     TEXT,
+    tmdb_id        INTEGER,                  -- added by 0003; NULL until known
     UNIQUE (show_id, season_number, episode_number)
 );
 -- Ordering within a show is served by the UNIQUE's own index on both engines,
 -- so there is deliberately NO second index on those three columns.
 CREATE INDEX idx_episodes_air_date ON episodes(air_date);
+CREATE INDEX idx_episodes_tmdb_id ON episodes(tmdb_id);   -- 0003
 ```
 
 `shows.status` is the **provider's** production status. User watch status is

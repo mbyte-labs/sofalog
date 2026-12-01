@@ -41,7 +41,8 @@ WHERE user_id = ? AND target_type = 'episode'
 }
 
 // episodeKey is an episode's position within its show — the handle every
-// other path addresses an episode by, since sofalog stores no episode TMDB ids.
+// other path addresses an episode by. (episodes.tmdb_id exists for the Android
+// track, D-040; the restore does not read it.)
 type episodeKey struct {
 	Season, Episode int
 }
@@ -81,9 +82,9 @@ type seasonDocument struct {
 }
 
 // seasonDocumentsByShow reads every stored season document of one show. The
-// restore decodes them to resolve a backup's episode TMDB ids — the episodes
-// table deliberately has no such column (see its schema comment), so the
-// season snapshot is the only place sofalog still holds them.
+// restore decodes them to resolve a backup's episode TMDB ids. It predates
+// the episodes.tmdb_id column (D-040) and keeps reading the documents: they
+// are complete for a row the startup backfill has not reached yet.
 func seasonDocumentsByShow(ctx context.Context, d *db.DB, showID int64) ([]seasonDocument, error) {
 	const q = `
 SELECT season_number, metadata_json

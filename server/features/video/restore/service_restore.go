@@ -1085,8 +1085,8 @@ type episodeResolver struct {
 }
 
 // restoreSeasonSnapshot is the slice of a stored season document the resolver
-// reads. A local shape, not provider.TMDBTVSeasonEpisode: nothing else needs
-// an episode's TMDB id, so the shared type does not grow one.
+// reads: a local shape with just the two fields it needs, so the resolver
+// decodes megabytes of season documents without the guest stars and overviews.
 type restoreSeasonSnapshot struct {
 	Episodes []struct {
 		ID            int64 `json:"id"`

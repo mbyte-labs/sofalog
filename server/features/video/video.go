@@ -6,6 +6,7 @@ package video
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"sync"
 	"time"
@@ -97,6 +98,16 @@ func NewService(database *db.DB, tmdb *provider.TMDB, cache *assets.Cache, youtu
 // request (restore). Each feature's Run blocks until ctx ends and its own
 // work has stopped; Run returns once all of them have.
 func (s *Service) Run(ctx context.Context) {
+	// Rows written before episodes.tmdb_id existed get their id here, out of
+	// the stored season documents (D-040). Local, idempotent, and done before
+	// the loops so no refresh races it; a failure costs nothing but the ids —
+	// every other path still addresses episodes by position.
+	if n, err := s.core.BackfillEpisodeTMDBIDs(ctx); err != nil {
+		slog.Warn("video: episode tmdb id backfill stopped early", "filled", n, "err", err)
+	} else if n > 0 {
+		slog.Info("video: episode tmdb ids backfilled", "filled", n)
+	}
+
 	var wg sync.WaitGroup
 	for _, f := range []interface{ Run(context.Context) }{s.refresh, s.tmdbaccount, s.jellyfin, s.restore} {
 		wg.Go(func() { f.Run(ctx) })
