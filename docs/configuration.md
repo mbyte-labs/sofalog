@@ -25,6 +25,7 @@ copy it to `.env` and fill in what you need (see [Providing secrets](#providing-
 | `JELLYFIN_URL` | with key | — | Absolute http(s) URL of the household's Jellyfin server. Setting it together with `JELLYFIN_API_KEY` turns on the library scan, which lights the Jellyfin tile under "Watch now" for every user; setting only one of the two is a startup error. |
 | `JELLYFIN_API_KEY` | with URL | — | An API key from Jellyfin's dashboard (Administration → API Keys). Server-side only. |
 | `JELLYFIN_SCAN_INTERVAL` | no | `6h` | How often the scan runs; same syntax as the refresh intervals. `0` leaves only the "Scan now" button under Settings → Jellyfin. |
+| `OMDB_API_KEY` | no | — | Turns on IMDb scores on the movie, show and episode pages, fetched through [OMDb](https://www.omdbapi.com/apikey.aspx). A free key allows 1,000 requests a day for the whole server; a score is fetched only when its page is viewed and kept for a day. Unset means OMDb is never contacted. |
 | `STEAM_API_KEY` | later (M4) | — | Steam game sync, from <https://steamcommunity.com/dev/apikey>. Server-side only. |
 | `ENV_FILE` | no | — | Explicit path to an env file, overriding the `.env` search below. A path that does not exist is a startup error. |
 | `OIDC_ISSUER` | no | — | Single sign-on issuer URL. Setting this, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` **enables OIDC and disables local password login entirely**. Setting only some of the three is a startup error. |
@@ -35,9 +36,19 @@ copy it to `.env` and fill in what you need (see [Providing secrets](#providing-
 | `OIDC_SCOPES` | no | `openid profile email` | Scopes requested at the authorize endpoint. `openid` is always included. |
 | `OIDC_PROVIDER_NAME` | no | `single sign-on` | Label for the sign-in button. |
 
-Every secret here — the TMDB credential, the Steam key, the OIDC client secret, the Jellyfin key —
-is server-side only: never in an API response, never in the SPA bundle, never logged, not even
-inside an error message.
+Every secret here — the TMDB credential, the Steam key, the OIDC client secret, the Jellyfin key,
+the OMDb key — is server-side only: never in an API response, never in the SPA bundle, never
+logged, not even inside an error message. The one exception is the OMDb key, which a linked
+Android app reads over a route that answers a device token only, so that the app can show IMDb
+scores without a key of its own. The TMDB key is never handed to any client.
+
+## Devices and API tokens
+
+Pairing the Android app needs no configuration. A signed-in user mints a token under
+*Settings → Devices*; it is shown once, as a QR code, together with the server's address — which
+is `BASE_URL`, so that value must be the address a phone can reach. Only a hash of the token is
+stored. A token never expires, can be revoked from that page, reaches the video API only and is
+refused on every account route. Linking itself is not in a released app yet.
 
 ## The two TMDB credentials
 

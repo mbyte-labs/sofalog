@@ -1,6 +1,6 @@
 <svg width="680" viewBox="0 0 680 690" xmlns="http://www.w3.org/2000/svg" role="img">
   <title>sofalog runtime architecture</title>
-  <desc>Browser talks to a reverse proxy, which forwards plain HTTP to the single sofalog Go binary. The binary serves the embedded SPA and the JSON API, and runs the asset queue, which is the only component allowed to call TMDB and Steam. All state lives in a data volume holding the SQLite database, permanent assets and a prunable cache.</desc>
+  <desc>A browser running the Svelte SPA, and an Android app linked by an API token, talk to a reverse proxy, which forwards plain HTTP to the single sofalog Go binary. The binary serves the embedded SPA and the JSON API, and holds the provider client and the background jobs, the only code allowed to call TMDB, OMDb, Jellyfin and Steam. All state lives in a data volume holding the SQLite database, permanent assets and a prunable cache.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -9,13 +9,19 @@
   <rect x="0" y="0" width="680" height="690" fill="#FFFFFF"/>
   <g font-family="ui-sans-serif, system-ui, -apple-system, sans-serif">
     <g>
-      <rect x="170" y="40" width="180" height="56" rx="8" fill="#F7F6F1" stroke="#888780" stroke-width="0.75"/>
-      <text x="260" y="58" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="600" fill="#2C2C2A">Browser</text>
-      <text x="260" y="76" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#5F5E5A">Svelte SPA, PWA shell</text>
+      <rect x="90" y="40" width="160" height="56" rx="8" fill="#F7F6F1" stroke="#888780" stroke-width="0.75"/>
+      <text x="170" y="58" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="600" fill="#2C2C2A">Browser</text>
+      <text x="170" y="76" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#5F5E5A">Svelte SPA, session cookie</text>
     </g>
-    <line x1="260" y1="96" x2="260" y2="126" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arrow)"/>
     <g>
-      <rect x="150" y="130" width="220" height="56" rx="8" fill="#F7F6F1" stroke="#888780" stroke-width="0.75"/>
+      <rect x="270" y="40" width="160" height="56" rx="8" fill="#F7F6F1" stroke="#888780" stroke-width="0.75"/>
+      <text x="350" y="58" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="600" fill="#2C2C2A">Android app</text>
+      <text x="350" y="76" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#5F5E5A">when linked: API token</text>
+    </g>
+    <line x1="170" y1="96" x2="170" y2="126" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <line x1="350" y1="96" x2="350" y2="126" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <g>
+      <rect x="90" y="130" width="340" height="56" rx="8" fill="#F7F6F1" stroke="#888780" stroke-width="0.75"/>
       <text x="260" y="148" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="600" fill="#2C2C2A">Reverse proxy</text>
       <text x="260" y="166" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#5F5E5A">Caddy or nginx, TLS here</text>
     </g>
@@ -35,18 +41,26 @@
     </g>
     <g>
       <rect x="90" y="410" width="340" height="52" rx="8" fill="#FFFFFF" stroke="#0F6E56" stroke-width="0.5"/>
-      <text x="260" y="428" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="600" fill="#2C2C2A">Asset queue + jobs</text>
-      <text x="260" y="446" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#5F5E5A">the only provider caller</text>
+      <text x="260" y="428" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="600" fill="#2C2C2A">Provider client + jobs</text>
+      <text x="260" y="446" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#5F5E5A">the only provider callers</text>
     </g>
     <rect x="490" y="264" width="150" height="210" rx="12" fill="none" stroke="#888780" stroke-width="0.75" stroke-dasharray="4 4"/>
     <text x="565" y="286" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="600" fill="#2C2C2A">Providers</text>
     <g>
-      <rect x="500" y="302" width="130" height="44" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.75"/>
-      <text x="565" y="324" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="600" fill="#712B13">TMDB</text>
+      <rect x="500" y="300" width="130" height="36" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.75"/>
+      <text x="565" y="318" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="600" fill="#712B13">TMDB</text>
     </g>
     <g>
-      <rect x="500" y="414" width="130" height="44" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.75"/>
-      <text x="565" y="436" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="600" fill="#712B13">Steam</text>
+      <rect x="500" y="344" width="130" height="36" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.75"/>
+      <text x="565" y="362" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="600" fill="#712B13">OMDb</text>
+    </g>
+    <g>
+      <rect x="500" y="388" width="130" height="36" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.75"/>
+      <text x="565" y="406" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="600" fill="#712B13">Jellyfin</text>
+    </g>
+    <g>
+      <rect x="500" y="432" width="130" height="36" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.75"/>
+      <text x="565" y="450" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="600" fill="#712B13">Steam</text>
     </g>
     <line x1="434" y1="436" x2="486" y2="436" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arrow)"/>
     <line x1="260" y1="492" x2="260" y2="526" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arrow)"/>

@@ -42,7 +42,7 @@
         <p class="kicker">Privacy policy</p>
         <h1>What sofalog does with your data</h1>
         <p class="meta">
-          Effective 24 November 2026 · applies to the sofalog web app and the
+          Effective 2 December 2026 · applies to the sofalog web app and the
           server it runs on · the Android app has
           <a href="../privacy-policy-android/">its own policy</a>
         </p>
@@ -74,8 +74,8 @@
             that is.
           </li>
           <li>
-            Your phone never talks to TMDB, YouTube, Jellyfin or Steam directly.
-            The server does, and only for the purposes listed below.
+            Your phone never talks to TMDB, OMDb, YouTube, Jellyfin or Steam
+            directly. The server does, and only for the purposes listed below.
           </li>
         </ul>
 
@@ -118,6 +118,14 @@
             created, the browser or app identifier your device sent, and the IP
             address the connection came from. A session expires after 30 days
             without use, and logging out deletes it.
+          </li>
+          <li>
+            <strong>Devices you pair</strong>: when you create a pairing code
+            under Settings → Devices, the server stores the name you gave the
+            device, when the code was created and when it was last used, and a
+            hash of its access token, never the token itself. For a paired
+            device it also keeps, for 90 days, the ids of the changes that
+            device sent, so that none is applied twice.
           </li>
           <li>
             <strong>Request logs</strong>: like most servers, sofalog writes one
@@ -194,6 +202,14 @@
             to TMDB stays there, under TMDB's own privacy policy.
           </li>
           <li>
+            <strong>OMDb</strong> (omdbapi.com), if the administrator set a key
+            for it, provides the IMDb score and vote count shown on movie, show
+            and episode pages. The server sends it the IMDb id of the title you
+            are viewing, and for an episode its season and episode numbers, with
+            the administrator's key. Nothing about you or your library is sent,
+            and the answer is kept on the server for everyone.
+          </li>
+          <li>
             <strong>YouTube</strong> supplies the thumbnail images of trailers.
             The server fetches each image once and serves it to you itself; your
             device never contacts YouTube, and no video plays inside the app.
@@ -222,8 +238,8 @@
         <ul>
           <li>
             You can change your display name, time zone and password, turn
-            matching watchlists on or off, and unlink your TMDB account at any
-            time under Settings.
+            matching watchlists on or off, unlink your TMDB account and revoke a
+            paired device at any time under Settings.
           </li>
           <li>
             You can remove any single watch entry, rating, list entry or owned
@@ -236,9 +252,10 @@
           <li>
             To delete your account, ask the server's administrator, who removes
             it under Settings → Users. Deleting an account deletes it together
-            with every session, watch, rating, list entry, copy and TMDB link
-            stored with it. Server logs that mention your IP address are kept or
-            rotated according to the administrator's own practice.
+            with every session, paired device, watch, rating, list entry, copy
+            and TMDB link stored with it. Server logs that mention your IP
+            address are kept or rotated according to the administrator's own
+            practice.
           </li>
         </ul>
 

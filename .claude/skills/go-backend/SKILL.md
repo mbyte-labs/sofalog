@@ -248,6 +248,12 @@ the naming convention is the boundary, and tests hit real SQLite (below).
 | `ENV_FILE` | no | Explicit env-file path. Set but missing → startup error |
 | `TMDB_API_KEY_V3` | no | TMDB "API Key" → `api_key` query param. Either credential alone suffices |
 | `TMDB_API_KEY_V4` | no | TMDB "API Read Access Token" (JWT) → `Bearer` header. **Wins if both set** |
+| `TMDB_WATCH_REGION` | no (`RO`) | ISO-3166-1 alpha-2; the one country "where to watch" shows (D-022). Malformed → startup error |
+| `TMDB_REFRESH_INTERVAL` / `TMDB_ARCHIVE_REFRESH_INTERVAL` | no (`7d` / `90d`) | The two refresh jobs (D-025). Whole days or a Go duration; `0` disables; under `1h` or a mixed form → startup error |
+| `DEFAULT_TIMEZONE` | no (`UTC`) | IANA zone of every user who picked none (D-038). Unknown or `Local` → startup error |
+| `JELLYFIN_URL` / `JELLYFIN_API_KEY` | no | Both or neither (D-033). Absolute http(s) URL, trailing slash trimmed |
+| `JELLYFIN_SCAN_INTERVAL` | no (`6h`) | Refresh-interval syntax; `0` = "Scan now" only |
+| `OMDB_API_KEY` | no | IMDb scores through OMDb (D-042). Server-wide; the one key a client is ever handed, and only by `GET /video/sync/config` to a device token (D-040) |
 | `STEAM_API_KEY` | no | Server-wide, admin config, never per user, never sent to the browser |
 | `OIDC_ISSUER` | no | Enables single sign-on with the two below. All three or none — a partial set is a startup error |
 | `OIDC_CLIENT_ID` | with issuer | |

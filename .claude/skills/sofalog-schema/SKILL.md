@@ -107,6 +107,10 @@ CREATE TABLE api_tokens (
 );
 ```
 
+`api_tokens` is live (D-040): `token_hash` is the SHA-256 of an `sfl_`-prefixed secret shown once
+at mint. Revoking stamps `revoked_at` and keeps the row — never a hard delete — and the rows die
+with the account through the cascade.
+
 ## Catalog: video
 
 ```sql
@@ -323,6 +327,89 @@ CREATE TABLE jellyfin_library (
     seen_at     TEXT    NOT NULL,
     PRIMARY KEY (target_type, target_id)
 );
+
+-- Favorites: a THIRD independent axis (D-030), the watchlist's table byte for
+-- byte. A tracking action and a D-008 reference; never a status.
+CREATE TABLE user_video_favorites (
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    target_type TEXT    NOT NULL CHECK (target_type IN ('movie','show')),
+    target_id   INTEGER NOT NULL,            -- no FK: polymorphic
+    added_at    TEXT    NOT NULL,
+    PRIMARY KEY (user_id, target_type, target_id)
+);
+CREATE INDEX idx_user_video_favorites_recent ON user_video_favorites(user_id, added_at);
+CREATE INDEX idx_user_video_favorites_ref    ON user_video_favorites(target_type, target_id);
+
+-- The user's own TMDB account (D-029, D-036): one row per user. The session
+-- id is a secret like the API key — never selected into a DTO, never logged.
+CREATE TABLE user_tmdb_accounts (
+    user_id         INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    tmdb_session_id TEXT    NOT NULL,
+    tmdb_account_id INTEGER NOT NULL,
+    tmdb_username   TEXT    NOT NULL,
+    linked_at       TEXT    NOT NULL,
+    broken_at       TEXT,                      -- NULL while the session works
+    setup_done      INTEGER NOT NULL DEFAULT 0,
+    sync_ratings    INTEGER NOT NULL DEFAULT 0,
+    sync_watchlist  INTEGER NOT NULL DEFAULT 0,
+    sync_favorites  INTEGER NOT NULL DEFAULT 0
+);
+
+-- The outbox of writes to that account (D-029): one row per (kind, target)
+-- holding the CURRENT intent. Filled in the local write's own transaction by
+-- EnqueueTMDBSync, whose SQL carries the link guard and the kind's switch.
+-- Settle and defer are guarded `WHERE id = ? AND updated_at = ?` — never by
+-- id alone, or a rating rewritten while in flight is lost.
+CREATE TABLE user_tmdb_sync (
+    id            INTEGER PRIMARY KEY,
+    user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind          TEXT    NOT NULL CHECK (kind IN ('rating','watchlist','favorite')),
+    target_type   TEXT    NOT NULL CHECK (target_type IN ('movie','show','episode')),
+    target_id     INTEGER NOT NULL,            -- no FK: polymorphic
+    op            TEXT    NOT NULL CHECK (op IN ('set','delete')),
+    rating        INTEGER CHECK (rating BETWEEN 1 AND 10),   -- rating rows with op 'set' only
+    attempts      INTEGER NOT NULL DEFAULT 0,
+    next_retry_at TEXT,                        -- NULL = due now
+    last_error    TEXT,                        -- redacted; diagnosis only
+    created_at    TEXT    NOT NULL,
+    updated_at    TEXT    NOT NULL,
+    UNIQUE (user_id, kind, target_type, target_id)
+);
+CREATE INDEX idx_user_tmdb_sync_due ON user_tmdb_sync(next_retry_at, id);
+
+-- IMDb scores fetched from OMDb (migration 0002, D-042): a cache. SHARED — no
+-- user_ prefix, the jellyfin_library posture. lookup is a movie's or show's
+-- IMDb id ("tt0133093") or a show's id plus an episode position
+-- ("tt0903747/2/5"). A NULL rating is "IMDb has none", kept so it is not asked
+-- again on every view. NOT a D-008 reference, never joined to the catalog,
+-- refetched on view once a day old, never deleted.
+CREATE TABLE imdb_ratings (
+    lookup     TEXT    PRIMARY KEY,
+    rating     REAL,                -- 0-10, one decimal; NULL = IMDb has none
+    votes      INTEGER,
+    fetched_at TEXT    NOT NULL
+);
+
+-- Commands a linked Android app pushed and the server settled (migration
+-- 0004, D-040), written by POST /video/sync/commands. A command whose id is
+-- here is answered from this row and never run again — a dated watch always
+-- inserts (D-009), so a replayed batch would double every mark.
+--   * Written in the SAME transaction as the command's effect (the write's
+--     WriteInTx hook), never after it.
+--   * A REFUSED command and one that changed nothing are recorded too; a
+--     command answered retry or unsupported never is.
+--   * command_id is the client's own, unique only per user.
+--   * Rows older than 90 days are deleted by the hourly tick.
+CREATE TABLE user_sync_commands (
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    command_id  TEXT    NOT NULL,
+    outcome     TEXT    NOT NULL CHECK (outcome IN ('applied', 'refused')),
+    reason      TEXT,               -- refused only: validation | not_found | conflict
+    message     TEXT,               -- refused only: what the app tells the user
+    recorded_at TEXT    NOT NULL,
+    PRIMARY KEY (user_id, command_id)
+);
+CREATE INDEX idx_user_sync_commands_recorded ON user_sync_commands(recorded_at);
 ```
 
 ## Per-user state: games

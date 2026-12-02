@@ -7,7 +7,8 @@ diagram here disagrees with the spec, the spec wins and the diagram needs updati
 ## Runtime shape
 
 One Go binary serves everything: the embedded Svelte SPA, the `/api/v1` JSON API, and the
-background asset queue. A reverse proxy in front owns TLS and the public hostname; the binary
+background jobs (the asset queue, the scheduled TMDB refresh, the Jellyfin scan, the TMDB account
+outbox). A reverse proxy in front owns TLS and the public hostname; the binary
 speaks plain HTTP only and honours `X-Forwarded-*` headers solely from configured trusted proxies,
 with `BASE_URL` as the single source of truth for external URLs.
 
@@ -15,10 +16,23 @@ with `BASE_URL` as the single source of truth for external URLs.
 
 What the picture encodes:
 
-- **The asset queue is the only provider caller.** No page render or API read ever touches TMDB or
-  Steam (D-004, D-006). Search results land in `data/cache/`; adding an item
-  *promotes* the cached files into `data/assets/` (keyed by internal database id) and stores a full
-  metadata snapshot in SQLite. The app stays fully usable when providers are down or gone.
+- **Two clients, one API.** The browser runs the embedded SPA and signs in with a session cookie.
+  The Android app (`androidApp/`, D-040) is local-first: it keeps its own database and calls TMDB
+  itself, so it works with no server at all. Linked to a server, it authenticates with an **API
+  token** minted on the SPA's Devices page — a token reaches the video API only, never
+  `/api/v1/auth/` — and talks to four routes under `/api/v1/video/sync/`: it pushes an outbox of
+  commands, uploads a backup file, reads its configuration, and replaces its user state with the
+  server's snapshot. It never merges. The server side of this is built; the app's side of linking
+  is not yet.
+- **Provider calls happen only at the call sites [SPEC.md §5](../SPEC.md) lists**, all through
+  `server/provider` and the throttled download queue: search, tracking, the details views of
+  untracked or stale items, the scheduled refresh, and the few live pages. Rendering a tracked
+  item never touches TMDB or Steam (D-004, D-006). Search results land in `data/cache/`; adding an
+  item *promotes* the cached files into `data/assets/` (keyed by internal database id) and stores
+  a full metadata snapshot in SQLite. The app stays fully usable when providers are down or gone.
+- **Four outside services, each optional but TMDB.** TMDB supplies movie and TV metadata; OMDb
+  supplies IMDb scores when the server has a key (D-042); a household Jellyfin server is read for
+  what it holds (D-033); Steam is the games component's provider.
 - **`data/` is the entire state of the system** — the SQLite database, permanent artwork in
   `assets/`, and a TTL-bound `cache/`. Back up that directory and you have backed up everything.
   Untracking never hard-deletes from it without confirmation and a deferred sweep (D-008).
@@ -27,20 +41,27 @@ What the picture encodes:
 
 ## Code structure
 
-Code is organised per feature, not per technical layer (D-014). The media features live under
-`server/features/` (imports read `mbyte.ro/sofalog/features/video`); `auth` is also a feature but
-stays top-level because it is cross-cutting. Each feature is one Go package; the
-`handlers → service → store` layering survives as a strict file-naming convention checked by
-`/verify` greps, not compiler-enforced package boundaries.
+Code is organised per feature, not per technical layer (D-014, D-037). The media components live
+under `server/features/` — `features/video` today, `features/games` with milestone M4 — and each is
+split into **one Go package per feature** (`features/video/upnext`, `…/watches`, `…/devicesync`, …; imports read
+`mbyte.ro/sofalog/features/video/upnext`). `auth` is also a feature but stays top-level because it
+is cross-cutting. Inside a package the `handlers → service → store` layering survives as a strict
+file-naming convention checked by `/verify` greps, not compiler-enforced package boundaries.
 
 ![Code structure](diagrams/code-structure.svg)
 
 - A request flows: the handler decodes and validates, calls exactly **one** service function, and
   encodes the result. All domain logic lives in `service*.go`; all SQL lives in `store*.go`, where
   every personal-state query filters on the authenticated user's id.
-- Features depend on shared infrastructure (`config`, `httpx`, `db`, `provider`, `assets`, `web`),
-  never on each other.
-- The frontend mirrors the layout: `frontend/src/features/<feature>/` holds each feature's routes,
+- A feature package imports its component's `common` package and the shared infrastructure
+  (`config`, `httpx`, `db`, `provider`, `assets`, `web`) — never a sibling feature, and never
+  another component. What two features need lives in `common`: for video, the `Core` struct every
+  feature's `Service` embeds, the catalog stores and the status single-writer. The component's
+  own package (`video.go`) is wiring only.
+- One feature needs other features' behaviour rather than their data: `devicesync`'s command
+  batch replays the web's own write functions. It declares small interfaces over `common` types
+  and the wiring hands the services in, so the no-sibling rule still holds.
+- The frontend mirrors the layout: `frontend/src/features/<component>/<feature>/` holds each feature's routes,
   components and stores, with only the fetch client and image helper shared in `src/lib/`. The
   bundled SPA is the reference client of `/api/v1` — screens never get data the public API cannot
   express.
