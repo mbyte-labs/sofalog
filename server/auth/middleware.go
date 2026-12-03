@@ -20,6 +20,9 @@ var publicAPI = map[string]bool{
 	// The sign-in round trip: both legs happen before any session exists.
 	"GET /api/v1/auth/oidc/start":    true,
 	"GET /api/v1/auth/oidc/callback": true,
+	// A device redeeming its pairing code holds no credential yet; the code
+	// and its verifier are the credential (D-040).
+	"POST /api/v1/token": true,
 }
 
 // accountAPIPrefix is the part of the API an API token cannot reach: minting,

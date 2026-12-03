@@ -70,8 +70,7 @@ func (s *Service) MintToken(ctx context.Context, userID int64, name string) (Min
 			return err
 		}
 		if n >= maxActiveTokens {
-			return fmt.Errorf("%w: at most %d tokens per account; revoke one first",
-				httpx.ErrValidation, maxActiveTokens)
+			return errTokenCap()
 		}
 		id, err = insertAPIToken(ctx, tx, userID, name, hashToken(secret), now)
 		return err
@@ -83,6 +82,13 @@ func (s *Service) MintToken(ctx context.Context, userID int64, name string) (Min
 		Token:  APIToken{ID: id, Name: name, CreatedAt: now},
 		Secret: secret,
 	}, nil
+}
+
+// errTokenCap is the refusal of one token too many. The mint and the pairing
+// approval both give it, so the two cannot word the limit differently.
+func errTokenCap() error {
+	return fmt.Errorf("%w: at most %d tokens per account; revoke one first",
+		httpx.ErrValidation, maxActiveTokens)
 }
 
 // ListTokens returns userID's live tokens, newest first.

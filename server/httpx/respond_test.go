@@ -1,6 +1,9 @@
 package httpx
 
 import (
+	"errors"
+	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -37,4 +40,28 @@ func TestDecodeJSONLimit(t *testing.T) {
 			t.Fatal("DecodeJSON accepted a body over 1 MiB")
 		}
 	})
+}
+
+func TestWithCode(t *testing.T) {
+	t.Parallel()
+	err := WithCode("token_cap", fmt.Errorf("%w: too many", ErrValidation))
+	if !errors.Is(err, ErrValidation) {
+		t.Fatal("WithCode hid the sentinel")
+	}
+	rec := httptest.NewRecorder()
+	WriteServiceError(rec, httptest.NewRequest("POST", "/", nil), err)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("status = %d, want the sentinel's 422", rec.Code)
+	}
+	if body := rec.Body.String(); !strings.Contains(body, `"code":"token_cap"`) ||
+		!strings.Contains(body, "too many") {
+		t.Errorf("body = %s", body)
+	}
+
+	// Without it, the sentinel's own code.
+	rec = httptest.NewRecorder()
+	WriteServiceError(rec, httptest.NewRequest("POST", "/", nil), fmt.Errorf("%w: x", ErrValidation))
+	if !strings.Contains(rec.Body.String(), `"code":"validation"`) {
+		t.Errorf("plain body = %s", rec.Body.String())
+	}
 }

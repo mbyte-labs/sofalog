@@ -24,6 +24,18 @@
     }
   }
 
+  // Where single sign-on returns to: this page, query string included, so a
+  // deep link such as the device approval page survives the sign-in — minus
+  // ?sso_error=, the mark of an attempt that failed. Carried along, it would
+  // sit in the address bar of the session that succeeded and be read as a
+  // fresh failure the next time this page rendered there.
+  function ssoNext() {
+    const params = new URLSearchParams(window.location.search)
+    params.delete('sso_error')
+    const query = params.toString()
+    return window.location.pathname + (query ? `?${query}` : '')
+  }
+
   let email = $state('')
   let password = $state('')
   let busy = $state(false)
@@ -65,7 +77,7 @@
     <p class="sso-blurb">
       This server signs in through {session.auth.oidc_name ?? 'single sign-on'}.
     </p>
-    <a class="sso" href={ssoLoginUrl(window.location.pathname)}>
+    <a class="sso" href={ssoLoginUrl(ssoNext())}>
       Continue with {session.auth.oidc_name ?? 'single sign-on'}
     </a>
   {/if}

@@ -31,10 +31,7 @@
    * a log. It is the one moment the secret exists outside the device, and it
    * is dropped on Done and when the page goes away.
    *
-   * `qr` is null until the code is drawn; `qrFailed` says it never will be.
-   *
-   * @type {{ name: string, baseUrl: string, secret: string,
-   *   qr: { size: number, path: string } | null, qrFailed: boolean } | null}
+   * @type {{ name: string, baseUrl: string, secret: string } | null}
    */
   let pairing = $state(null)
   let copied = $state(/** @type {'url' | 'token' | null} */ (null))
@@ -117,25 +114,11 @@
     notice = ''
     try {
       const res = await mintToken(name)
-      pairing = {
-        name: res.token.name,
-        baseUrl: res.base_url,
-        secret: res.secret,
-        qr: null,
-        qrFailed: false,
-      }
+      pairing = { name: res.token.name, baseUrl: res.base_url, secret: res.secret }
       name = ''
       load()
-      // The QR library is its own chunk, loaded only now. Should it fail to
-      // load, the address and the token below still pair the device by hand.
-      try {
-        const { pairingPayload, qrPath } = await import('./qr.js')
-        if (pairing) pairing.qr = qrPath(pairingPayload(res.base_url, res.secret))
-      } catch {
-        if (pairing) pairing.qrFailed = true
-      }
     } catch (err) {
-      createError = messageFor(err, 'Could not create the pairing code')
+      createError = messageFor(err, 'Could not create the access code')
     } finally {
       creating = false
     }
@@ -164,9 +147,11 @@
   </div>
 
   <p class="blurb">
-    Pair the sofalog Android app with this server. Each device gets its own access code, which lets
-    it read and change <strong>your library</strong> — never your account: it cannot change your sign-in
-    or create other codes. A code does not expire; revoke it here to cut a device off.
+    The sofalog Android app pairs with this server from its own Settings: you type this server's
+    address there, sign in here in your browser and allow the device. Each device gets its own
+    access code, which lets it read and change <strong>your library</strong> — never your account: it
+    cannot change your sign-in or create other codes. A code does not expire; revoke it here to cut a
+    device off.
   </p>
 
   {#if notice}
@@ -220,33 +205,14 @@
   {#if pairing}
     <h2>Pair {pairing.name}</h2>
     <div class="pairing">
-      {#if pairing.qr}
-        <!-- Fixed black on white, whatever the theme: a scanner needs the contrast. -->
-        <svg
-          class="qr"
-          viewBox="0 0 {pairing.qr.size} {pairing.qr.size}"
-          shape-rendering="crispEdges"
-          role="img"
-          aria-label="Pairing code for {pairing.name}"
-        >
-          <rect width={pairing.qr.size} height={pairing.qr.size} fill="#fff" />
-          <path d={pairing.qr.path} fill="#000" />
-        </svg>
-      {:else if pairing.qrFailed}
-        <div class="qr placeholder">The code could not be drawn. Enter the two values by hand.</div>
-      {:else}
-        <div class="qr placeholder">Preparing the code…</div>
-      {/if}
-
       <div class="pairing-text">
-        <p class="lead">Scan this with the sofalog app.</p>
+        <p class="lead">Enter these two values in the app.</p>
         <p class="warn">
           This code is shown <strong>once</strong>. It cannot be displayed again — if you lose it,
           revoke the device and create a new one. Anyone who has it can read and change your
           library.
         </p>
 
-        <p class="manual-head">Or enter it by hand</p>
         <div class="field">
           <span class="field-label">Server address</span>
           <div class="field-row">
@@ -274,7 +240,7 @@
       </div>
     </div>
   {:else}
-    <h2>Add a device</h2>
+    <h2>Pair a device by hand</h2>
     <form class="create" onsubmit={submitCreate}>
       <label>
         <span>Device name</span>
@@ -287,12 +253,15 @@
           required
         />
       </label>
-      <p class="hint">A label for you — it is how the device appears in the list above.</p>
+      <p class="hint">
+        For when the browser sign-in cannot reach the app. A label for you — it is how the device
+        appears in the list above.
+      </p>
       {#if createError}
         <p class="status error">{createError}</p>
       {/if}
       <button type="submit" disabled={creating}>
-        {creating ? 'Creating…' : 'Create pairing code'}
+        {creating ? 'Creating…' : 'Create access code'}
       </button>
     </form>
   {/if}
@@ -388,25 +357,6 @@
     border-radius: var(--radius-lg);
   }
 
-  .qr {
-    flex: 0 0 auto;
-    width: 15rem;
-    max-width: 100%;
-    aspect-ratio: 1;
-    border-radius: var(--radius-sm);
-  }
-
-  .qr.placeholder {
-    display: grid;
-    place-items: center;
-    padding: 1rem;
-    text-align: center;
-    background: var(--bg);
-    border: 1px dashed var(--border);
-    color: var(--text-dim);
-    font-size: 0.85rem;
-  }
-
   .pairing-text {
     display: flex;
     flex: 1 1 16rem;
@@ -425,15 +375,6 @@
     color: var(--text-dim);
     font-size: 0.82rem;
     line-height: 1.45;
-  }
-
-  .manual-head {
-    margin: 0.4rem 0 0;
-    color: var(--text-dim);
-    font-size: 0.72rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
   }
 
   .field {

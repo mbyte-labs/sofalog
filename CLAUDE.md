@@ -814,8 +814,12 @@ a backup file is the safety net) or **linked**, where the server is the source o
 to the local database plus an **outbox of commands** (client-generated id, TMDB-addressed targets),
 and each time it comes on screen the app **pushes the outbox, then replaces its user state with
 the server's full snapshot** — it never merges, and nothing on the wire is a local id. Pairing is
-an API token shown as a QR code on a SPA Devices page. **The linked protocol is settled in D-040;
-its server half is built (phase 2, below) and the app's half is not**; fifteen rules hold it:
+an API token the app gets **through the browser**: it opens the server's approval page, the
+signed-in user taps Allow, and a one-time code comes back through `sofalog://pair` that only the
+app's own PKCE verifier can redeem. **The app ships without Google services** (it is distributed
+outside the Play Store) — never add a dependency that needs them. **The linked protocol is settled
+in D-040; its server half is built (phase 2, below) and of the app's half only pairing is**;
+fifteen rules hold it:
 
 - **Push on every foreground and shortly after each write while on screen; pull on foreground
   only.** Still no background work. **Push and pull never overlap**, and a command acknowledged
@@ -882,8 +886,9 @@ its server half is built (phase 2, below) and the app's half is not**; fifteen r
   and region are read-only on a linked device.
 - **A server on plain `http://` is accepted, with a one-time confirm at pairing** that names the
   risk (the never-expiring token crosses the network unencrypted). Cleartext is permitted
-  app-wide because Android cannot scope it to a host unknown at build time, so the TMDB, OMDb
-  and image hosts stay `https` constants. The app never rewrites the paired address either way.
+  app-wide (`usesCleartextTraffic`) because Android cannot scope it to a host unknown at build
+  time, so the TMDB, OMDb and image hosts stay `https` constants. The paired address is the one
+  the user typed — never the redemption's `base_url` — and nothing rewrites it either way.
 - **The device's TMDB link is inert for as long as the app is linked**, whether or not the
   server has a TMDB link: no outbox rows, no setup, a read-only screen; linking empties the
   device's TMDB outbox and unlinking resumes mirroring with no backfill. The server mirrors, or
@@ -993,12 +998,38 @@ and every other `/api/` path is a 403, so a route added outside video (the games
 closed to tokens until it is put on the list. Tokens never expire, survive a password change, and die with the account
 (cascade). **The Devices page is built too** (`features/auth/DevicesPage.svelte`, route
 `settings/devices`, a section on `SettingsPage.svelte`): the user's devices with their last use, a
-two-step Revoke, and a mint whose answer is shown **once** as a QR code plus the same two values
-as text. The code holds `{"sofalog":1,"url":"<BASE_URL>","token":"sfl_…"}` — a JSON document,
-deliberately not a `sofalog://` link — and the `url` is the mint's additive **`base_url`**, which
-the handler takes from `BASE_URL`, never from the request or `document.baseURI`. The secret lives
-only in that component's state. `features/auth/qr.js` is the ONE importer of `qrcode-generator`
-and is itself imported lazily, like `stats/chartjs.js`. **Phase 2's third piece is built too:
+two-step Revoke, and a mint **by hand** whose answer — the address and the secret — is shown
+**once** as text; the `url` is the mint's additive **`base_url`**, which the handler takes from
+`BASE_URL`, never from the request or `document.baseURI`. The secret lives only in that
+component's state. (A QR code was built there first and removed: the app scans nothing.)
+**Browser pairing is built too** (`auth/service_pairing.go`): the SPA's approval page
+`DevicePairPage.svelte` (route `settings/devices/pair?name=&challenge=&state=`) calls
+`POST /auth/device-pairings` (session only) for a one-time code bound to the app's S256
+challenge, and shows an "Open sofalog" anchor to `sofalog://pair?code=&state=` built by
+`appPairingLink` from fixed parts (Cancel sends `error=denied`). The app redeems at
+**`POST /api/v1/token`** — in `publicAPI`, outside `/api/v1/auth/` beside the self-revoke — with
+the code and its verifier, and gets the mint's answer. Codes are in memory on the auth
+`Service` (`pairings`), single-use (the first attempt spends one, right or wrong), five minutes,
+at most five per account, dropped when the account is deleted; every refusal is the same 401. **`ApprovePairing` asks the token cap
+too** (`errTokenCap`, the mint's own refusal, under the envelope code `token_cap` through
+`httpx.WithCode` — the mint keeps `validation`), so a full account hears of it on the page and not
+in the app after the code is spent; the mint still decides. The token never travels in a link. The
+SSO login passes `pathname + search` (minus `sso_error`) as `next`, so the approval page survives a sign-in. On the
+device: `domain/ServerLink.kt` (address normalising, the page URL, PKCE, the return's decision,
+the configuration's parser — `ServerLinkTest` runs `sync-config.json`), `data/server/`
+(`ServerLinkStore` — the `TmdbSessionStore` pattern, encrypted and no-backup; `ServerClient`;
+`ServerLinkService`) and `ui/settings/ServerScreen.kt` (Settings → "Server"). Four things hold
+the device's half: **`ServerClient` follows no redirect** — followed, a 301 turns the code
+exchange into a GET and an http → https hop loses the `Authorization` header, so a redirect is
+reported as a wrong address (`REDIRECTED`), never as a refusal or a revoked phone; **a redemption
+that got no answer keeps the pending attempt** (the code is unspent; only an answer from the
+server ends it — or a certificate the app does not trust, `CERTIFICATE`, which no retry would get past); **an attempt cancelled or replaced while its code was being exchanged does not
+link** — the token just minted is revoked; and **"Open the browser again" starts an attempt past
+`PAIRING_TTL` over** rather than reopening a page whose return would be refused. **Pairing by
+hand is the same screen's other mode**: the address plus the access code from the Devices page
+(`normalizeAccessCode`, `ServerLinkService.linkByHand`), tried against the configuration read and
+stored only once the server accepts it; the device name is the one given on the web, so the app
+holds none. Being linked changes nothing else in the app yet. **Phase 2's third piece is built too:
 the snapshot** — `GET /video/sync/snapshot` in `features/video/devicesync` (not `sync`, which
 would shadow the stdlib; the linked protocol's routes share the `/video/sync/` prefix). It
 answers `{revision, movies, shows}`: the two lists are the backup file's title groups
@@ -1114,11 +1145,12 @@ backup file's "absent means not there" does not apply here). Six things hold it:
   reads the configuration on every foreground sync, not once at pairing.
 
 `fixtures/video-rules/sync-config.json` holds the served document for each link state
-(`config_fixtures_test.go`); the Kotlin parser joins it in phase 3. Tests that only read a link
+(`config_fixtures_test.go`; Kotlin: `ServerLinkTest` over `parseServerConfig`). Tests that only read a link
 seed it with `videotest.SeedTMDBLink`.
 
 **Phase 2's sixth piece is built too: the token's self-revoke** — `DELETE /api/v1/token`,
-registered by `auth` as its **one route outside `/api/v1/auth/`** (the prefix still answers a
+registered by `auth` as **one of its two routes outside `/api/v1/auth/`** (the other is the public
+`POST /api/v1/token` redemption; the prefix still answers a
 token 403 without exception; `accountAPIPrefix` has no carve-out and must not gain one). Three
 things hold it:
 
@@ -1179,8 +1211,8 @@ things hold it:
 
 The store primitives the importer shares moved to `common` and are exported there:
 `DeleteVideoRating`, `DeleteWatchlist`, `DeleteFavorite`, `InsertCopy`, `DeleteCopy`,
-`DeleteWatchByID`, and the `CopyKinds` list. **Phase 2 is complete; phase 3 (linking) is not
-built.** **Phase 1's first slice is built** (Room database, TMDB client, Up Next,
+`DeleteWatchByID`, and the `CopyKinds` list. **Phase 2 is complete; of phase 3 (linking) only
+pairing is built — the outbox push, the snapshot pull and the first link's upload are not.** **Phase 1's first slice is built** (Room database, TMDB client, Up Next,
 search, movie/show/season/episode pages, marking and bulk marking, watch removal; the movie and show
 pages are at parity with the web's — rating, watchlist, favorite, copies, streaming, cast, media,
 similar, and for a show the season grid, drop / un-drop and the bulk mark's rewatch and

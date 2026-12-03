@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbLinkStatus
 import ro.mbyte.sofalog.ui.common.ActionCard
 import ro.mbyte.sofalog.ui.common.imdbRepository
+import ro.mbyte.sofalog.ui.common.serverLink
 import ro.mbyte.sofalog.ui.common.tmdbAccount
 import ro.mbyte.sofalog.ui.details.DetailScaffold
 import ro.mbyte.sofalog.ui.details.parts.DetailIcons
@@ -73,7 +74,9 @@ fun SettingsScreen(
     onTmdb: () -> Unit,
     onImdb: () -> Unit,
     onAccount: () -> Unit,
+    onServer: () -> Unit,
 ) {
+    val server by serverLink().status.collectAsStateWithLifecycle()
     val status by tmdbAccount().status.collectAsStateWithLifecycle(TmdbLinkStatus())
     val imdbKey by imdbRepository().hasKey.collectAsStateWithLifecycle(false)
     SettingsPage("Settings", onMenu) {
@@ -112,6 +115,18 @@ fun SettingsScreen(
             "Account",
             "Your time zone and the country for where-to-watch listings.",
             onAccount,
+        )
+        ActionCard(
+            DetailIcons.Server,
+            "Server",
+            "Link this phone to your own sofalog server by signing in on it in your browser.",
+            onServer,
+            badge = when {
+                !server.loaded -> null
+                server.linked -> "Linked"
+                server.awaiting -> "Waiting for the browser"
+                else -> "Not linked"
+            },
         )
         ActionCard(
             DetailIcons.Person,

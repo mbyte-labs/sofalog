@@ -183,7 +183,10 @@ domain condition themselves.
 | `ErrProviderUnavailable` | 503 | TMDB/Steam unreachable or key missing. **Only reachable from search, add, the live details views** (an untracked `tmdb_id`, D-015; any person view, D-027) **and the trending / discover lists** (D-034) — a read path over existing local data returning 503 means something violated the no-provider-on-render-path rule |
 | anything else | 500 | Log with the request id; never leak the message to the client |
 
-Wrap with `%w` so `errors.Is` works. Use `ErrNotFound` rather than `ErrForbidden` when a row exists
+Wrap with `%w` so `errors.Is` works. When a client must branch on one particular refusal without
+reading its message, wrap it in `httpx.WithCode("token_cap", err)`: the status still comes from the
+sentinel inside, only the envelope `code` is narrower. It is for a new refusal or a new route — never
+re-code an error an existing route already answers. Use `ErrNotFound` rather than `ErrForbidden` when a row exists
 but belongs to another user — do not confirm its existence.
 
 One error envelope, everywhere:

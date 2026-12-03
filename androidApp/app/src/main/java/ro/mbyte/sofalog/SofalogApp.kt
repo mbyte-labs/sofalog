@@ -15,6 +15,9 @@ import ro.mbyte.sofalog.data.VideoRepository
 import ro.mbyte.sofalog.data.db.AppDatabase
 import ro.mbyte.sofalog.data.omdb.OmdbClient
 import ro.mbyte.sofalog.data.omdb.OmdbKeyStore
+import ro.mbyte.sofalog.data.server.ServerClient
+import ro.mbyte.sofalog.data.server.ServerLinkService
+import ro.mbyte.sofalog.data.server.ServerLinkStore
 import ro.mbyte.sofalog.data.tmdb.TmdbClient
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbAccountService
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbSessionStore
@@ -56,6 +59,11 @@ class SofalogApp : Application() {
 
     val restore: RestoreRepository by lazy {
         RestoreRepository(contentResolver, repository, Clock.System, appScope)
+    }
+
+    /** The link to the user's own sofalog server (D-040): pairing and unlinking so far. */
+    val server: ServerLinkService by lazy {
+        ServerLinkService(ServerLinkStore(this), ServerClient(http), Clock.System, appScope)
     }
 
     val backup: BackupRepository by lazy { BackupRepository(this, repository, restore, Clock.System) }

@@ -233,10 +233,20 @@ and episode numbers, so a show IMDb numbers differently can show no score for an
 is stored encrypted in the no-backup directory (`data/omdb/OmdbKeyStore.kt`) and is in no backup;
 removing it also forgets the fetched scores. The rules are `domain/Imdb.kt`, covered by `ImdbTest`.
 
-Not yet: check-in, and everything about linking to a server. What linking will scan is settled:
-the web app's Devices page shows a QR code holding one JSON document,
-`{"sofalog":1,"url":"<server address>","token":"sfl_…"}` — `sofalog` is its format version, and
-the token is sent as `Authorization: Bearer …` (SPEC D-040).
+Pairing with a server is built (Settings → Server, SPEC D-040): type the address you open sofalog
+at, sign in on it in the browser and tap Allow; the page sends the app back a one-time code that
+only this app's own verifier can exchange for its token, which is kept encrypted in the no-backup
+directory (`data/server/ServerLinkStore.kt`) and sent as `Authorization: Bearer …`. The screen
+reads the server's configuration, warns when the clocks differ, and unlinks by revoking its own
+token. Where the browser cannot hand the app its code, the same screen takes an access code
+created on the server's Devices page ("Enter an access code by hand instead"): it is tried
+against the server and kept only once accepted. The app follows no redirect from the server — an
+address that redirects (http to https, say) is reported as such, and the address the browser ends
+up at is the one to pair with. The app scans nothing and depends on no Google service: it is distributed outside the Play
+Store.
+
+Not yet: check-in, and everything linking does beyond pairing — the outbox and its push, the
+snapshot pull, the first link's upload-or-discard choice, and the linked-mode changes.
 
 ## TMDB key
 

@@ -195,7 +195,8 @@ convention and `/verify` greps rather than by package boundaries (D-014):
     is the one presented, which the middleware stamped on the request, so no other token is in
     reach; a session presents none and is a 403. It revokes as the web's Revoke does (the row is
     kept and stamped), and a token already revoked from the web in the same instant is still a
-    204. `auth` registers it — the one route of that package outside `/api/v1/auth/`.
+    204. `auth` registers it — one of that package's two routes outside `/api/v1/auth/`, both
+    under `/api/v1/token`: this self-revoke and the public pairing redemption `POST` (in `publicAPI`).
   - **One route answers a token and nothing else**: `GET /video/sync/config`, the linked app's
     configuration read (D-040), which carries the server's OMDb key and so refuses a session
     with a 403. The middleware stamps the presenting token's id on the request beside the user's;
@@ -210,7 +211,21 @@ convention and `/verify` greps rather than by package boundaries (D-014):
   The mint also answers **`base_url`** — `BASE_URL` itself, never the request's host — so a client
   holding the response knows both halves of a pairing. The SPA's **Devices page**
   (`settings/devices`) is the UI: the list with each device's last use, a two-step Revoke, and a
-  mint whose result is shown once as a QR code (D-040 has the payload).
+  mint by hand whose result is shown once as text — the fallback when the browser pairing below
+  cannot reach the app.
+  - **The Android app pairs through the browser** (D-040), with RFC 7636's S256 code challenge.
+    It opens the SPA's approval page, `settings/devices/pair?name=&challenge=&state=`; the
+    signed-in user taps Allow, which is **`POST /auth/device-pairings`** (session only, like
+    everything under `/auth`) answering a one-time code; the page hands `sofalog://pair?code=&state=`
+    back to the app as a link the user taps; the app sends the code and its verifier to
+    **`POST /token`** — public, since the app holds no credential yet — and gets the mint's answer.
+    The code is single-use (spent by the first attempt, right or wrong), lives five minutes, is
+    kept in memory (a restart forgets it), and at most five wait per account. An account already
+    at its token limit is refused at the approval, on the page, not at the redemption. The **token never
+    travels in a link**; the code does, and it is useless without the verifier, so an app that
+    registered the same scheme gains nothing. Every refusal of a code is the same 401. The single
+    sign-on login carries the page's query string through its `next`, so the approval page
+    survives a sign-in.
 - Schema: `users.email` is `NOT NULL UNIQUE` (the identifier), `users.display_name` is nullable and
   **not** unique, `users.password_hash` is **nullable** (an OIDC-only user has no local password),
   `users.match_watchlist` is the [D-028](#d-028--matching-watchlists-is-opt-in-and-only-ever-shows-the-overlap-with-your-own-list) consent flag (`NOT NULL DEFAULT 0`, written only by its
@@ -2646,20 +2661,25 @@ defaulting to `RO`; changing it costs each tracked title one refetch on its next
 
 **Linked — the server is the source of truth**
 
-- **Pairing is an API token, issued by the server to a signed-in user and shown once as a QR
-  code** on a Devices page in the SPA; the code carries `BASE_URL` and the token, the app scans
-  it. A session mints the token, so it works under OIDC, where no password exists to type
-  ([D-018](#d-018--configuring-oidc-disables-local-authentication-entirely)). Only the hash is
-  stored (§3), each device is listed by name and revocable on its own. The token is a credential
-  for the data, not for the account: it reaches every route except those under `/auth`, never
-  expires, and survives a password change (§3 has the rules). **The code's content is settled:**
-  one JSON document, `{"sofalog":1,"url":"<BASE_URL>","token":"sfl_…"}`, keys in that order —
-  `sofalog` is the payload's format version, `url` the mint's `base_url` (no trailing slash),
-  `token` the secret. JSON rather than a `sofalog://` link on purpose: a link is delivered to
-  whichever app registered the scheme and carries the secret as a URL parameter, while a document
-  is read only by the app's own scanner. The page also shows the two values as text, so a device
-  with no camera pairs by hand. The secret exists in the browser only while that panel is open —
-  never in storage, a URL or a log. This pulls **API tokens
+- **Pairing is an API token, issued by the server to a signed-in user — through the browser.**
+  In the app's Settings → Server the user types the address they open sofalog at and a name for
+  the phone; the app opens the server's approval page in the browser, the user signs in there if
+  asked (local or single sign-on, [D-018](#d-018--configuring-oidc-disables-local-authentication-entirely))
+  and taps Allow, and the page hands the app a one-time code through `sofalog://pair`, which the
+  app exchanges with the verifier only it holds (RFC 7636 S256) for the token. §3 has the routes
+  and the code's rules. Only the hash is stored (§3), each device is listed by name on the
+  Devices page and revocable on its own. The token is a credential for the data, not for the
+  account: it reaches the video API and never `/auth`, never expires, and survives a password
+  change (§3 has the rules). **The token never travels in a link** — only the code, which is
+  worth nothing without the verifier, so another app that registered the scheme gains nothing.
+  The app keeps the verifier, the state and the token encrypted in its no-backup storage, never
+  logged. **Pairing by hand stays as the fallback**: the Devices page mints a token and shows the
+  address and the secret once, as text, and the app's Server screen takes the two typed or pasted
+  — it tries the token against the configuration read and keeps it only once the server accepts
+  it. The secret exists in the browser only while that panel
+  is open — never in storage, a URL or a log. **The app ships without Google services** — it is
+  distributed outside the Play Store — which is why it scans nothing: a QR scanner would have
+  been the app's one library for a one-time step. This pulls **API tokens
   forward from M5** ([D-007](#d-007--oidc-and-api-tokens-ship-in-m5-but-the-schema-makes-room-in-migration-1)
   made room for them in the first migration).
 - **Every write lands in the local database and in an outbox, in one local transaction.** An
@@ -3201,31 +3221,46 @@ reach the app only where they are ordinary user state.
 **Delivery** is its own track beside the milestones, in three phases: **(1)** the standalone
 app, which changes nothing on the server; **(2)** the server side — API tokens and the Devices
 page, `episodes.tmdb_id`, the snapshot with its revision, the configuration read, the command
-batch with its table of applied ids, the backup-file importer and the token's self-revoke, each
+batch with its table of applied ids, the backup-file importer, the token's self-revoke and the
+browser pairing's two routes, each
 landing with its `api/openapi.yaml` change; **(3)** linking. Route names are settled when phase 2
 is built; the linked protocol's own routes share the prefix `/video/sync/`. Of phase 2,
 `episodes.tmdb_id`, the **API tokens** (`/auth/tokens`, [§3](#authentication)), the **Devices
 page**, the **snapshot** (`GET /video/sync/snapshot`), the **command batch**
 (`POST /video/sync/commands`), the **configuration read** (`GET /video/sync/config`), the
 **token's self-revoke** (`DELETE /token` — an account route, so not under the linked protocol's
-prefix) and the **backup-file importer** (`POST` / `GET /video/sync/backup`) are built: phase 2
-is complete, and what remains is phase 3, the app's side of linking.
+prefix), the **backup-file importer** (`POST` / `GET /video/sync/backup`) and the **browser
+pairing** (`POST /auth/device-pairings`, `POST /token`, the SPA's approval page) are built: phase 2
+is complete, and what remains is phase 3, the app's side of linking. **Phase 3's first piece is
+built: pairing** — Settings → Server types the address, signs in through the browser, stores the
+token encrypted, reads the configuration (warning when the clocks differ by more than three
+minutes) and unlinks through the self-revoke; the same screen takes an access code by hand. A
+redemption that got no answer keeps the attempt (the code is unspent; a certificate the app does
+not trust ends it and is reported as such), one cancelled mid-exchange
+does not link, and a waiting attempt past its thirty minutes is started over when the browser is
+reopened. Being linked changes nothing else yet.
 
 **A server on plain `http://` is accepted, with a warning at pairing.** A home server reached by
 its LAN address usually has no certificate, and requiring one would shut out the very setup the
 linked mode exists for. Three rules hold it:
 
-- **The warning is a confirm, shown once, before the link is saved.** When the scanned or typed
-  `url` is `http://`, the app says that the connection is not encrypted — anyone on the same
+- **The warning is a confirm, shown once, before the browser is opened.** When the typed
+  address is `http://` (the sign-in crosses the network too), the app says that the connection is not encrypted — anyone on the same
   network can read the token and the library it opens, and the token never expires — and that
   `https://` is the answer for a server reached from outside the home. Declining links nothing.
   An `https://` address shows no warning.
 - **The app permits cleartext as a whole, and only the user's server ever uses it.** Android
   cannot allow cleartext for a host unknown at build time, so the permission is app-wide; the
   TMDB, OMDb and image hosts are `https` constants in the app and are never built from input.
-- **The address is the mint's `base_url` and nothing rewrites it.** The app neither upgrades
-  `http` to `https` nor falls back the other way: a server that moves to `https` is paired again
-  from its Devices page, which is where the new address comes from.
+- **The address is the one the user typed, and nothing rewrites it.** It is the address the
+  browser reached the approval page at, so it is known to work; the redemption's `base_url` is
+  not substituted, and the app neither upgrades `http` to `https` nor falls back the other way.
+  A server that moves is paired again. With single sign-on the typed address must be the one the
+  provider returns to (`BASE_URL`'s), or the sign-in's flow cookie is on the wrong host.
+  **The app follows no redirect from the server**: followed, a 301 would turn the code exchange
+  into a GET and an `http` → `https` hop would drop the token's header, both reading as a refusal
+  when the fault is the address. A redirect is reported as one, and the user pairs with the
+  address the browser ended up at.
 
 **What D-004 still means.** The **SPA** stays exactly as it was: no IndexedDB mirror, no write
 queue, mutations need the server. And "works with providers down" is still satisfied server-side.
@@ -3243,7 +3278,13 @@ unreachable. **Rejected:** uploading a standalone library as commands when linki
 every watch both sides already hold. **Rejected:** clamping a command's future instant to the
 server's clock — the two databases then hold different rows and a delete by instant misses.
 **Rejected:** requiring `https://` to pair — it protects the token and locks out a server with no
-certificate on a home network, the common case.
+certificate on a home network, the common case. **Rejected:** pairing by scanning a QR code
+shown on the Devices page — the code was built first, but scanning needs a library, the free
+ones are either in maintenance mode or native, and the one Android ships with needs Google
+services, which an app distributed outside the Play Store cannot assume. **Rejected:** a
+`sofalog://` link carrying the token itself — it is delivered to whichever app registered the
+scheme. **Rejected:** a short code typed into the app — it needs a public route that can be
+guessed at, and so a rate limit, where the browser hand-off's code is 256 random bits.
 **Rejected:** background sync — a battery and permissions cost for a state the user
 only looks at when the app is open. **Rejected:** a Kotlin Multiplatform or shared-logic module
 to avoid the duplicated rules — the server is Go; shared fixtures hold the two together at a

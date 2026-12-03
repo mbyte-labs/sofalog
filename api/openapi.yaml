@@ -19,6 +19,8 @@ servers:
 # image and names `bearerToken` alone — `GET /video/sync/config`, which hands
 # a paired device the server's OMDb key and refuses a session with a 403. So
 # does `DELETE /token`, where a token ends itself: a session presents none.
+# `POST /token` is public: a device redeeming its pairing code holds no
+# credential yet.
 security:
   - sessionCookie: []
   - bearerToken: []
@@ -652,11 +654,11 @@ paths:
         instances too: a session mints the token, no password is involved.
 
 
-        PAIRING. `base_url` is the server's own configured address. The web
-        UI's Devices page shows the pair once as a QR code holding the JSON
-        document `{"sofalog":1,"url":"<base_url>","token":"<secret>"}` —
-        `sofalog` is that document's format version — which the Android app
-        scans to link itself to this server.
+        PAIRING BY HAND. `base_url` is the server's own configured address.
+        The web UI's Devices page shows the address and the secret once, as
+        text. The Android app pairs through the browser instead —
+        `POST /auth/device-pairings` then `POST /token` — and takes these two
+        values typed or pasted into its Server screen as the fallback.
 
 
         SESSION ONLY: a token cannot mint another (403).
@@ -681,25 +683,85 @@ paths:
           content:
             application/json:
               schema:
+                $ref: "#/components/schemas/MintedToken"
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /auth/device-pairings:
+    post:
+      operationId: postDevicePairing
+      security:
+        - sessionCookie: []
+      summary: Approve a device that asked to pair
+      description: >
+        The web UI's approval page calls this when the signed-in user allows
+        the device that opened it (D-040). The Android app opens that page in
+        the browser with a device name and an RFC 7636 S256 code challenge —
+        the SHA-256 of a random verifier it keeps to itself — and this answers
+        a one-time `code` the page hands back to the app through its
+        `sofalog://pair` link. The app redeems it with `POST /token`.
+
+
+        The code is single-use, lives five minutes and is kept in memory
+        (a restart forgets it); an account holds at most five unredeemed
+        codes, the oldest going first. It is useless without the verifier, so
+        an app that intercepts the link gains nothing — and the token itself
+        never travels in a link.
+
+
+        An account already holding its 20 tokens is refused here (422, error
+        code `token_cap` rather than `validation`, so the page can tell it
+        apart without reading the message), on the page, before any code
+        exists — not at `POST /token`, where the code would already be spent.
+        `POST /token` still applies the cap.
+
+
+        SESSION ONLY, like every operation under `/auth` (403 for a token).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, code_challenge]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                  description: >
+                    The device name the token will carry; trimmed, not unique.
+                  example: Pixel 9
+                code_challenge:
+                  type: string
+                  minLength: 43
+                  maxLength: 43
+                  description: >
+                    Unpadded base64url of the SHA-256 of the app's verifier.
+                  example: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+      responses:
+        "201":
+          description: >
+            The device is approved; redeem the code within five minutes. Sent
+            with `Cache-Control: no-store`.
+          content:
+            application/json:
+              schema:
                 type: object
-                required: [token, secret, base_url]
+                required: [code, expires_at]
                 properties:
-                  token:
-                    $ref: "#/components/schemas/APIToken"
-                  base_url:
+                  code:
                     type: string
-                    format: uri
-                    description: >
-                      The address this server is reachable at — its `BASE_URL`
-                      setting, without a trailing slash, never derived from
-                      the request. What a paired device is told to call.
-                    example: https://media.example.com
-                  secret:
+                    description: The one-time pairing code.
+                  expires_at:
                     type: string
-                    description: >
-                      The bearer credential, prefixed `sfl_`. Returned by this
-                      response and never again.
-                    example: sfl_3q2-7wEXAMPLEONLYq0V9xJk1c8mZt5LrN4aYhB6dUo
+                    format: date-time
+                    description: RFC3339 UTC; the code is refused from then on.
         "400":
           $ref: "#/components/responses/BadRequestBody"
         "401":
@@ -747,6 +809,54 @@ paths:
           $ref: "#/components/responses/NotFound"
 
   /token:
+    post:
+      operationId: redeemPairingCode
+      security: []
+      summary: Exchange a pairing code for an API token
+      description: >
+        The Android app's last step of pairing through the browser (D-040):
+        it sends the code its `sofalog://pair` link delivered, with the
+        verifier whose challenge `POST /auth/device-pairings` was given, and
+        receives the token — the same answer as a mint. PUBLIC: the app holds
+        no credential yet; the code and its verifier are the credential.
+
+
+        The first attempt spends the code, right or wrong, so a verifier
+        cannot be guessed at. An unknown, spent, expired or mismatched code is
+        the same 401, which tells the caller nothing about which. The token
+        counts against the account's 20 like a minted one (422 beyond that).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, code_verifier]
+              properties:
+                code:
+                  type: string
+                code_verifier:
+                  type: string
+      responses:
+        "201":
+          description: >
+            The token was created. Sent with `Cache-Control: no-store`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MintedToken"
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          description: >
+            The code is unknown, spent, expired, or the verifier does not
+            match (code `unauthorized`). Pair again from the app.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
     delete:
       operationId: revokeOwnToken
       summary: Revoke the API token this request presents
@@ -7261,6 +7371,29 @@ components:
         oidc_name:
           type: string
           description: Provider label for the sign-in button.
+    MintedToken:
+      type: object
+      description: >
+        A freshly issued API token: the token's row, its secret and the
+        server's address. The one response a secret ever appears in.
+      required: [token, secret, base_url]
+      properties:
+        token:
+          $ref: "#/components/schemas/APIToken"
+        base_url:
+          type: string
+          format: uri
+          description: >
+            The address this server is reachable at — its `BASE_URL`
+            setting, without a trailing slash, never derived from the
+            request.
+          example: https://media.example.com
+        secret:
+          type: string
+          description: >
+            The bearer credential, prefixed `sfl_`. Returned by this
+            response and never again.
+          example: sfl_3q2-7wEXAMPLEONLYq0V9xJk1c8mZt5LrN4aYhB6dUo
     APIToken:
       type: object
       description: >
