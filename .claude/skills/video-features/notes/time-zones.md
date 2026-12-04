@@ -1,0 +1,28 @@
+# Per-user time zones
+
+**Per-user time zones shipped too** — on request; they belonged to no milestone (D-038). Every
+instant was already stored as RFC3339 UTC; what was added is **one zone per user that decides both
+display and the server's "today"**. Five rules hold it:
+
+- **`users.timezone`** (nullable IANA name) is set by `PUT /auth/users/{id}/timezone` — **self
+  only**, like the matching consent — and NULL follows **`DEFAULT_TIMEZONE`**. The session probe's
+  `User` carries `timezone` and the resolved **`effective_timezone`** (`auth.Service.present`);
+  the SPA never computes the fallback.
+- **`Core.ClockFor(ctx, userID)` in `common/service_zone.go` is the one definition of a user's
+  day**: one clock reading, `Now` UTC RFC3339 for storage, `Today` formatted in the zone. Nothing
+  in the video feature formats a `DateOnly` from a bare UTC instant any more — every former
+  `s.Now().UTC().Format(time.DateOnly)` (watches, drop, show details, Up Next, upcoming, discover,
+  restore) goes through it. The status sweep reads each pair's zone in `showStatusTargets`' own
+  query and calls `ClockIn`; the refresh job's open-season check has no user and uses
+  `DefaultLocation()`. A hand-built test `Core` (nil `DefaultZone`) reads as UTC.
+- **`BulkMarkShowWatched`'s air-date modes are a SELECT + per-row insert**, not
+  `air_date || 'T00:00:00Z'`: `tz.Midnight` stamps midnight in the user's zone. `now`/`fixed` keep
+  the one `INSERT … SELECT`. Same `EligibleEpisode` splice, same `NOT EXISTS`.
+- **`server/tz`** is the one rule for a zone name (`tz.Load` refuses `""` and `Local`, caches, and
+  embeds `time/tzdata`), shared by config, auth and video.
+- **SPA: `src/lib/time.js`** renders every instant in `effective_timezone` (`formatInstant`,
+  `zonedFormat`), derives the day (`dayOf`, `today`), and converts the watch dialog's fields
+  (`wallTimeToInstant`). **Never** `toLocaleString`, `getHours`, `getDate` or
+  `new Date(y, m, d, …)` on an instant — they read the device's zone. Plain `YYYY-MM-DD` dates are
+  formatted anchored at UTC midnight with a UTC formatter (`formatDay`), so no zone moves them. The
+  Account page's "Time zone" card saves on change like the matching switch.

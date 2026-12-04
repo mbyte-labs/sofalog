@@ -1,0 +1,53 @@
+# Phase 2 server: the backup-file importer
+
+**Phase 2's seventh and last piece is built too: the backup-file importer** —
+`POST` / `GET /video/sync/backup`, in package **`restore`** (it is that package's runner and
+job; only the route sits under the linked protocol's prefix). The body is the app's backup file
+(`sofalog-backup`, version 1), the answer a `RestoreJob` of `kind` `sofalog_backup`. Eight
+things hold it:
+
+- **The file wins per title, and the write is a diff.** Every title the file names has its
+  whole state made the file's — watches, ratings, both lists with the file's dates, copies, the
+  drop, including the removal of what the file lacks; a title it does not name is untouched.
+  Each title's rows are read **in the transaction that changes them** (`store_backup.go`) and
+  only what differs is written: a watch the server already holds at that instant stays the same
+  row (its id and its `watch_type`), so the same file twice writes nothing. Never delete-all
+  then insert-all, and never recompute a status when the log did not change.
+- **The reader is not `common.Backup*`.** Those are the snapshot's writer structs with plain
+  ints; `SofalogBackup` in `service_backup_file.go` has pointer fields, so an absent `season`
+  is a skipped entry, never Specials. `ValidateSofalogBackup` is the Kotlin
+  `validateSofalogBackup` rule for rule; both run `fixtures/video-rules/backup-restore.json` —
+  change one, change the fixture and the other.
+- **A refused entry reads as absent**, as on the device: one bad rating beside good watches
+  removes the stored rating. Only a title with no entry at all is left alone.
+- **TMDB hears of what is new or changed, and never of a removal.** `applyRating` queues a
+  rating when the server had none or another **value**; `applyListed` queues a list row only
+  when it was not there. There is no `"delete"` call in the importer, and there must not be.
+- **The drop is stamped by `StampShowDropped`** in `common/status.go` — the one upsert of
+  `dropped`, taking the file's instant, called only here. The order is release
+  (`ClearShowDropped`, when the file has no `droppedAt`) → recompute (only if the log changed or
+  the release moved the row) → stamp. `SetShowDropped` stays the user command's UPDATE.
+- **A season the server does not hold is refreshed once** (`resolveShowGroup`), under the run's
+  breaker and never for a show materialised a moment ago; an entry still unknown is skipped
+  (`episode_not_found` / `season_not_found`), the rest of the title written. **A season TMDB
+  could not be asked about** — the refresh failed on an outage, or the breaker was already
+  open — skips its unplaced entries as `provider_unavailable` instead, never as not found: that
+  reason is what tells the app to upload again rather than pull. **An entry TMDB was asked
+  about and did not list is `not_listed_yet` while its own instant is under a day old**
+  (`common.NotListedGrace`, the batch's rule and the batch's day; `skipNotListedYet`) — the
+  app reads it the same way — and not found only after. A season
+  where an entry's position is listed under a different TMDB id (`episodeResolver.settled`) is
+  refreshed too; after that refresh, or with TMDB down, the position is accepted — it never
+  skips an entry.
+- **`jellyfin` copies are the scan's while it owns that kind** (D-033): `withoutManagedCopies`
+  turns a file's into `copy_kind_managed` skips and `applyCopies` leaves stored ones alone.
+  Validation runs against `now + 10 min` (`backupFutureTolerance`), the batch's allowance.
+- **The runner keeps one job per (user, kind) and refuses across kinds.** A backup import and a
+  Ticket Box restore each have their own status route and last report, and neither starts while
+  the other runs for that user. `runPlan` is the loop both share; `groupWriters` is the one
+  place they differ.
+
+The store primitives the importer shares moved to `common` and are exported there:
+`DeleteVideoRating`, `DeleteWatchlist`, `DeleteFavorite`, `InsertCopy`, `DeleteCopy`,
+`DeleteWatchByID`, and the `CopyKinds` list. **Phase 2 is complete; of phase 3 (linking) only
+pairing is built — the outbox push, the snapshot pull and the first link's upload are not.**

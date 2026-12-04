@@ -261,6 +261,7 @@ const CONTEXT = `The change under review: ${scope.summary}
 Diff: run \`${scope.diff_command}\`${scope.untracked.length ? `; also read these new untracked files whole: ${scope.untracked.join(", ")}` : ""}.
 Changed files: ${scope.files.join(", ")}
 ${FOCUS}
+CLAUDE.md holds only the cross-cutting rules; each feature's own rules are in its notes file. Before judging, open .claude/skills/video-features/SKILL.md and (for Android or the /video/sync/, token and pairing routes) .claude/skills/android-and-sync/SKILL.md, and read the notes of every feature the changed files belong to.
 Read surrounding code as needed, but report only defects the CHANGE introduces or makes worse — not pre-existing ones, not style (gofmt/prettier own formatting). Do NOT edit any file. Every finding needs a concrete failure scenario or the exact rule it breaks; if you cannot state one, drop it. An empty list is a good answer.`;
 
 const DIMENSIONS = [
@@ -287,7 +288,7 @@ const DIMENSIONS = [
     when: A.go || A.api_spec || A.docs || A.migrations || A.frontend,
     prompt: `You are reviewing the CONTRACT side of the change:
 - Every /api/v1 route or DTO field added/changed has its api/openapi.yaml update in this same change; no existing response shape is broken (fields may only be added).
-- If the change contradicts or extends a rule written in SPEC.md or CLAUDE.md, those files are updated in the same change (CLAUDE.md: "never leave the two disagreeing"). Flag stale prose that now describes the old behaviour.
+- If the change contradicts or extends a rule written in SPEC.md, CLAUDE.md or a feature's notes file under .claude/skills/*/notes/, those files are updated in the same change (CLAUDE.md: "never leave the two disagreeing"). Flag stale prose that now describes the old behaviour.
 - The SPA's API client (features/*/api.js) matches the server's shapes and status codes for changed routes.
 - Error envelope codes and status mapping are consistent with neighbouring routes.
 Report a missing doc/spec update as severity "rule" with needs_decision=false (writing the doc is mechanical) UNLESS the code itself contradicts a D-0xx decision — then needs_decision=true.`,
@@ -345,7 +346,7 @@ const perDimension = await pipeline(
       )
       .join("\n");
     return agent(
-      `You are a skeptical second reviewer. Another reviewer (dimension "${d.key}") claims the findings below about this change. For EACH, try to REFUTE it: read the actual code at that location and its callers, check whether the scenario can really happen, whether the rule really applies (CLAUDE.md often has a deliberate exception), and whether it is pre-existing rather than introduced by the change. Mark real=false when refuted or when you are not convinced. Also judge needs_decision independently: true only if the fix requires changing a D-0xx decision, SPEC.md/CLAUDE.md rules, an applied migration, a public /api/v1 response shape, or adding a dependency. Do NOT edit any file.
+      `You are a skeptical second reviewer. Another reviewer (dimension "${d.key}") claims the findings below about this change. For EACH, try to REFUTE it: read the actual code at that location and its callers, check whether the scenario can really happen, whether the rule really applies (CLAUDE.md or the feature's notes file under .claude/skills/*/notes/ often has a deliberate exception), and whether it is pre-existing rather than introduced by the change. Mark real=false when refuted or when you are not convinced. Also judge needs_decision independently: true only if the fix requires changing a D-0xx decision, SPEC.md/CLAUDE.md rules, an applied migration, a public /api/v1 response shape, or adding a dependency. Do NOT edit any file.
 
 ${CONTEXT}
 
@@ -416,7 +417,7 @@ const FIX_RULES = `Rules for fixing:
 - Edit the working tree only. Never commit, stage, stash, push, switch branches, or run git commands that change state.
 - Never edit an applied migration (server/migrations/sql/*.sql that exists on ${BASE}); never touch data/.
 - Do not add Go modules, npm packages or Gradle dependencies.
-- If a fix changes an /api/v1 route or DTO, update api/openapi.yaml in the same pass. If it changes behaviour that SPEC.md/CLAUDE.md describe, update that prose too. If it changes a rule shared by Go and Kotlin, update both sides and the fixture.
+- If a fix changes an /api/v1 route or DTO, update api/openapi.yaml in the same pass. If it changes behaviour that SPEC.md, CLAUDE.md or a feature's notes file under .claude/skills/*/notes/ describe, update that prose too. If it changes a rule shared by Go and Kotlin, update both sides and the fixture.
 - Keep each fix minimal and in the surrounding code's style; add or adjust a test when the fix is a behaviour change and a test file for that code exists.
 - If a fix turns out to need a design decision, or you are not confident it is right, skip it and say why.`;
 

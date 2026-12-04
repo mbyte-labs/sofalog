@@ -1,0 +1,51 @@
+# Ticket Box restore
+
+**Restoring a Ticket Box backup shipped too** — pulled forward on request; it belonged to no
+milestone (D-023). Ticket Box is the user's own Trakt client; `POST /video/restore/ticket-box` takes
+its **version-5** JSON export (history, ratings, watchlist, favorites, TMDB-addressed) and `GET`
+the same path reports the job. sofalog reads the FILE — it never calls Trakt, and gains no provider. Seven rules
+hold it:
+
+- **Version 5 only, and the version probe comes BEFORE the strict decode.** `parseTicketBoxDump`
+  reads `schemaVersion` leniently first so a v1 file gets "not supported, export again", then decodes
+  with `DisallowUnknownFields` so an undefined field is a 422 naming it. Ticket Box and sofalog
+  bump together (v3 dropped Trakt ids, v4 added `favorites`, v5 an ignored `imdbId`). Version 1 named episodes by
+  the episode's own TMDB id, which nothing can resolve to a show; the restore reads **no episode TMDB
+  id column** (the nullable `episodes.tmdb_id` exists for the Android track, D-040, and the restore
+  does not use it) — an episode entry is scoped by `showTmdbId`, then resolved by its own `tmdbId` FIRST through
+  the show's stored season documents (`seasonDocumentsByShow` + `episodeResolver`, restore-only) and
+  by `season` + `episode` only as the fallback: Ticket Box's positions are what it cached, and TMDB
+  renumbers (Top Gear's specials moved 0x1 → 0x401). Every other path still addresses by position.
+- **Replace = items the file has WATCHES for.** `deleteMovieWatches` / `deleteShowEpisodeWatches`
+  (whole show, Specials included) run only for a group with history rows; a movie or show the file
+  only rates, watchlists or favorites keeps its watches. Ratings upsert with the file's `ratedAt` as
+  `updated_at` (a restore reproduces the source's record, unlike `MarkWatched`'s fresh-opinion
+  `now`); watchlist and favorite rows insert-if-absent (favorites enqueue `SyncKindFavorite`). Re-running the same file converges.
+- **Skip and report, never fail.** Season ratings (D-020), season/episode watchlist entries, missing
+  ids, unparsable or future instants, unknown episodes, unknown or unreachable shows all become one
+  `RestoreSkip` each with a stable reason; the list is capped at 200, the counts never are. Each
+  skip carries the catalog `title` (movie's, else the show's — `enrichRestoreSkips`, local point
+  reads once at finish, never a failure) and an `episode_not_found` a `hint` code +
+  `tmdb_last_episode` from `episodeSkipHint` over the season's local numbering
+  (`specials_numbering` | `season_missing` | `past_season_end` | `numbering_gap` — TMDB lists a
+  two-parter as one episode). The SPA owns the sentences (`skipReasonExplanation`) and links each
+  row by TMDB id to the movie / show / season page. A
+  **breaker** trips after 3 consecutive provider outages: later groups needing a fetch skip as
+  `provider_unavailable` with no call, groups already local still import.
+- **Materialise outside the tx, one tx + at most one recompute per group, clock read per group.**
+  `ResolveRestoreMovie`/`ResolveRestoreShow` go through `RefreshMovie` / `ResolveTrackedShow` (the
+  ordinary tracking gate); the recompute runs iff the group had watches (a rating is not a watch,
+  D-010); `today`/`now` come from `s.ClockFor` per group because a run can cross midnight. The
+  file's instants move `watched_at` and nothing else; `NormaliseInstant` (shared with
+  `resolveWatchedAt`) is the one rule for them.
+- **The job is in memory, one per user, and outlives its request.** `restoreRunner` on `Service`;
+  a second start while one runs is a 409; the goroutine runs on
+  `context.WithoutCancel(r.Context())` (the request's cancel fires at the 202) under the runner's own
+  cancel, which `Service.Run` pulls at shutdown (`failed` / `cancelled`). A restart forgets the job;
+  committed groups stay; re-running is the recovery. No cancel route.
+- **`httpx.DecodeJSONLimit` exists for this one body** (32 MiB, `restoreMaxBodyBytes` in the
+  handler); every other route keeps `DecodeJSON`'s 1 MiB.
+- **The SPA side is `features/settings`**: `RestorePage.svelte` (the chooser — Ticket Box, and a
+  disabled "Sofalog dump" card) and `TicketBoxRestorePage.svelte` (file input, client-side
+  `schemaVersion` pre-check, two-step confirm, 2 s polling, report). No provider disclaimer there;
+  it links to Data Sources.
