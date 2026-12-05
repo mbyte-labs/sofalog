@@ -259,7 +259,7 @@
     gap: 0.5rem;
   }
 
-  /* The same --cta pill the pages' Mark As Watched wears. */
+  /* The dialogs' --cta confirm pill, WatchLogDialog's shape. */
   .cd-confirm {
     padding: 0.6rem 1.2rem;
     border: none;

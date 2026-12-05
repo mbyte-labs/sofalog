@@ -47,6 +47,16 @@ toggle beside the bookmark, both wearing `detail-page.css`'s `.icon-toggle` (the
 used to own as `.watchlist-btn`). The movie toggle is optimistic, the show toggle awaited, exactly as
 their watchlist toggles are and for the same reason.
 
+**The hero carries read-only status badges** (the Android top bar's `StatusBadges`, same order,
+glyphs and colours): `DetailHero` takes `watched` / `dropped` / `watchlisted` / `favorited`
+booleans and draws one small disc each in the info column's top-right corner — in the flow, never
+absolutely placed, so a long title cannot run under them. They are marks, not controls: the toggles
+above stay the only way to change the state. The hero derives nothing — each page passes what it
+already holds (show: `watched` is `status === 'watched'`, so a dropped show shows the dropped disc
+and no check; season: `seasonWatched` + `show_dropped`; episode: `watched` + `show_dropped`; the
+season and episode pages keep `DroppedNotice`, which carries the link back). The person page passes
+none.
+
 **A Lists hub shipped too**, on request: the nav's Watchlist and Favorites entries folded into one
 **"Lists"** entry (prefix-active, like Settings). `ListsPage.svelte` (route `video/lists`) renders
 one banner card per list from `GET /video/lists` — `ListSummary{key, movies, shows, backdrops}`,

@@ -16,16 +16,38 @@
    * episode page's shape. Everything else about the hero is identical, so it
    * is one prop rather than a second component.
    *
+   * The four booleans are the user's own state, shown as small discs in the
+   * hero's top-right corner — the Android app's top-bar StatusBadges, same
+   * order, icons and colours. They are status marks, not controls: the
+   * buttons that change them stay in the page's actions section. `watched` is
+   * whatever the page calls watched (a show: completed); the hero derives
+   * nothing.
+   *
    * @type {{
    *   title: string,
    *   poster: string | null,
    *   posterFull: string | null,
    *   wide?: boolean,
+   *   watched?: boolean,
+   *   dropped?: boolean,
+   *   watchlisted?: boolean,
+   *   favorited?: boolean,
    *   info: import('svelte').Snippet,
    *   desc: import('svelte').Snippet,
    * }}
    */
-  let { title, poster, posterFull, wide = false, info, desc } = $props()
+  let {
+    title,
+    poster,
+    posterFull,
+    wide = false,
+    watched = false,
+    dropped = false,
+    watchlisted = false,
+    favorited = false,
+    info,
+    desc,
+  } = $props()
 
   // The detail size when it exists, so the backdrop blur has pixels to work
   // with and the poster is not upscaled.
@@ -52,8 +74,51 @@
       {/if}
     </div>
 
-    <div class="hero-info">
-      {@render info()}
+    <div class="hero-head">
+      {#if watched || dropped || watchlisted || favorited}
+        <!-- In the info column's flow rather than absolutely placed, so a long
+             title can never run underneath them. Paths are the Android app's
+             DetailIcons glyphs. The img role sits on the glyph, so each li stays
+             a listitem of the list. -->
+        <ul class="hero-badges">
+          {#if watched}
+            <li class="badge watched" title="Watched">
+              <svg viewBox="0 0 24 24" role="img" aria-label="Watched">
+                <path d="M9.5 15.38 5.56 11.44 3.44 13.56 9.5 19.62 20.56 8.56 18.44 6.44z" />
+              </svg>
+            </li>
+          {/if}
+          {#if dropped}
+            <li class="badge dropped" title="Dropped">
+              <svg viewBox="0 0 24 24" role="img" aria-label="Dropped">
+                <path
+                  d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9A7.9 7.9 0 0 1 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1A7.9 7.9 0 0 1 20 12c0 4.42-3.58 8-8 8z"
+                />
+              </svg>
+            </li>
+          {/if}
+          {#if watchlisted}
+            <li class="badge watchlisted" title="On your watchlist">
+              <svg viewBox="0 0 24 24" role="img" aria-label="On your watchlist">
+                <path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z" />
+              </svg>
+            </li>
+          {/if}
+          {#if favorited}
+            <li class="badge favorited" title="In your favorites">
+              <svg viewBox="0 0 24 24" role="img" aria-label="In your favorites">
+                <path
+                  d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+                />
+              </svg>
+            </li>
+          {/if}
+        </ul>
+      {/if}
+
+      <div class="hero-info">
+        {@render info()}
+      </div>
     </div>
 
     <div class="hero-desc">
@@ -161,10 +226,65 @@
     letter-spacing: 0.05em;
   }
 
-  .hero-info {
+  /* The info column: status badges pinned to its top-right corner, the title
+     block pushed to its bottom edge (where it sat before the badges existed). */
+  .hero-head {
     grid-area: info;
     min-width: 0;
-    align-self: end;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .hero-info {
+    min-width: 0;
+    margin-top: auto;
+  }
+
+  .hero-badges {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Smaller than any button on purpose: a status dot, not a control. The
+     hairline edge keeps the disc's shape over bright or same-coloured art. */
+  .badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    border: 1px solid rgb(0 0 0 / 0.25);
+    color: #fff;
+  }
+
+  .badge svg {
+    width: 1rem;
+    height: 1rem;
+    fill: currentColor;
+  }
+
+  /* The Android app's WatchedItemColor, NeutralBadge, WatchlistItemColor and
+     HeartRed — the last two are also what the page's own toggles wear. */
+  .badge.watched {
+    background: var(--accent);
+  }
+
+  .badge.dropped {
+    background: rgb(0 0 0 / 0.6);
+  }
+
+  .badge.watchlisted {
+    background: var(--cta);
+  }
+
+  .badge.favorited {
+    background: #f2555a;
   }
 
   .hero-desc {
@@ -194,10 +314,6 @@
 
     .hero-poster.wide {
       width: clamp(360px, 38vw, 620px);
-    }
-
-    .hero-info {
-      align-self: end;
     }
 
     .hero-desc {

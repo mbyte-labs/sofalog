@@ -571,8 +571,8 @@
     gap: 0.5rem;
   }
 
-  /* The same --cta pill the pages' Mark As Watched wears: this is now where
-     that write is actually confirmed. */
+  /* The dialogs' --cta confirm pill (the pages' Mark As Watched wears
+     --accent): this is now where that write is actually confirmed. */
   .wl-save {
     flex: 1;
     padding: 0.6rem 1.2rem;

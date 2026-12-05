@@ -378,7 +378,13 @@
       </defs>
     </svg>
 
-    <DetailHero title={season.name} poster={season.poster} posterFull={season.poster_full}>
+    <DetailHero
+      title={season.name}
+      poster={season.poster}
+      posterFull={season.poster_full}
+      watched={seasonWatched}
+      dropped={season.show_dropped}
+    >
       {#snippet info()}
         <!-- The season belongs to its show; the way back up is part of the
              page's identity, so it sits above the title. -->

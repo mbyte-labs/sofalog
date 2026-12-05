@@ -300,7 +300,14 @@
       </defs>
     </svg>
 
-    <DetailHero wide title={title(details)} poster={episode.still} posterFull={episode.still_full}>
+    <DetailHero
+      wide
+      title={title(details)}
+      poster={episode.still}
+      posterFull={episode.still_full}
+      {watched}
+      dropped={details.show_dropped}
+    >
       {#snippet info()}
         <!-- The episode belongs to a season inside a show, and the way back up
              to either is part of the page's identity, so it sits above the

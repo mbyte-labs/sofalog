@@ -1,4 +1,4 @@
-# Up Next and its card action
+# Up Next and its read-only cards
 
 **The currently-watching home view ("Up Next") shipped too** — pulled forward from M2 on request,
 replacing the M0 dummy (`dummy.go` is gone; `listUpNext` in `upnext/store_upnext.go` is the real query).

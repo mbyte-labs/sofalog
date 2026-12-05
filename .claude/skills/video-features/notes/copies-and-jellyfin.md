@@ -24,7 +24,8 @@ season", no `aria-pressed` (the tiles toggle nothing), and a tap opens the same 
 shape: no confirm, just a link to the season page and a Close. That link is why an `actions` entry
 may carry an `href`, rendered as an anchor with the router action — the SPA has no programmatic
 navigation anywhere. `ChoiceDialog.svelte` is named for the general contract, not for copies: it
-serves a confirmation, that info panel, and the up-next card's fork. An entry's `secondary` flag —
+serves a confirmation, that info panel, and the show page's partly-covered-copy fork (the one
+caller that sets `secondary`). An entry's `secondary` flag —
 set by the **caller**, since only the caller knows which of its actions is the lesser one — outlines
 it instead of filling it, so a fork reads as a choice rather than two equal commands.
 

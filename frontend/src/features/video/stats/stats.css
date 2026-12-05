@@ -151,7 +151,7 @@
 }
 
 /* The "Rate" buttons of the unrated section: a filled pill on the hero, a
-   text button on the rows — the --cta the pages' tracking actions wear. */
+   text button on the rows — the --cta the dialogs' confirm buttons wear. */
 .stats .btn-rate {
   padding: 0.45rem 1rem;
   border: none;

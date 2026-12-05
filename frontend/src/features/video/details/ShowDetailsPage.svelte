@@ -611,7 +611,15 @@
       </defs>
     </svg>
 
-    <DetailHero title={show.title} poster={show.poster} posterFull={show.poster_full}>
+    <DetailHero
+      title={show.title}
+      poster={show.poster}
+      posterFull={show.poster_full}
+      {watched}
+      dropped={status === 'dropped'}
+      {watchlisted}
+      {favorited}
+    >
       {#snippet info()}
         <h1>{show.title}</h1>
         {#if show.created_by.length > 0}
@@ -918,10 +926,9 @@
                 {watched ? 'Log another watch' : 'Mark As Watched'}
               {/if}
             </button>
-            <!-- The other axis, never a status (D-011). Filled bookmark when
-                 listed, bookmark-with-a-plus when not. -->
+            <!-- The other axis, never a status (D-011). -->
             <button
-              class="icon-toggle"
+              class="icon-toggle bookmark"
               class:on={watchlisted}
               onclick={onToggleWatchlist}
               disabled={tracking}
@@ -929,20 +936,18 @@
               aria-label={watchlisted ? 'Remove from watchlist' : 'Add to watchlist'}
               title={watchlisted ? 'Remove from watchlist' : 'Add to watchlist'}
             >
+              <!-- The Android app's Material bookmark: filled when listed, outlined
+                   when not. -->
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                <path
-                  d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"
-                  fill={watchlisted ? 'currentColor' : 'none'}
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linejoin="round"
-                />
-                {#if !watchlisted}
+                {#if watchlisted}
                   <path
-                    d="M12 8v5M9.5 10.5h5"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
+                    fill="currentColor"
+                    d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"
+                  />
+                {:else}
+                  <path
+                    fill="currentColor"
+                    d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15-5-2.18L7 18V5h10v13z"
                   />
                 {/if}
               </svg>
@@ -950,7 +955,7 @@
             <!-- The third axis (D-030): a filled heart when favorited, an
                  outline when not. -->
             <button
-              class="icon-toggle"
+              class="icon-toggle heart"
               class:on={favorited}
               onclick={onToggleFavorite}
               disabled={tracking}

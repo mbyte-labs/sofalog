@@ -12,11 +12,13 @@
   --err: #e07a7a;
 
   /* Tints of --accent (same rgb triplet at lower alpha, plus a lightened
-     variant for small text on the dark background). Not new palette colors —
-     keep them in sync if --accent ever changes. */
+     variant for small text on the dark background and a darkened one for the
+     hover of a filled accent button). Not new palette colors — keep them in
+     sync if --accent ever changes. */
   --accent-tint: rgb(14 165 233 / 0.14);
   --accent-tint-strong: rgb(14 165 233 / 0.24);
   --accent-soft: #7dd0f5;
+  --accent-strong: #0284c7;
 
   /* Tints of --err, by the same rule: same rgb triplet at lower alpha. Used
      where red is a STATE rather than a failure — a dropped show's pill and its
@@ -39,9 +41,10 @@
   --badge-premiere: #3a9a5b;
   --badge-text: #fff;
 
-  /* The primary tracking action (Mark As Watched) — deliberately not --accent,
-     so the one button that writes to the library stands apart from navigation
-     chrome. Keep the pair in sync. */
+  /* The watchlist colour (the Android app's WatchlistItemColor: the bookmark
+     toggle and the hero's watchlisted badge) and the primary button of the
+     dialogs, settings and auth pages. The details pages' watch CTA wears
+     --accent instead. Keep the pair in sync. */
   --cta: #7c5cff;
   --cta-strong: #6b4ce6;
 

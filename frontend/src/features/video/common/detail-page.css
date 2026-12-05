@@ -269,7 +269,7 @@
   padding: 0.75rem 1.5rem;
   border: none;
   border-radius: 999px;
-  background: var(--cta);
+  background: var(--accent);
   color: #fff;
   font: inherit;
   font-size: 0.95rem;
@@ -281,8 +281,8 @@
 }
 
 .detail .watch-cta:hover:enabled {
-  background: var(--cta-strong);
-  box-shadow: 0 4px 14px rgb(124 92 255 / 0.35);
+  background: var(--accent-strong);
+  box-shadow: 0 4px 14px rgb(14 165 233 / 0.35);
 }
 
 .detail .watch-cta:focus-visible,
@@ -301,8 +301,8 @@
 
 .detail .watch-cta.done {
   background: transparent;
-  border: 1.5px solid var(--cta);
-  color: var(--cta);
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
   padding: calc(0.75rem - 1.5px) 1.5rem;
 }
 
@@ -340,6 +340,46 @@
    the filled glyph. */
 .detail .icon-toggle.on {
   background: var(--accent-tint-strong);
+}
+
+/* The watchlist bookmark wears --cta, the Android app's WatchlistItemColor
+   (its top bar's watchlist badge), like the heart below wears HeartRed. */
+.detail .icon-toggle.bookmark {
+  border-color: var(--cta);
+  color: var(--cta);
+}
+
+.detail .icon-toggle.bookmark:hover:enabled {
+  background: rgb(124 92 255 / 0.12);
+  box-shadow: 0 4px 14px rgb(124 92 255 / 0.3);
+}
+
+.detail .icon-toggle.bookmark.on {
+  background: rgb(124 92 255 / 0.18);
+}
+
+.detail .icon-toggle.bookmark:focus-visible {
+  outline-color: var(--cta);
+}
+
+/* The favorites heart wears the Android app's HeartRed rather than the accent,
+   so the two axes read apart at a glance on both clients. */
+.detail .icon-toggle.heart {
+  border-color: #f2555a;
+  color: #f2555a;
+}
+
+.detail .icon-toggle.heart:hover:enabled {
+  background: rgb(242 85 90 / 0.12);
+  box-shadow: 0 4px 14px rgb(242 85 90 / 0.3);
+}
+
+.detail .icon-toggle.heart.on {
+  background: rgb(242 85 90 / 0.18);
+}
+
+.detail .icon-toggle.heart:focus-visible {
+  outline-color: #f2555a;
 }
 
 /* ── Horizontal rows (cast, similar) ────────────────────────────────── */
