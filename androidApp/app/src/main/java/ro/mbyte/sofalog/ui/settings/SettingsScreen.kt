@@ -13,6 +13,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -20,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbLinkStatus
 import ro.mbyte.sofalog.ui.common.ActionCard
 import ro.mbyte.sofalog.ui.common.imdbRepository
+import ro.mbyte.sofalog.ui.common.serverLink
 import ro.mbyte.sofalog.ui.common.tmdbAccount
 import ro.mbyte.sofalog.ui.details.DetailScaffold
 import ro.mbyte.sofalog.ui.details.parts.DetailIcons
@@ -60,9 +64,10 @@ fun SettingsSectionTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Settings: the web app's sections, as far as they exist on a device. What needs a sofalog server
- * is listed and disabled until the app can be linked to one; Jellyfin is a server-side scan and
- * has no place here.
+ * Settings: the web app's sections, as far as they exist on a device. Log out is the Server page's
+ * unlink, offered here while linked. Users is not here: a device token is refused on every
+ * `/auth/` route (D-040), so the phone can never manage accounts; Jellyfin is a server-side scan
+ * and has no place here either.
  */
 @Composable
 fun SettingsScreen(
@@ -73,10 +78,16 @@ fun SettingsScreen(
     onTmdb: () -> Unit,
     onImdb: () -> Unit,
     onAccount: () -> Unit,
+    onServer: () -> Unit,
 ) {
+    val link = serverLink()
+    val server by link.status.collectAsStateWithLifecycle()
     val status by tmdbAccount().status.collectAsStateWithLifecycle(TmdbLinkStatus())
     val imdbKey by imdbRepository().hasKey.collectAsStateWithLifecycle(false)
-    SettingsPage("Settings", onMenu) {
+    // Unlinking from Log out says how it went here, as the Server page would.
+    val message by link.message.collectAsStateWithLifecycle()
+    var confirmUnlink by remember { mutableStateOf(false) }
+    SettingsPage("Settings", onMenu, message, { link.message.value = null }) {
         ActionCard(
             DetailIcons.Box,
             "Backup & Restore",
@@ -114,20 +125,24 @@ fun SettingsScreen(
             onAccount,
         )
         ActionCard(
-            DetailIcons.Person,
-            "Users",
-            "Add accounts, reset passwords, remove people.",
-            onClick = {},
-            enabled = false,
-            badge = "Needs a linked server",
+            DetailIcons.Server,
+            "Server",
+            "Link this phone to your own sofalog server by signing in on it in your browser.",
+            onServer,
+            badge = when {
+                !server.loaded -> null
+                server.linked -> "Linked"
+                server.awaiting -> "Waiting for the browser"
+                else -> "Not linked"
+            },
         )
         ActionCard(
             DetailIcons.Close,
             "Log out",
             "Remove this app's link to a sofalog server. What is on this device stays.",
-            onClick = {},
-            enabled = false,
-            badge = "Not linked to a server",
+            onClick = { confirmUnlink = true },
+            enabled = server.linked,
+            badge = if (server.loaded && !server.linked) "Not linked to a server" else null,
         )
         ActionCard(
             DetailIcons.Globe,
@@ -135,5 +150,9 @@ fun SettingsScreen(
             "The story behind sofalog, where your data lives, and where to find the community.",
             onAbout,
         )
+    }
+
+    if (confirmUnlink) {
+        UnlinkSheet(server.address.orEmpty()) { confirmUnlink = false }
     }
 }

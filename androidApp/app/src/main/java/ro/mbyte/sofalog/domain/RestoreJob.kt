@@ -38,6 +38,8 @@ data class RestoreReport(
     val skippedTotal: Int = 0,
     /** At most [RESTORE_SKIP_CAP] entries; [skippedTotal] always counts them all. */
     val skipped: List<RestoreSkip> = emptyList(),
+    /** Every skip counted by reason — the server's report has it; the device's own runs leave it empty. */
+    val skippedByReason: Map<String, Int> = emptyMap(),
 )
 
 fun RestoreReport.withSkips(more: List<RestoreSkip>): RestoreReport = copy(
@@ -102,6 +104,8 @@ private val SKIP_LABELS = mapOf(
     SKIP_EPISODE_NOT_FOUND to "Episode not in TMDB's listing",
     SKIP_UNKNOWN_COPY_KIND to "Unknown kind of copy",
     SKIP_SEASON_NOT_FOUND to "Season not in TMDB's listing",
+    SKIP_NOT_LISTED_YET to "Not in TMDB's listing yet",
+    SKIP_COPY_KIND_MANAGED to "Jellyfin copies come from the server's scan",
 )
 
 fun skipReasonLabel(reason: String): String = SKIP_LABELS[reason] ?: reason.replace('_', ' ')
@@ -129,6 +133,10 @@ private val SKIP_EXPLANATIONS = mapOf(
     SKIP_PROVIDER_UNAVAILABLE to "TMDB failed three times in a row, so the import stopped asking. $RERUN",
     SKIP_UNKNOWN_COPY_KIND to "The file names a format this version of sofalog doesn't know.",
     SKIP_SEASON_NOT_FOUND to "TMDB no longer lists this season for the show, so the copy has nothing to hang on.",
+    SKIP_NOT_LISTED_YET to
+        "It aired in the last day and TMDB hasn't given the server its listing yet. $RERUN",
+    SKIP_COPY_KIND_MANAGED to
+        "The server's Jellyfin scan decides which titles are in Jellyfin, so a copy set by hand is left out.",
 )
 
 /** The likely cause of a skip as a sentence, or null when the label says it all. */

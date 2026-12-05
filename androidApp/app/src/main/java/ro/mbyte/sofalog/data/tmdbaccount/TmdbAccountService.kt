@@ -61,6 +61,11 @@ data class TmdbLinkStatus(
     /** A link attempt is waiting for the approval on TMDB's page. */
     val awaitingApproval: Boolean = false,
     val pull: TmdbPullJob? = null,
+    /**
+     * The app is linked to a sofalog server: this link is kept but inert — nothing is queued or
+     * sent and no setup is offered — and the server mirrors to TMDB instead (D-040).
+     */
+    val serverLinked: Boolean = false,
 ) {
     val linked: Boolean get() = account != null
     val broken: Boolean get() = account?.brokenAt != null
@@ -69,7 +74,7 @@ data class TmdbLinkStatus(
     val pullInterrupted: Boolean get() = account != null && !account.setupDone && account.pullStartedAt != null && pull == null
 }
 
-enum class SetupResult { OK, NOT_LINKED, BROKEN, ALREADY_DONE, PULL_RUNNING }
+enum class SetupResult { OK, NOT_LINKED, BROKEN, ALREADY_DONE, PULL_RUNNING, SERVER_LINKED }
 
 /**
  * The user's own TMDB account on the device (D-029, D-036): the link, the one-time setup, and the
@@ -105,8 +110,9 @@ class TmdbAccountService(
     val returns: StateFlow<Int> = _returns
 
     val status: Flow<TmdbLinkStatus> =
-        combine(dao.observeAccount(), dao.observePending(), awaiting, pull) { account, pending, waiting, job ->
-            TmdbLinkStatus(tmdb.hasKey, account, pending, waiting, job)
+        combine(dao.observeAccount(), dao.observePending(), awaiting, pull, dao.observeServerLinked()) {
+                account, pending, waiting, job, serverLinked ->
+            TmdbLinkStatus(tmdb.hasKey, account, pending, waiting, job, serverLinked)
         }
 
     // ------------------------------------------------------------------ linking
@@ -262,6 +268,7 @@ class TmdbAccountService(
         if (account.brokenAt != null) return SetupResult.BROKEN
         if (account.setupDone) return SetupResult.ALREADY_DONE
         if (pullRun?.isActive == true) return SetupResult.PULL_RUNNING
+        if (dao.serverLinked()) return SetupResult.SERVER_LINKED
         val now = clock.read().now
         db.withTransaction {
             dao.setKinds(draft.ratings.sync, draft.watchlist.sync, draft.favorites.sync)
@@ -458,6 +465,9 @@ class TmdbAccountService(
      */
     suspend fun runBatch(): SyncReport {
         if (!tmdb.hasKey) return SyncReport()
+        // Linked to a sofalog server, the server mirrors; linking emptied this queue, and a row
+        // that raced in is not sent.
+        if (dao.serverLinked()) return SyncReport()
         val account = dao.account()?.takeIf { it.brokenAt == null } ?: return SyncReport()
         val session = store.read().session ?: return SyncReport()
         val rows = dao.due(clock.read().now, BATCH)

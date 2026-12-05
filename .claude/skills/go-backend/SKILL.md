@@ -183,7 +183,10 @@ domain condition themselves.
 | `ErrProviderUnavailable` | 503 | TMDB/Steam unreachable or key missing. **Only reachable from search, add, the live details views** (an untracked `tmdb_id`, D-015; any person view, D-027) **and the trending / discover lists** (D-034) — a read path over existing local data returning 503 means something violated the no-provider-on-render-path rule |
 | anything else | 500 | Log with the request id; never leak the message to the client |
 
-Wrap with `%w` so `errors.Is` works. Use `ErrNotFound` rather than `ErrForbidden` when a row exists
+Wrap with `%w` so `errors.Is` works. When a client must branch on one particular refusal without
+reading its message, wrap it in `httpx.WithCode("token_cap", err)`: the status still comes from the
+sentinel inside, only the envelope `code` is narrower. It is for a new refusal or a new route — never
+re-code an error an existing route already answers. Use `ErrNotFound` rather than `ErrForbidden` when a row exists
 but belongs to another user — do not confirm its existence.
 
 One error envelope, everywhere:
@@ -253,7 +256,7 @@ the naming convention is the boundary, and tests hit real SQLite (below).
 | `DEFAULT_TIMEZONE` | no (`UTC`) | IANA zone of every user who picked none (D-038). Unknown or `Local` → startup error |
 | `JELLYFIN_URL` / `JELLYFIN_API_KEY` | no | Both or neither (D-033). Absolute http(s) URL, trailing slash trimmed |
 | `JELLYFIN_SCAN_INTERVAL` | no (`6h`) | Refresh-interval syntax; `0` = "Scan now" only |
-| `OMDB_API_KEY` | no | IMDb scores through OMDb (D-042). Server-wide; the one key a client is ever handed, and only by `GET /video/sync/config` to a device token (D-040) |
+| `OMDB_API_KEY` | no | IMDb scores through OMDb (D-042). Server-wide; the one key a client is ever handed, and only by `GET /video/sync/omdb-key` to a device token (D-040) |
 | `STEAM_API_KEY` | no | Server-wide, admin config, never per user, never sent to the browser |
 | `OIDC_ISSUER` | no | Enables single sign-on with the two below. All three or none — a partial set is a startup error |
 | `OIDC_CLIENT_ID` | with issuer | |

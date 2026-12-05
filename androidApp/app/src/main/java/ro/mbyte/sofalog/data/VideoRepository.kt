@@ -24,6 +24,10 @@ import ro.mbyte.sofalog.data.db.ListRow
 import ro.mbyte.sofalog.data.db.EpisodeEntity
 import ro.mbyte.sofalog.data.db.MovieEntity
 import ro.mbyte.sofalog.data.db.RatingEntity
+import ro.mbyte.sofalog.data.db.SETTING_SERVER_LINKED
+import ro.mbyte.sofalog.data.db.SETTING_SERVER_CONFIG
+import ro.mbyte.sofalog.data.db.SETTING_SERVER_OMDB_ASKED
+import ro.mbyte.sofalog.data.db.SETTING_SERVER_ZONE_MODE
 import ro.mbyte.sofalog.data.db.SETTING_TIMEZONE
 import ro.mbyte.sofalog.data.db.SETTING_WATCH_REGION
 import ro.mbyte.sofalog.data.db.SYNC_DELETE
@@ -35,6 +39,8 @@ import ro.mbyte.sofalog.data.db.SYNC_WATCHLIST
 import ro.mbyte.sofalog.data.db.SeasonEntity
 import ro.mbyte.sofalog.data.db.SettingEntity
 import ro.mbyte.sofalog.data.db.enqueue
+import ro.mbyte.sofalog.data.db.EpisodeWatchAddress
+import ro.mbyte.sofalog.data.db.enqueueCommand
 import ro.mbyte.sofalog.data.db.ShowEntity
 import ro.mbyte.sofalog.data.db.ShowStateEntity
 import ro.mbyte.sofalog.data.db.StatsPlayRow
@@ -44,6 +50,7 @@ import ro.mbyte.sofalog.data.db.TARGET_MOVIE
 import ro.mbyte.sofalog.data.db.TARGET_SEASON
 import ro.mbyte.sofalog.data.db.TARGET_SHOW
 import ro.mbyte.sofalog.data.db.WatchEntity
+import ro.mbyte.sofalog.data.server.SnapshotWrites
 import ro.mbyte.sofalog.data.tmdb.Fetched
 import ro.mbyte.sofalog.data.tmdb.TmdbClient
 import ro.mbyte.sofalog.data.tmdb.TmdbException
@@ -83,6 +90,8 @@ import ro.mbyte.sofalog.domain.ListSummary
 import ro.mbyte.sofalog.domain.summarize
 import ro.mbyte.sofalog.domain.MovieGroup
 import ro.mbyte.sofalog.domain.BackupRows
+import ro.mbyte.sofalog.domain.SofalogBackup
+import ro.mbyte.sofalog.domain.buildBackup
 import ro.mbyte.sofalog.domain.RESTORE_COPY
 import ro.mbyte.sofalog.domain.RESTORE_HISTORY
 import ro.mbyte.sofalog.domain.RESTORE_RATING
@@ -93,6 +102,11 @@ import ro.mbyte.sofalog.domain.SKIP_SEASON_NOT_FOUND
 import ro.mbyte.sofalog.domain.ShowGroup
 import ro.mbyte.sofalog.domain.WATCH_REGION
 import ro.mbyte.sofalog.domain.WatchRegion
+import ro.mbyte.sofalog.domain.ServerConfig
+import ro.mbyte.sofalog.domain.ZoneMode
+import ro.mbyte.sofalog.domain.decodeServerConfig
+import ro.mbyte.sofalog.domain.serverRegionApplies
+import ro.mbyte.sofalog.domain.parseZoneMode
 import ro.mbyte.sofalog.domain.episodeSkipHint
 import ro.mbyte.sofalog.domain.resolveRegion
 import ro.mbyte.sofalog.domain.resolveZone
@@ -129,6 +143,10 @@ import ro.mbyte.sofalog.domain.parseEpisodeRuntime
 import ro.mbyte.sofalog.domain.parseVoteFacts
 import ro.mbyte.sofalog.domain.splitGenres
 import ro.mbyte.sofalog.domain.statsYear
+import ro.mbyte.sofalog.domain.SyncCommand
+import ro.mbyte.sofalog.domain.SyncCommands
+import ro.mbyte.sofalog.domain.SyncTarget
+import java.util.UUID
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -167,8 +185,41 @@ data class ShowUserState(
     val episodeRatings: Map<Long, Int> = emptyMap(),
 )
 
-/** The app's own settings as stored. [timeZone] null follows the device. */
-data class AppSettings(val timeZone: String? = null, val watchRegion: String = WATCH_REGION)
+/**
+ * The app's settings as stored. [timeZone] and [watchRegion] are the phone's own — [timeZone]
+ * null follows the device; while linked, the server's configuration may stand in for them
+ * (D-040): [effectiveZone] and [effectiveRegion] are what the app runs on.
+ */
+data class AppSettings(
+    val timeZone: String? = null,
+    val watchRegion: String = WATCH_REGION,
+    val linked: Boolean = false,
+    /** The first link's zone answer; null until it is given. */
+    val zoneMode: ZoneMode? = null,
+    /** The linked server's last good configuration read. */
+    val serverConfig: ServerConfig? = null,
+    /** The first link's OMDb question was answered. */
+    val omdbAsked: Boolean = false,
+) {
+    /** The zone the day is measured in; null follows the device. */
+    val effectiveZone: String? get() = ro.mbyte.sofalog.domain.effectiveZone(timeZone, linked, zoneMode, serverConfig?.timezone)
+    val effectiveRegion: String get() = ro.mbyte.sofalog.domain.effectiveRegion(watchRegion, linked, serverConfig?.watchRegion)
+
+    /** The zone is the server's: shown, not editable here. */
+    val followsServerZone: Boolean get() = linked && zoneMode == ZoneMode.SERVER && resolveZone(serverConfig?.timezone) != null
+
+    /** The country is the server's: shown, not editable here. */
+    val regionFromServer: Boolean get() = serverRegionApplies(linked, serverConfig?.watchRegion)
+
+    /** The server's scan owns the `jellyfin` copy kind: its tile is hidden and its writes refused. */
+    val jellyfinManaged: Boolean get() = ro.mbyte.sofalog.domain.jellyfinManaged(linked, serverConfig)
+
+    /** The copy kinds the user sets on this phone, in the page's order. */
+    val settableCopyKinds: List<CopyKind> get() = CopyKind.entries.filter { it != CopyKind.JELLYFIN || !jellyfinManaged }
+}
+
+/** The settings rows that belong to the server link rather than to the phone. */
+private val LINK_SETTINGS = setOf(SETTING_SERVER_CONFIG, SETTING_SERVER_ZONE_MODE, SETTING_SERVER_OMDB_ASKED)
 
 /** What one pulled entry did: whether it fetched a new title, and whether it wrote anything. */
 data class PullWrite(val materialised: Boolean, val created: Boolean, val episodeMissing: Boolean = false)
@@ -318,16 +369,30 @@ class VideoRepository(
     private val db: AppDatabase,
     private val tmdb: TmdbClient,
     private val clock: Clock,
-) : RestoreWrites, CatalogRefreshWrites {
+) : SnapshotWrites, CatalogRefreshWrites {
     private val dao = db.videoDao()
     private val settings = db.settingsDao()
     private val sync = db.tmdbSyncDao()
+    private val outbox = db.serverOutboxDao()
+    private val commands = SyncCommands { UUID.randomUUID().toString() }
 
     /**
      * Called after a write that may have queued something for TMDB has committed — never inside
      * its transaction. The TMDB account service hangs its worker's kick here.
      */
     var onSyncWrite: () -> Unit = {}
+
+    /**
+     * Called after a write that may have queued a command for the linked server has committed —
+     * never inside its transaction. The server sync hangs its push's kick here.
+     */
+    var onServerWrite: () -> Unit = {}
+
+    /** Both kicks, after a user's write has committed. */
+    private fun afterWrite() {
+        onSyncWrite()
+        onServerWrite()
+    }
 
     val hasTmdbKey: Boolean get() = tmdb.hasKey
 
@@ -341,25 +406,58 @@ class VideoRepository(
      */
     suspend fun loadSettings() = applySettings(settings.all().toSettings())
 
+    /**
+     * The settings as [loadSettings] last read them — at startup and after every change, the
+     * link's included. A page's first frame starts from this, so it never draws a value the stored
+     * rows' flow would take back a frame later.
+     */
+    @Volatile var loadedSettings: AppSettings = AppSettings()
+        private set
+
     // ------------------------------------------------------------------ delete data
 
     /**
      * Empties the video library — history, ratings, watchlist, favorites, dropped shows, copies
      * and the stored titles. The settings and the TMDB link stay; what was still waiting to be
-     * sent to TMDB is dropped with it, and nothing on TMDB is touched.
+     * sent to TMDB is dropped with it, and nothing on TMDB is touched. While linked, the server's
+     * snapshot revision is forgotten with it: the server's state did not change, so the next pull
+     * would otherwise be answered "nothing changed" and the phone would stay empty.
      */
     suspend fun deleteLibrary() = db.withTransaction {
         sync.deleteAllSync()
         dao.deleteLibrary()
+        outbox.clearRevision()
     }
 
     /**
      * Back to a first launch: every table, then the zone and country the app holds in memory.
-     * The TMDB link's secret lives outside the database; the caller unlinks first.
+     * The TMDB link's secret lives outside the database; the caller unlinks first. The server link
+     * is not this action's to end: its shadow row is put back, so a write made next still queues,
+     * and so are the commands still waiting to be pushed — writes already made reach the server.
+     * So are the link's configuration and the first link's answers: they are the link's, not the
+     * phone's, and the zone and the country they decide keep holding.
      */
     suspend fun deleteEverything() {
+        val stored = settings.all()
+        val serverLinkedSince = stored.firstOrNull { it.name == SETTING_SERVER_LINKED }?.value
+        val pending = if (serverLinkedSince != null) outbox.queue() else emptyList()
+        // An upload in flight stays followed: the commands it covers keep their seq, and are held back on its account.
+        val upload = if (serverLinkedSince != null) outbox.upload() else null
+        // So does a restore running on the server: its end is still followed by a pull.
+        val serverRestore = if (serverLinkedSince != null) outbox.restore() else null
+        val linkRows = if (serverLinkedSince != null) stored.filter { it.name in LINK_SETTINGS } else emptyList()
         withContext(Dispatchers.IO) { db.clearAllTables() }
+        if (serverLinkedSince != null) {
+            db.withTransaction {
+                settings.set(SettingEntity(SETTING_SERVER_LINKED, serverLinkedSince))
+                pending.forEach { outbox.insert(it) }
+                upload?.let { outbox.setUpload(it) }
+                serverRestore?.let { outbox.setRestore(it) }
+                linkRows.forEach { settings.set(it) }
+            }
+        }
         loadSettings()
+        if (pending.isNotEmpty()) onServerWrite()
     }
 
     /** [name] null follows the device's zone again. An unknown zone is refused. */
@@ -381,9 +479,29 @@ class VideoRepository(
         loadSettings()
     }
 
+    /**
+     * The first link's zone answer (D-040). Refused while not linked: the answer belongs to a link,
+     * and is cleared with it.
+     */
+    suspend fun setServerZoneMode(mode: ZoneMode) {
+        val written = db.withTransaction {
+            if (!outbox.linked()) return@withTransaction false
+            outbox.setZoneMode(mode.stored)
+            true
+        }
+        check(written) { "not linked" }
+        loadSettings()
+    }
+
+    /** The first link's OMDb question was answered, whichever way; a no-op while not linked. */
+    suspend fun markServerOmdbAsked() = db.withTransaction {
+        if (outbox.linked()) outbox.setOmdbAsked(clock.read().now)
+    }
+
     private fun applySettings(value: AppSettings) {
-        UserZone.set(value.timeZone)
-        WatchRegion.current = value.watchRegion
+        loadedSettings = value
+        UserZone.set(value.effectiveZone)
+        WatchRegion.current = value.effectiveRegion
     }
 
     private fun List<SettingEntity>.toSettings(): AppSettings {
@@ -391,6 +509,10 @@ class VideoRepository(
         return AppSettings(
             timeZone = byName[SETTING_TIMEZONE]?.takeIf { resolveZone(it) != null },
             watchRegion = resolveRegion(byName[SETTING_WATCH_REGION]),
+            linked = SETTING_SERVER_LINKED in byName,
+            zoneMode = parseZoneMode(byName[SETTING_SERVER_ZONE_MODE]),
+            serverConfig = decodeServerConfig(byName[SETTING_SERVER_CONFIG]),
+            omdbAsked = SETTING_SERVER_OMDB_ASKED in byName,
         )
     }
 
@@ -402,6 +524,26 @@ class VideoRepository(
         kind: String, type: String, tmdbId: Long, op: String, rating: Int?, now: String,
         season: Int = 0, episode: Int = 0, force: Boolean = false,
     ) = sync.enqueue(kind, type, tmdbId, season, episode, op, rating, now, force)
+
+    /**
+     * Queues one command for the linked server (D-040). Must run inside the local write's
+     * transaction; queues nothing while the app is not linked. A user's write only — an import
+     * and a snapshot never send commands.
+     */
+    private suspend fun send(command: SyncCommand, now: String) = outbox.enqueueCommand(command, now)
+
+    /**
+     * A copy write of a kind the linked server's Jellyfin scan owns (D-033) does nothing: checked
+     * before anything is tracked, as the server refuses it before it looks the title up. The tile
+     * is hidden ([AppSettings.settableCopyKinds]), so this only catches a tap the page had not yet
+     * redrawn away.
+     */
+    private suspend fun copyKindManaged(kind: CopyKind): Boolean =
+        kind == CopyKind.JELLYFIN && settings.all().toSettings().jellyfinManaged
+
+    private fun EpisodeEntity.target(showTmdbId: Long) = SyncTarget.Episode(showTmdbId, seasonNumber, episodeNumber, tmdbId)
+
+    private fun EpisodeWatchAddress.target(showTmdbId: Long) = SyncTarget.Episode(showTmdbId, seasonNumber, episodeNumber, episodeTmdbId)
 
     // ------------------------------------------------------------------ search
 
@@ -572,12 +714,14 @@ class VideoRepository(
         db.withTransaction {
             val movieId = ensure(reading.now)
             dao.insertWatch(WatchEntity(targetType = TARGET_MOVIE, targetId = movieId, watchedAt = at))
+            send(commands.watch(SyncTarget.Movie(tmdbId), at), reading.now)
             rating?.let {
                 dao.upsertRating(RatingEntity(TARGET_MOVIE, movieId, it, reading.now))
                 mirror(SYNC_RATING, TARGET_MOVIE, tmdbId, SYNC_SET, it, reading.now)
+                send(commands.rate(SyncTarget.Movie(tmdbId), it, reading.now), reading.now)
             }
         }
-        onSyncWrite()
+        afterWrite()
     }
 
     /** Sets or — with null — clears the rating. Rating is a tracking action; clearing is not. */
@@ -587,11 +731,13 @@ class VideoRepository(
             removeFromMovie(tmdbId) { id, now ->
                 dao.deleteRating(TARGET_MOVIE, id)
                 mirror(SYNC_RATING, TARGET_MOVIE, tmdbId, SYNC_DELETE, null, now)
+                send(commands.unrate(SyncTarget.Movie(tmdbId)), now)
             }
         } else {
             addToMovie(tmdbId) { id, now ->
                 dao.upsertRating(RatingEntity(TARGET_MOVIE, id, rating, now))
                 mirror(SYNC_RATING, TARGET_MOVIE, tmdbId, SYNC_SET, rating, now)
+                send(commands.rate(SyncTarget.Movie(tmdbId), rating, now), now)
             }
         }
     }
@@ -600,11 +746,13 @@ class VideoRepository(
         addToMovie(tmdbId) { id, now ->
             dao.insertWatchlist(WatchlistEntity(TARGET_MOVIE, id, now))
             mirror(SYNC_WATCHLIST, TARGET_MOVIE, tmdbId, SYNC_SET, null, now)
+            send(commands.watchlist(SyncTarget.Movie(tmdbId), true, now), now)
         }
     } else {
         removeFromMovie(tmdbId) { id, now ->
             dao.deleteWatchlist(TARGET_MOVIE, id)
             mirror(SYNC_WATCHLIST, TARGET_MOVIE, tmdbId, SYNC_DELETE, null, now)
+            send(commands.watchlist(SyncTarget.Movie(tmdbId), false, now), now)
         }
     }
 
@@ -612,32 +760,40 @@ class VideoRepository(
         addToMovie(tmdbId) { id, now ->
             dao.insertFavorite(FavoriteEntity(TARGET_MOVIE, id, now))
             mirror(SYNC_FAVORITE, TARGET_MOVIE, tmdbId, SYNC_SET, null, now)
+            send(commands.favorite(SyncTarget.Movie(tmdbId), true, now), now)
         }
     } else {
         removeFromMovie(tmdbId) { id, now ->
             dao.deleteFavorite(TARGET_MOVIE, id)
             mirror(SYNC_FAVORITE, TARGET_MOVIE, tmdbId, SYNC_DELETE, null, now)
+            send(commands.favorite(SyncTarget.Movie(tmdbId), false, now), now)
         }
     }
 
-    suspend fun setMovieCopy(tmdbId: Long, kind: CopyKind, owned: Boolean) = if (owned) {
-        addToMovie(tmdbId) { id, now -> dao.insertCopy(CopyEntity(TARGET_MOVIE, id, kind.value, now)) }
+    suspend fun setMovieCopy(tmdbId: Long, kind: CopyKind, owned: Boolean) = if (copyKindManaged(kind)) Unit else if (owned) {
+        addToMovie(tmdbId) { id, now ->
+            dao.insertCopy(CopyEntity(TARGET_MOVIE, id, kind.value, now))
+            send(commands.copy(SyncTarget.Movie(tmdbId), kind.value, true, now), now)
+        }
     } else {
-        removeFromMovie(tmdbId) { id, _ -> dao.deleteCopy(TARGET_MOVIE, id, kind.value) }
+        removeFromMovie(tmdbId) { id, now ->
+            dao.deleteCopy(TARGET_MOVIE, id, kind.value)
+            send(commands.copy(SyncTarget.Movie(tmdbId), kind.value, false, now), now)
+        }
     }
 
     private suspend fun addToMovie(tmdbId: Long, write: suspend (movieId: Long, now: String) -> Unit) {
         val ensure = movieGate(tmdbId)
         val now = clock.read().now
         db.withTransaction { write(ensure(now), now) }
-        onSyncWrite()
+        afterWrite()
     }
 
     /** A removal never fetches: an untracked movie has nothing to remove. The catalog row stays. */
     private suspend fun removeFromMovie(tmdbId: Long, write: suspend (movieId: Long, now: String) -> Unit) {
         val now = clock.read().now
         db.withTransaction { dao.movieByTmdbId(tmdbId)?.let { write(it.id, now) } }
-        onSyncWrite()
+        afterWrite()
     }
 
     /**
@@ -767,11 +923,13 @@ class VideoRepository(
             removeFromShow(tmdbId) { id, now ->
                 dao.deleteRating(TARGET_SHOW, id)
                 mirror(SYNC_RATING, TARGET_SHOW, tmdbId, SYNC_DELETE, null, now)
+                send(commands.unrate(SyncTarget.Show(tmdbId)), now)
             }
         } else {
             addToShow(tmdbId) { id, now ->
                 dao.upsertRating(RatingEntity(TARGET_SHOW, id, rating, now))
                 mirror(SYNC_RATING, TARGET_SHOW, tmdbId, SYNC_SET, rating, now)
+                send(commands.rate(SyncTarget.Show(tmdbId), rating, now), now)
             }
         }
     }
@@ -787,6 +945,7 @@ class VideoRepository(
                 dao.episodeByKey(id, seasonNumber, number)?.let {
                     dao.deleteRating(TARGET_EPISODE, it.id)
                     mirror(SYNC_RATING, TARGET_EPISODE, showTmdbId, SYNC_DELETE, null, now, seasonNumber, number)
+                    send(commands.unrate(it.target(showTmdbId)), now)
                 }
             }
         } else {
@@ -795,6 +954,7 @@ class VideoRepository(
                     ?: throw NoSuchElementException("episode $seasonNumber x $number")
                 dao.upsertRating(RatingEntity(TARGET_EPISODE, episode.id, rating, now))
                 mirror(SYNC_RATING, TARGET_EPISODE, showTmdbId, SYNC_SET, rating, now, seasonNumber, number)
+                send(commands.rate(episode.target(showTmdbId), rating, now), now)
             }
         }
     }
@@ -803,11 +963,13 @@ class VideoRepository(
         addToShow(tmdbId) { id, now ->
             dao.insertWatchlist(WatchlistEntity(TARGET_SHOW, id, now))
             mirror(SYNC_WATCHLIST, TARGET_SHOW, tmdbId, SYNC_SET, null, now)
+            send(commands.watchlist(SyncTarget.Show(tmdbId), true, now), now)
         }
     } else {
         removeFromShow(tmdbId) { id, now ->
             dao.deleteWatchlist(TARGET_SHOW, id)
             mirror(SYNC_WATCHLIST, TARGET_SHOW, tmdbId, SYNC_DELETE, null, now)
+            send(commands.watchlist(SyncTarget.Show(tmdbId), false, now), now)
         }
     }
 
@@ -815,11 +977,13 @@ class VideoRepository(
         addToShow(tmdbId) { id, now ->
             dao.insertFavorite(FavoriteEntity(TARGET_SHOW, id, now))
             mirror(SYNC_FAVORITE, TARGET_SHOW, tmdbId, SYNC_SET, null, now)
+            send(commands.favorite(SyncTarget.Show(tmdbId), true, now), now)
         }
     } else {
         removeFromShow(tmdbId) { id, now ->
             dao.deleteFavorite(TARGET_SHOW, id)
             mirror(SYNC_FAVORITE, TARGET_SHOW, tmdbId, SYNC_DELETE, null, now)
+            send(commands.favorite(SyncTarget.Show(tmdbId), false, now), now)
         }
     }
 
@@ -827,15 +991,21 @@ class VideoRepository(
      * The show-wide copy action: a fan-out over every NON-SPECIAL season, since a show is never
      * itself owned. Specials are managed from their own season.
      */
-    suspend fun setShowCopy(tmdbId: Long, kind: CopyKind, owned: Boolean) = if (owned) {
+    suspend fun setShowCopy(tmdbId: Long, kind: CopyKind, owned: Boolean) = if (copyKindManaged(kind)) Unit else if (owned) {
         addToShow(tmdbId) { id, now ->
-            dao.seasons(id).filter { it.seasonNumber > 0 }
-                .forEach { dao.insertCopy(CopyEntity(TARGET_SEASON, it.id, kind.value, now)) }
+            // The server takes no show-wide copy: it would fan out over the seasons IT holds. The
+            // rows written here go as one command per season (D-040).
+            dao.seasons(id).filter { it.seasonNumber > 0 }.forEach {
+                dao.insertCopy(CopyEntity(TARGET_SEASON, it.id, kind.value, now))
+                send(commands.copy(SyncTarget.Season(tmdbId, it.seasonNumber), kind.value, true, now), now)
+            }
         }
     } else {
-        removeFromShow(tmdbId) { id, _ ->
-            dao.seasons(id).filter { it.seasonNumber > 0 }
-                .forEach { dao.deleteCopy(TARGET_SEASON, it.id, kind.value) }
+        removeFromShow(tmdbId) { id, now ->
+            dao.seasons(id).filter { it.seasonNumber > 0 }.forEach {
+                dao.deleteCopy(TARGET_SEASON, it.id, kind.value)
+                send(commands.copy(SyncTarget.Season(tmdbId, it.seasonNumber), kind.value, false, now), now)
+            }
         }
     }
 
@@ -844,14 +1014,14 @@ class VideoRepository(
         val showId = trackShow(tmdbId)
         val now = clock.read().now
         db.withTransaction { write(showId, now) }
-        onSyncWrite()
+        afterWrite()
     }
 
     /** A removal never fetches: an untracked show has nothing to remove. The catalog rows stay. */
     private suspend fun removeFromShow(tmdbId: Long, write: suspend (showId: Long, now: String) -> Unit) {
         val now = clock.read().now
         db.withTransaction { dao.showByTmdbId(tmdbId)?.let { write(it.id, now) } }
-        onSyncWrite()
+        afterWrite()
     }
 
     /**
@@ -869,11 +1039,14 @@ class VideoRepository(
             val isDropped = state.status == ShowStatus.DROPPED.value
             if (dropped && !isDropped) {
                 dao.updateShowStateStatus(show.id, ShowStatus.DROPPED.value, reading.now)
+                send(commands.drop(tmdbId, true, reading.now), reading.now)
             } else if (!dropped && isDropped) {
                 dao.updateShowStateStatus(show.id, ShowStatus.WATCHING.value, reading.now)
                 recompute(show.id, reading)
+                send(commands.drop(tmdbId, false, reading.now), reading.now)
             }
         }
+        afterWrite()
     }
 
     /**
@@ -967,16 +1140,19 @@ class VideoRepository(
      * One season's copy (D-021) — Specials included, which the show-wide action leaves out.
      * Adding is a tracking action; removing never fetches.
      */
-    suspend fun setSeasonCopy(tmdbId: Long, seasonNumber: Int, kind: CopyKind, owned: Boolean) = if (owned) {
+    suspend fun setSeasonCopy(tmdbId: Long, seasonNumber: Int, kind: CopyKind, owned: Boolean) = if (copyKindManaged(kind)) Unit else if (owned) {
         addToShow(tmdbId) { id, now ->
             val season = dao.seasons(id).firstOrNull { it.seasonNumber == seasonNumber }
                 ?: throw NoSuchElementException("season $seasonNumber")
             dao.insertCopy(CopyEntity(TARGET_SEASON, season.id, kind.value, now))
+            send(commands.copy(SyncTarget.Season(tmdbId, seasonNumber), kind.value, true, now), now)
         }
     } else {
-        removeFromShow(tmdbId) { id, _ ->
-            dao.seasons(id).firstOrNull { it.seasonNumber == seasonNumber }
-                ?.let { dao.deleteCopy(TARGET_SEASON, it.id, kind.value) }
+        removeFromShow(tmdbId) { id, now ->
+            dao.seasons(id).firstOrNull { it.seasonNumber == seasonNumber }?.let {
+                dao.deleteCopy(TARGET_SEASON, it.id, kind.value)
+                send(commands.copy(SyncTarget.Season(tmdbId, seasonNumber), kind.value, false, now), now)
+            }
         }
     }
 
@@ -1035,13 +1211,15 @@ class VideoRepository(
             val episode = dao.episodeByKey(showId, season, number)
                 ?: throw NoSuchElementException("episode S${season}E$number")
             dao.insertWatch(WatchEntity(targetType = TARGET_EPISODE, targetId = episode.id, watchedAt = at))
+            send(commands.watch(episode.target(showTmdbId), at), reading.now)
             rating?.let {
                 dao.upsertRating(RatingEntity(TARGET_EPISODE, episode.id, it, reading.now))
                 mirror(SYNC_RATING, TARGET_EPISODE, showTmdbId, SYNC_SET, it, reading.now, season, number)
+                send(commands.rate(episode.target(showTmdbId), it, reading.now), reading.now)
             }
             recompute(showId, reading)
         }
-        onSyncWrite()
+        afterWrite()
     }
 
     /**
@@ -1070,7 +1248,7 @@ class VideoRepository(
         }
         require(picked == null || !picked.isAfter(now)) { "watched_at is in the future" }
         val zone = UserZone.current
-        return db.withTransaction {
+        val marked = db.withTransaction {
             val watched = dao.watchedEpisodeIds(showId).toSet()
             val premieres = dao.seasons(showId).associate { it.seasonNumber to it.airDate }
             val targets = dao.episodes(showId).filter {
@@ -1083,9 +1261,16 @@ class VideoRepository(
                 WatchEntity(targetType = TARGET_EPISODE, targetId = it.id, watchedAt = at)
             }
             dao.insertWatches(watches)
+            // A bulk mark is not a command: the server would judge "every aired episode" by its own
+            // catalog and its own today. It is sent as the rows written here, each with its instant.
+            targets.zip(watches).forEach { (episode, watch) ->
+                send(commands.watch(episode.target(showTmdbId), watch.watchedAt), reading.now)
+            }
             recompute(showId, reading)
             targets.size
         }
+        afterWrite()
+        return marked
     }
 
     /** Removes one watch entry and recomputes in the same transaction, as marking does. */
@@ -1095,9 +1280,19 @@ class VideoRepository(
             val watch = dao.watchById(watchId) ?: return@withTransaction
             dao.deleteWatch(watchId)
             if (watch.targetType == TARGET_EPISODE) {
-                dao.episodeById(watch.targetId)?.let { recompute(it.showId, reading) }
+                dao.episodeById(watch.targetId)?.let { episode ->
+                    recompute(episode.showId, reading)
+                    dao.showById(episode.showId)?.let {
+                        send(commands.watchDelete(episode.target(it.tmdbId), watch.watchedAt), reading.now)
+                    }
+                }
+            } else {
+                dao.movieById(watch.targetId)?.let {
+                    send(commands.watchDelete(SyncTarget.Movie(it.tmdbId), watch.watchedAt), reading.now)
+                }
             }
         }
+        afterWrite()
     }
 
     /*
@@ -1106,34 +1301,65 @@ class VideoRepository(
      * catalog rows stay. A movie has no stored state, so its removal has nothing to recompute.
      */
 
+    /*
+     * The server has no "remove every watch of" command: each removed entry is one watchDelete,
+     * naming its instant, so both logs lose the same rows. They are read before the delete.
+     */
+
     suspend fun removeMovieFromHistory(movieId: Long) {
-        db.withTransaction { dao.deleteTargetWatches(TARGET_MOVIE, movieId) }
+        val now = clock.read().now
+        db.withTransaction {
+            val removed = dao.targetWatches(TARGET_MOVIE, movieId)
+            dao.deleteTargetWatches(TARGET_MOVIE, movieId)
+            dao.movieById(movieId)?.let { movie ->
+                removed.forEach { send(commands.watchDelete(SyncTarget.Movie(movie.tmdbId), it.watchedAt), now) }
+            }
+        }
+        afterWrite()
     }
 
     suspend fun removeEpisodeFromHistory(episodeId: Long) {
         val reading = clock.read()
         db.withTransaction {
+            val removed = dao.targetWatches(TARGET_EPISODE, episodeId)
             dao.deleteTargetWatches(TARGET_EPISODE, episodeId)
-            dao.episodeById(episodeId)?.let { recompute(it.showId, reading) }
+            dao.episodeById(episodeId)?.let { episode ->
+                recompute(episode.showId, reading)
+                dao.showById(episode.showId)?.let { show ->
+                    removed.forEach { send(commands.watchDelete(episode.target(show.tmdbId), it.watchedAt), reading.now) }
+                }
+            }
         }
+        afterWrite()
     }
 
     /** Every watch of every episode of one season of the show. */
     suspend fun removeSeasonFromHistory(showId: Long, season: Int) {
         val reading = clock.read()
         db.withTransaction {
+            val removed = dao.episodeWatchAddresses(showId, season)
             dao.deleteSeasonWatches(showId, season)
             recompute(showId, reading)
+            sendWatchDeletes(showId, removed, reading.now)
         }
+        afterWrite()
     }
 
     /** Every episode watch of the show, specials included. */
     suspend fun removeShowFromHistory(showId: Long) {
         val reading = clock.read()
         db.withTransaction {
+            val removed = dao.episodeWatchAddresses(showId, season = null)
             dao.deleteShowWatches(showId)
             recompute(showId, reading)
+            sendWatchDeletes(showId, removed, reading.now)
         }
+        afterWrite()
+    }
+
+    private suspend fun sendWatchDeletes(showId: Long, removed: List<EpisodeWatchAddress>, now: String) {
+        val show = dao.showById(showId) ?: return
+        removed.forEach { send(commands.watchDelete(it.target(show.tmdbId), it.watchedAt), now) }
     }
 
     /** The single writer of `user_show_states` (D-010). Must run inside a transaction. */
@@ -1642,6 +1868,32 @@ class VideoRepository(
             seasonCopies = dao.backupSeasonCopies(),
         )
     }
+
+    // ------------------------------------------------------------------ the server's snapshot (D-040)
+
+    /** The device's user state in the snapshot's shape — the backup file's fold, read in one transaction. */
+    override suspend fun localLibrary(): SofalogBackup = buildBackup(backupRows(), exportedAt = clock.read().now, appVersion = null)
+
+    /**
+     * The seasons a snapshot group names an entry of that this show's catalog cannot place: an
+     * episode neither its TMDB id nor its position finds, or a season copy on a season not held.
+     */
+    override suspend fun unresolvedSeasons(showId: Long, group: ShowGroup): Set<Int> {
+        val resolver = EpisodeResolver(dao.episodeKeys(showId).map { EpisodeKey(it.id, it.seasonNumber, it.episodeNumber, it.tmdbId) })
+        val missing = mutableSetOf<Int>()
+        group.watches.forEach { if (resolver.resolve(it.tmdbId, it.season, it.episode) == null) missing += it.season }
+        group.episodeRatings.forEach { if (resolver.resolve(it.tmdbId, it.season, it.episode) == null) missing += it.season }
+        if (group.seasonCopies.isNotEmpty()) {
+            val held = dao.seasons(showId).map { it.seasonNumber }.toSet()
+            group.seasonCopies.forEach { if (it.season !in held) missing += it.season }
+        }
+        return missing
+    }
+
+    /** The show's refresh with [seasons] re-fetched whether open or not: a season the server has and the device lacks. */
+    override suspend fun refreshShowSeasons(tmdbId: Long, seasons: Set<Int>) = refreshShow(tmdbId, alsoSeasons = seasons)
+
+    override suspend fun <T> inTransaction(block: suspend () -> T): T = db.withTransaction(block)
 
     /** A skip's title, read locally at the end of a run; null when the title is not held. */
     override suspend fun restoreTitle(movie: Boolean, tmdbId: Long): String? =

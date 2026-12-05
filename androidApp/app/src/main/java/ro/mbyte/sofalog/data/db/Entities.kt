@@ -187,6 +187,68 @@ const val SETTING_TIMEZONE = "timezone"
 const val SETTING_WATCH_REGION = "watch_region"
 
 /**
+ * Present while the app is linked to a sofalog server (D-040), holding the instant it linked. The
+ * link itself — address and token — lives outside the database (`ServerLinkStore`); this row is
+ * its shadow inside it, so the guards that must hold in the same transaction as a write are SQL:
+ * a write queues a server command only while it is here, and the device's own TMDB outbox takes
+ * nothing while it is (the server mirrors in that mode). The value is the literal below in every
+ * query that reads it.
+ */
+const val SETTING_SERVER_LINKED = "server_linked"
+
+/**
+ * The snapshot revision the app last finished applying (D-040), sent back as `?revision=` so an
+ * unchanged state answers with no body. Written only once a whole snapshot has been applied;
+ * cleared with the link. Spelled out in `ServerOutboxDao`'s queries.
+ */
+const val SETTING_SERVER_REVISION = "server_snapshot_revision"
+
+/**
+ * Present once the link's first pull may run, holding when that was settled. A pull replaces the
+ * phone's user state, so until the first link's choice is made — the phone's library was empty,
+ * or the user chose to take the server's — no snapshot is applied. Cleared with the link.
+ */
+const val SETTING_SERVER_FIRST_PULL = "server_first_pull"
+
+/**
+ * Present while the first link's upload is unsettled (D-040): the phone's library was, or is
+ * being, sent to the server's backup importer. Its value is a `PendingUpload` — whether the
+ * server took the file, and until it did, which queued commands the file covers (the push holds
+ * them back, since the file already carries their effect). While it is here no snapshot is
+ * pulled. Cleared with the link, and once the job's report is read.
+ */
+const val SETTING_SERVER_UPLOAD = "server_upload"
+
+/**
+ * Present while a restore sent to the server while linked (D-040) has not been followed to its
+ * end: a Ticket Box export or the app's backup file, posted to that kind's importer. Its value is
+ * a `PendingServerRestore` — the kind, the job seen before the POST, and whether the server took
+ * the file. While it is here no snapshot is pulled; the job's end is followed by one. Cleared
+ * with the link, and once the job has ended.
+ */
+const val SETTING_SERVER_RESTORE = "server_restore"
+
+/**
+ * The linked server's last good configuration read (D-040), as its JSON: kept so the zone and the
+ * country it decides still hold away from the server, where the phone spends much of its time.
+ * Written by each read on the foreground; cleared with the link.
+ */
+const val SETTING_SERVER_CONFIG = "server_config"
+
+/**
+ * The first link's zone answer (D-040), a `ZoneMode`: follow the server's zone for this user, or
+ * keep the phone's own setting. Absent until answered, when the phone's own applies. Cleared with
+ * the link, so a new link asks again.
+ */
+const val SETTING_SERVER_ZONE_MODE = "server_zone_mode"
+
+/**
+ * Present once the first link's OMDb question was answered (D-040) — whichever way. Settings →
+ * IMDb ratings still offers the server's key after a "not now". Cleared with the link.
+ */
+const val SETTING_SERVER_OMDB_ASKED = "server_omdb_asked"
+
+/**
  * IMDb scores fetched from OMDb with the user's own key (SPEC D-041): a cache, one row per title
  * looked up. [lookup] is a movie's or a show's IMDb id, or `<show id>/<season>/<episode>`. A row
  * with no rating is IMDb having none — kept so it is not asked for again on every view. Catalog
@@ -252,3 +314,22 @@ const val SYNC_WATCHLIST = "watchlist"
 const val SYNC_FAVORITE = "favorite"
 const val SYNC_SET = "set"
 const val SYNC_DELETE = "delete"
+
+/**
+ * The linked protocol's outbox (D-040): every write the app makes while linked, as the command
+ * the server replays, in the order it was made. [body] is the command exactly as it goes on the
+ * wire, fixed when it was queued; [titleShow] + [tmdbId] are its title, what a retry holds back.
+ * A row leaves when the server settles it — applied, already applied or refused — and stays for a
+ * retry or a type the server does not know yet. [lastReason] is why it is still here, for the
+ * Server screen; never a message, which the server writes for a refusal only.
+ */
+@Entity(tableName = "user_server_outbox", indices = [Index(value = ["command_id"], unique = true)])
+data class ServerOutboxEntity(
+    @PrimaryKey(autoGenerate = true) val seq: Long = 0,
+    @ColumnInfo(name = "command_id") val commandId: String,
+    @ColumnInfo(name = "title_show") val titleShow: Boolean,
+    @ColumnInfo(name = "tmdb_id") val tmdbId: Long,
+    val body: String,
+    @ColumnInfo(name = "queued_at") val queuedAt: String,
+    @ColumnInfo(name = "last_reason") val lastReason: String? = null,
+)

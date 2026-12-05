@@ -54,6 +54,12 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	// an API token 403, and this is the one thing a token may do to a token —
 	// end itself (D-040).
 	mux.HandleFunc("DELETE /api/v1/token", h.deleteOwnToken)
+	// Browser pairing (D-040): the approval page's Allow, under the account
+	// prefix and so session only; and the app's redemption of the code, which
+	// it makes before it holds any credential — hence public, and outside
+	// /api/v1/auth/ beside the self-revoke.
+	mux.HandleFunc("POST /api/v1/auth/device-pairings", h.postDevicePairing)
+	mux.HandleFunc("POST /api/v1/token", h.postRedeemPairing)
 
 	// Browser-navigation endpoints: these answer with redirects, not JSON.
 	mux.HandleFunc("GET /api/v1/auth/oidc/start", h.getOIDCStart)

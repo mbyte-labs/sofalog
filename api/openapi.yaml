@@ -15,10 +15,13 @@ servers:
 # alone: an API token is refused there with a 403 — as it is on every path
 # outside /video, /health and /token, the allow-list a token is held to (no
 # such operation exists yet; one added later must name `sessionCookie` alone
-# until it is put on that list). One operation is the mirror
-# image and names `bearerToken` alone — `GET /video/sync/config`, which hands
-# a paired device the server's OMDb key and refuses a session with a 403. So
+# until it is put on that list). Two operations are the mirror
+# image and name `bearerToken` alone, refusing a session with a 403 —
+# `GET /video/sync/config`, a paired device's settings read, and
+# `GET /video/sync/omdb-key`, which hands one the server's OMDb key. So
 # does `DELETE /token`, where a token ends itself: a session presents none.
+# `POST /token` is public: a device redeeming its pairing code holds no
+# credential yet.
 security:
   - sessionCookie: []
   - bearerToken: []
@@ -652,11 +655,11 @@ paths:
         instances too: a session mints the token, no password is involved.
 
 
-        PAIRING. `base_url` is the server's own configured address. The web
-        UI's Devices page shows the pair once as a QR code holding the JSON
-        document `{"sofalog":1,"url":"<base_url>","token":"<secret>"}` —
-        `sofalog` is that document's format version — which the Android app
-        scans to link itself to this server.
+        PAIRING BY HAND. `base_url` is the server's own configured address.
+        The web UI's Devices page shows the address and the secret once, as
+        text. The Android app pairs through the browser instead —
+        `POST /auth/device-pairings` then `POST /token` — and takes these two
+        values typed or pasted into its Server screen as the fallback.
 
 
         SESSION ONLY: a token cannot mint another (403).
@@ -681,25 +684,85 @@ paths:
           content:
             application/json:
               schema:
+                $ref: "#/components/schemas/MintedToken"
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /auth/device-pairings:
+    post:
+      operationId: postDevicePairing
+      security:
+        - sessionCookie: []
+      summary: Approve a device that asked to pair
+      description: >
+        The web UI's approval page calls this when the signed-in user allows
+        the device that opened it (D-040). The Android app opens that page in
+        the browser with a device name and an RFC 7636 S256 code challenge —
+        the SHA-256 of a random verifier it keeps to itself — and this answers
+        a one-time `code` the page hands back to the app through its
+        `sofalog://pair` link. The app redeems it with `POST /token`.
+
+
+        The code is single-use, lives five minutes and is kept in memory
+        (a restart forgets it); an account holds at most five unredeemed
+        codes, the oldest going first. It is useless without the verifier, so
+        an app that intercepts the link gains nothing — and the token itself
+        never travels in a link.
+
+
+        An account already holding its 20 tokens is refused here (422, error
+        code `token_cap` rather than `validation`, so the page can tell it
+        apart without reading the message), on the page, before any code
+        exists — not at `POST /token`, where the code would already be spent.
+        `POST /token` still applies the cap.
+
+
+        SESSION ONLY, like every operation under `/auth` (403 for a token).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, code_challenge]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                  description: >
+                    The device name the token will carry; trimmed, not unique.
+                  example: Pixel 9
+                code_challenge:
+                  type: string
+                  minLength: 43
+                  maxLength: 43
+                  description: >
+                    Unpadded base64url of the SHA-256 of the app's verifier.
+                  example: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+      responses:
+        "201":
+          description: >
+            The device is approved; redeem the code within five minutes. Sent
+            with `Cache-Control: no-store`.
+          content:
+            application/json:
+              schema:
                 type: object
-                required: [token, secret, base_url]
+                required: [code, expires_at]
                 properties:
-                  token:
-                    $ref: "#/components/schemas/APIToken"
-                  base_url:
+                  code:
                     type: string
-                    format: uri
-                    description: >
-                      The address this server is reachable at — its `BASE_URL`
-                      setting, without a trailing slash, never derived from
-                      the request. What a paired device is told to call.
-                    example: https://media.example.com
-                  secret:
+                    description: The one-time pairing code.
+                  expires_at:
                     type: string
-                    description: >
-                      The bearer credential, prefixed `sfl_`. Returned by this
-                      response and never again.
-                    example: sfl_3q2-7wEXAMPLEONLYq0V9xJk1c8mZt5LrN4aYhB6dUo
+                    format: date-time
+                    description: RFC3339 UTC; the code is refused from then on.
         "400":
           $ref: "#/components/responses/BadRequestBody"
         "401":
@@ -747,6 +810,54 @@ paths:
           $ref: "#/components/responses/NotFound"
 
   /token:
+    post:
+      operationId: redeemPairingCode
+      security: []
+      summary: Exchange a pairing code for an API token
+      description: >
+        The Android app's last step of pairing through the browser (D-040):
+        it sends the code its `sofalog://pair` link delivered, with the
+        verifier whose challenge `POST /auth/device-pairings` was given, and
+        receives the token — the same answer as a mint. PUBLIC: the app holds
+        no credential yet; the code and its verifier are the credential.
+
+
+        The first attempt spends the code, right or wrong, so a verifier
+        cannot be guessed at. An unknown, spent, expired or mismatched code is
+        the same 401, which tells the caller nothing about which. The token
+        counts against the account's 20 like a minted one (422 beyond that).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, code_verifier]
+              properties:
+                code:
+                  type: string
+                code_verifier:
+                  type: string
+      responses:
+        "201":
+          description: >
+            The token was created. Sent with `Cache-Control: no-store`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MintedToken"
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          description: >
+            The code is unknown, spent, expired, or the verifier does not
+            match (code `unauthorized`). Pair again from the app.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
     delete:
       operationId: revokeOwnToken
       summary: Revoke the API token this request presents
@@ -2685,21 +2796,20 @@ paths:
         The second read of the linked Android app (D-040), fetched with each
         foreground sync beside the snapshot. It carries what is setting rather
         than log: the protocol version this server speaks, the zone it
-        measures this user's day in (D-038), the watch region (D-022), the
-        server's OMDb key (D-042) and the state of the user's TMDB account
-        link (D-029, D-036) — the fields `GET /video/tmdb/link` answers, out
-        of the same reading. The zone and the region are read-only on a linked
-        device; the three link switches are changed with
+        measures this user's day in (D-038), the watch region (D-022),
+        whether the server has an OMDb key (D-042) and the state of the user's
+        TMDB account link (D-029, D-036) — the fields `GET /video/tmdb/link`
+        answers, out of the same reading. The region is read-only on a linked
+        device; the zone is one the device may follow or not, its user's
+        choice; the three link switches are changed with
         `PUT /video/tmdb/link/sync`, which a token reaches.
 
 
-        **Answers an API token only.** This is the one operation that hands a
-        provider key to a client, so a session cookie — a browser — is refused
-        with a 403 before anything is read. The response is sent
-        `Cache-Control: no-store`. Any paired device of any account can read
-        the server's OMDb key; no other key and no TMDB session ever leaves
-        the server. A pure local read — never a provider call, never a 503,
-        and never another user's settings.
+        **Answers an API token only**: a session cookie — a browser — is
+        refused with a 403 before anything is read. It never carries the OMDb
+        key itself; that is `GET /video/sync/omdb-key`. A pure local read —
+        never a provider call, never a 503, and never another user's
+        settings.
       security:
         - bearerToken: []
       responses:
@@ -2707,7 +2817,7 @@ paths:
           description: The configuration.
           headers:
             Cache-Control:
-              description: Always `no-store` — the body carries a key.
+              description: Always `no-store` — the settings change on the server and must be read fresh.
               schema:
                 type: string
                 example: no-store
@@ -2721,6 +2831,55 @@ paths:
           description: >
             The request came with a session cookie, not an API token (code
             `forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /video/sync/omdb-key:
+    get:
+      operationId: getSyncOMDbKey
+      summary: The server's OMDb key, for a device whose user chose it
+      description: >
+        The linked Android app asks for this only when the configuration read
+        says `omdbAvailable`, the device has no OMDb key of its own, and its
+        user chose to use the server's (D-040). The app then keeps it as the
+        device's own key (D-041) in encrypted storage and never logs it.
+
+
+        **Answers an API token only.** This is the one operation that hands a
+        provider key to a client, so a session cookie — a browser — is refused
+        with a 403 before anything is read. The response is sent
+        `Cache-Control: no-store`. Any paired device of any account can read
+        the server's OMDb key; no other key and no TMDB session ever leaves
+        the server. Never a provider call.
+      security:
+        - bearerToken: []
+      responses:
+        "200":
+          description: The key.
+          headers:
+            Cache-Control:
+              description: Always `no-store` — the body carries a key.
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncOMDbKey"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: >
+            The request came with a session cookie, not an API token (code
+            `forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The server has no OMDb key (code `not_found`).
           content:
             application/json:
               schema:
@@ -7261,6 +7420,29 @@ components:
         oidc_name:
           type: string
           description: Provider label for the sign-in button.
+    MintedToken:
+      type: object
+      description: >
+        A freshly issued API token: the token's row, its secret and the
+        server's address. The one response a secret ever appears in.
+      required: [token, secret, base_url]
+      properties:
+        token:
+          $ref: "#/components/schemas/APIToken"
+        base_url:
+          type: string
+          format: uri
+          description: >
+            The address this server is reachable at — its `BASE_URL`
+            setting, without a trailing slash, never derived from the
+            request.
+          example: https://media.example.com
+        secret:
+          type: string
+          description: >
+            The bearer credential, prefixed `sfl_`. Returned by this
+            response and never again.
+          example: sfl_3q2-7wEXAMPLEONLYq0V9xJk1c8mZt5LrN4aYhB6dUo
     APIToken:
       type: object
       description: >
@@ -7375,7 +7557,7 @@ components:
         the rest of the linked protocol. Every field is always present; null
         says "none".
       type: object
-      required: [protocolVersion, timezone, serverTime, watchRegion, omdbApiKey, jellyfinSynced, tmdbLink]
+      required: [protocolVersion, timezone, serverTime, watchRegion, omdbAvailable, jellyfinSynced, tmdbLink]
       properties:
         protocolVersion:
           type: integer
@@ -7388,8 +7570,9 @@ components:
           type: string
           description: >
             The IANA zone the server measures this user's day in (D-038):
-            their own, else `DEFAULT_TIMEZONE`. Set on the web; a linked
-            device measures its day in it and cannot change it.
+            their own, else `DEFAULT_TIMEZONE`. Set on the web. A linked
+            device asks its user at the first link whether to follow it or
+            keep the device's own zone; either way it is changed on the web.
           example: Europe/Bucharest
         serverTime:
           type: string
@@ -7407,12 +7590,14 @@ components:
             `TMDB_WATCH_REGION` — the ISO-3166-1 alpha-2 country whose "where
             to watch" listing is shown (D-022).
           example: RO
-        omdbApiKey:
-          type: [string, "null"]
+        omdbAvailable:
+          type: boolean
           description: >
-            The server's OMDb key (D-042), or null when it has none. The one
-            key a client is ever handed. Keep it in encrypted storage, never
-            log it, and delete it on unlinking.
+            True when the server has an OMDb key (D-042). The key itself is
+            never here: a device with no key of its own offers the server's,
+            and only once its user accepts reads it from
+            `GET /video/sync/omdb-key`. Replaces an unreleased `omdbApiKey`
+            field (the key itself), removed before any release shipped it.
         jellyfinSynced:
           type: boolean
           description: >
@@ -7422,6 +7607,13 @@ components:
             shows the kind as not the user's to set.
         tmdbLink:
           $ref: "#/components/schemas/SyncConfigTMDBLink"
+    SyncOMDbKey:
+      description: The server's OMDb key, handed to a paired device on its user's say-so (D-040).
+      type: object
+      required: [apiKey]
+      properties:
+        apiKey:
+          type: string
     SyncConfigTMDBLink:
       description: >
         The server's TMDB account link for this user — `TMDBLinkStatus`'s own
@@ -7878,15 +8070,18 @@ components:
       type: http
       scheme: bearer
       description: >
-        An API token minted by `POST /auth/tokens`, sent as
+        An API token minted by `POST /auth/tokens` or issued by
+        `POST /token` (a browser pairing's redemption), sent as
         `Authorization: Bearer sfl_…` — how a paired device or a third-party
         client authenticates (D-040). It acts as its account on the
-        operations under /video, on `GET /health` and on `DELETE /token`, and
-        on nothing else: every other path answers 403, those under /auth
+        operations under /video, on `GET /health` and on `DELETE /token`; a
+        request carrying one also reaches `POST /token`, which is public and
+        does not need it. Every other path answers 403, those under /auth
         first of all — a token cannot mint, list or revoke tokens, nor change
-        the account. Two operations
-        answer a token and nothing else: `GET /video/sync/config`, and
-        `DELETE /token`, where a token revokes itself. A request that
+        the account. Three operations
+        answer a token and nothing else: `GET /video/sync/config`,
+        `GET /video/sync/omdb-key`, and `DELETE /token`, where a token
+        revokes itself. A request that
         carries a token is judged by it alone — an unknown or revoked one is
         a 401 even beside a valid session cookie. A bearer credential without
         the `sfl_` prefix is not a sofalog token and is ignored, as if the

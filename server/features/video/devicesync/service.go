@@ -2,9 +2,9 @@
 // routes a paired device calls to stay in step with the server, which remains
 // the source of truth. It holds the snapshot — the user's whole video state,
 // which the device replaces its own with — the command batch, the device's
-// queued writes replayed in order, and the configuration read: the server's
-// settings the device follows, the one route that answers a device token
-// only. It imports only video/common; the writes the
+// queued writes replayed in order, and the configuration read and the OMDb
+// key read: the server's settings the device follows, and the two routes that
+// answer a device token only. It imports only video/common; the writes the
 // batch replays belong to other features and reach it as the interfaces below,
 // handed in by the wiring (video.go).
 //

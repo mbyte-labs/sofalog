@@ -358,6 +358,9 @@ interface VideoDao {
     @Query("SELECT * FROM shows WHERE id = :id")
     suspend fun showById(id: Long): ShowEntity?
 
+    @Query("SELECT * FROM movies WHERE id = :id")
+    suspend fun movieById(id: Long): MovieEntity?
+
     @Query("SELECT * FROM shows WHERE tmdb_id = :tmdbId")
     fun observeShowByTmdbId(tmdbId: Long): Flow<ShowEntity?>
 
@@ -491,6 +494,21 @@ interface VideoDao {
 
     @Query("SELECT * FROM user_watch_history WHERE id = :id")
     suspend fun watchById(id: Long): WatchEntity?
+
+    /** Every entry of one target — what a removal names to the server, one watch at a time. */
+    @Query("SELECT * FROM user_watch_history WHERE target_type = :type AND target_id = :targetId")
+    suspend fun targetWatches(type: String, targetId: Long): List<WatchEntity>
+
+    /**
+     * Every episode watch of a show — or of one [season] of it — with the episode's position and
+     * TMDB id: one row per watch, which is the point (each is a command when it is removed).
+     */
+    @Query(
+        "SELECT w.watched_at AS watchedAt, e.season_number AS seasonNumber, e.episode_number AS episodeNumber, " +
+            "e.tmdb_id AS episodeTmdbId FROM user_watch_history w JOIN episodes e ON e.id = w.target_id " +
+            "WHERE w.target_type = 'episode' AND e.show_id = :showId AND (:season IS NULL OR e.season_number = :season)",
+    )
+    suspend fun episodeWatchAddresses(showId: Long, season: Int?): List<EpisodeWatchAddress>
 
     @Query("DELETE FROM user_watch_history WHERE id = :id")
     suspend fun deleteWatch(id: Long)
@@ -862,3 +880,11 @@ interface VideoDao {
         deleteAllMovies()
     }
 }
+
+/** One episode watch, addressed as the server addresses it: by position and TMDB id, never a local id. */
+data class EpisodeWatchAddress(
+    val watchedAt: String,
+    val seasonNumber: Int,
+    val episodeNumber: Int,
+    val episodeTmdbId: Long?,
+)

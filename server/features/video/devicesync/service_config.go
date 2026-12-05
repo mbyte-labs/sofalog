@@ -20,8 +20,9 @@ const ProtocolVersion = 1
 type Config struct {
 	ProtocolVersion int `json:"protocolVersion"`
 	// Timezone is the IANA zone the server measures this user's day in
-	// (D-038) — their own, else DEFAULT_TIMEZONE. A linked device measures its
-	// day in it and cannot edit it.
+	// (D-038) — their own, else DEFAULT_TIMEZONE. A linked device offers it at
+	// the first link as one of two sources for its day; the other is the
+	// device's own zone setting. It is the device's choice, never imposed.
 	Timezone string `json:"timezone"`
 	// ServerTime is this server's clock at the moment of the answer, RFC3339
 	// UTC. The device compares it with its own: a command stamped ahead of this
@@ -32,10 +33,11 @@ type Config struct {
 	// WatchRegion is TMDB_WATCH_REGION (D-022), likewise read-only on the
 	// device while linked.
 	WatchRegion string `json:"watchRegion"`
-	// OMDbAPIKey is the server's OMDb key (D-042), null when it has none: the
-	// one key a client is ever handed, and the reason this route answers a
-	// device token only.
-	OMDbAPIKey *string `json:"omdbApiKey"`
+	// OMDbAvailable says the server has an OMDb key (D-042) a device may ask
+	// for. The key itself is never in this answer: the app offers it to a user
+	// with no key of their own, and only on their say-so fetches it from
+	// GET /video/sync/omdb-key.
+	OMDbAvailable bool `json:"omdbAvailable"`
 	// JellyfinSynced says the server's library scan owns the `jellyfin` copy
 	// kind (D-033). While it does, the snapshot carries no copy of that kind
 	// and a copyAdd or copyRemove of it is refused — so the device shows the
@@ -65,8 +67,7 @@ type ConfigSyncKinds struct {
 
 // Config answers a paired device and nobody else. viaToken is whether the
 // request presented an API token: a session is refused BEFORE anything is
-// read, so the OMDb key can never reach a browser. A pure local read — never a
-// provider call, never a 503.
+// read. A pure local read — never a provider call, never a 503.
 func (s *Service) Config(ctx context.Context, userID int64, viaToken bool) (Config, error) {
 	if !viaToken {
 		return Config{}, fmt.Errorf("%w: this route answers a device token only", httpx.ErrForbidden)
@@ -84,6 +85,7 @@ func (s *Service) Config(ctx context.Context, userID int64, viaToken bool) (Conf
 		Timezone:        clock.Zone.String(),
 		ServerTime:      clock.Now,
 		WatchRegion:     s.WatchRegion,
+		OMDbAvailable:   s.OMDb.Configured(),
 		JellyfinSynced:  s.JellyfinSynced(),
 		TMDBLink: ConfigTMDBLink{
 			Linked:    link.Linked,
@@ -97,8 +99,26 @@ func (s *Service) Config(ctx context.Context, userID int64, viaToken bool) (Conf
 			},
 		},
 	}
-	if key := s.OMDb.APIKey(); key != "" {
-		out.OMDbAPIKey = &key
-	}
 	return out, nil
+}
+
+// OMDbKey is GET /video/sync/omdb-key: the server's OMDb key, handed to a
+// paired device whose user chose to use it (D-040) — the one provider key a
+// client is ever given. Like the configuration read it answers a device token
+// only, refused before anything is read, so the key can never reach a
+// browser; a server with no key is a 404. Never logged.
+func (s *Service) OMDbKey(viaToken bool) (OMDbKey, error) {
+	if !viaToken {
+		return OMDbKey{}, fmt.Errorf("%w: this route answers a device token only", httpx.ErrForbidden)
+	}
+	key := s.OMDb.APIKey()
+	if key == "" {
+		return OMDbKey{}, fmt.Errorf("%w: this server has no OMDb key", httpx.ErrNotFound)
+	}
+	return OMDbKey{APIKey: key}, nil
+}
+
+// OMDbKey is the answer of GET /video/sync/omdb-key.
+type OMDbKey struct {
+	APIKey string `json:"apiKey"`
 }

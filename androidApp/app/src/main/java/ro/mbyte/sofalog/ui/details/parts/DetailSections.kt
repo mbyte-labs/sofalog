@@ -91,6 +91,9 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import ro.mbyte.sofalog.R
 import ro.mbyte.sofalog.data.CopyKind
+import ro.mbyte.sofalog.ui.common.repository
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.map
 import ro.mbyte.sofalog.data.tmdb.TmdbClient
 import ro.mbyte.sofalog.domain.CastMember
 import ro.mbyte.sofalog.domain.MovieImage
@@ -753,6 +756,12 @@ fun WatchNowSection(
     /** Whose copies the tiles are, where they are not the page's own — an episode shows its season's. */
     copiesLabel: String = "Your copies",
 ) {
+    // While the linked server's Jellyfin scan owns that kind its tile is not shown (D-033, D-040):
+    // the scan's answer stays on the web, so a tile here could only read wrong. The first frame
+    // starts from the settings already loaded, so the tile is never drawn and then taken back.
+    val repo = repository()
+    val settable by remember(repo) { repo.observeSettings().map { it.settableCopyKinds } }
+        .collectAsStateWithLifecycle(repo.loadedSettings.settableCopyKinds)
     Section("Watch now", page) {
         Paired(
             wide && streaming != null,
@@ -760,7 +769,7 @@ fun WatchNowSection(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SubLabel(copiesLabel)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        tiles.forEach { tile -> CopyTile(tile, enabled = enabled, onClick = { onCopyTap(tile.kind) }) }
+                        tiles.filter { it.kind in settable }.forEach { tile -> CopyTile(tile, enabled = enabled, onClick = { onCopyTap(tile.kind) }) }
                     }
                 }
             },

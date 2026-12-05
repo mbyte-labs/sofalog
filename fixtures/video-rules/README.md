@@ -58,7 +58,7 @@ are the cases **both** test suites run, so a rule changed on one side fails the 
 - `sync-config.json` — the configuration read's wire shape (D-040): for each state a user's
   TMDB link can be in, the `document` `GET /video/sync/config` serves. A case's `zone` (the
   user's own; absent = the server default, UTC in the tests), `omdbKey` (absent = the server has
-  none), `jellyfin` (true = the server's library scan owns the `jellyfin` copy kind) and `link`
+  none; the document says only whether one exists, as `omdbAvailable`), `jellyfin` (true = the server's library scan owns the `jellyfin` copy kind) and `link`
   (absent = not linked) are what the Go runner seeds; the Kotlin side parses
   each `document`. `watchRegion` is the test servers' `US`, and `serverTime` their fixed clock.
 
@@ -71,6 +71,6 @@ in `video/restore`; Kotlin: `TmdbSyncTest` and `TicketBoxRestoreTest`. The Stats
 document cases: `snapshot_fixtures_test.go` in `video/devicesync`; Kotlin: `BackupFixturesTest`. The
 backup-restore cases: `backup_fixtures_test.go` in `video/restore`; Kotlin:
 `BackupRestoreFixturesTest`. The
-command cases: `command_fixtures_test.go` in `video/devicesync`; the Kotlin side joins when the
-app's outbox is built (D-040, phase 3). The configuration cases: `config_fixtures_test.go` in
-`video/devicesync`; the Kotlin side joins with linking, likewise.
+command cases: `command_fixtures_test.go` in `video/devicesync`; Kotlin: `SyncCommandsTest`, which
+also builds each valid case through the outbox's own builders. The configuration cases: `config_fixtures_test.go` in
+`video/devicesync`; Kotlin: `ServerLinkTest`, over `parseServerConfig`.

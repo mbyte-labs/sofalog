@@ -132,6 +132,28 @@ export function mintToken(name) {
 }
 
 /**
+ * The approval page's Allow (D-040): the signed-in user allows the Android
+ * app that opened the page. The answer's one-time code goes back to the app
+ * through its `sofalog://pair` link; the app redeems it for its token with
+ * the verifier it kept, so the token itself never travels in a link.
+ * @param {string} name the device name the app sent
+ * @param {string} codeChallenge the app's S256 challenge
+ * @returns {Promise<{ code: string, expires_at: string }>}
+ */
+export function approveDevicePairing(name, codeChallenge) {
+  return api.post('/auth/device-pairings', { name, code_challenge: codeChallenge })
+}
+
+/**
+ * The link that hands the approval page's answer back to the app. Built here,
+ * from fixed parts: the scheme and host are the app's, never the page's input.
+ * @param {Record<string, string>} params `code` + `state`, or `error` + `state`
+ */
+export function appPairingLink(params) {
+  return `sofalog://pair?${new URLSearchParams(params)}`
+}
+
+/**
  * Revoke one of your tokens. Not idempotent: an already revoked one is a 404.
  * @param {number} id
  * @returns {Promise<null>}

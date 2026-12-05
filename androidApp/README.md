@@ -35,11 +35,13 @@ watch), and three cards: Search, Trending on TMDB (the Discover page) and Settin
 every page, each one carries the menu button in its top bar; going back is the system gesture:
 - **About** — the logo and version, the story, where your data lives and the community links; the one home of the TMDB notice.
 - **IMDb ratings** — save, replace or remove your own OMDb key; with one saved the movie, show
-  and episode pages show IMDb's score (SPEC D-041, below).
+  and episode pages show IMDb's score (SPEC D-041, below). Linked to a server that has a key, a
+  phone with none is offered the server's.
 - **Account** — the **time zone** (follows the device until one is picked; it decides where the
   day ends and how every instant is shown) and the **where-to-watch country** (default `RO`; each
   tracked title refetches its listing once, on its next view). Both live in the `settings` table
-  and are read everywhere through `domain/UserZone.kt` (`UserZone`, `WatchRegion`).
+  and are read everywhere through `domain/UserZone.kt` (`UserZone`, `WatchRegion`). While linked
+  the zone may follow the server's, and the country is the server's (below).
 - **TMDB account** — link your own account through TMDB's approval page (the browser returns via
   `sofalog://tmdb-link`; if it does not, coming back to the app finishes the link), answer once
   per kind whether to Pull, Push or Skip, and choose which of ratings, watchlist and favorites are
@@ -60,7 +62,11 @@ every page, each one carries the menu button in its top bar; going back is the s
   has that kind. A ticked kind queues the ratings the import writes, or the watchlist or favorite
   entries it newly adds, once — whether or not that kind's "keep in sync" switch is on; an
   unticked kind queues nothing. An import never removes anything on TMDB, whatever it removes on
-  the device.
+  the device. **While linked to a server, either file is restored there instead** — the server
+  keeps the library, and a restore on the phone would be undone by the next snapshot: the file is
+  sent as picked to the server's importer, after the queued changes, the page follows the job (it
+  runs on the server, so the app may be left) and the phone takes the result with a pull. The TMDB
+  question is not asked; the server sends under its own switches.
   *Create backup* writes that file: one JSON document (`sofalog-backup-YYYY-MM-DD.json`,
   `"format": "sofalog-backup"`, version 1) with the watch history, ratings, watchlist, favorites,
   dropped shows and copies, grouped per title and TMDB-addressed. **Save to device** writes it
@@ -74,7 +80,9 @@ every page, each one carries the menu button in its top bar; going back is the s
   pending TMDB outbox) and keeps the settings and the TMDB link. *Everything* also unlinks the
   TMDB account, clears every table and the image cache, and lands on Up Next as on a first
   launch. Neither deletes anything on TMDB.
-- **Users** and **Log out** are listed and disabled: they need a linked server.
+- **Log out** unlinks from the server, behind the Server page's own confirm; it is disabled while
+  the app is not linked. There is no **Users** page: the server refuses a device's token on every
+  account route, so accounts are managed on the web.
 The History page lists every watch, one card per watch (a rewatch is another card), in month
 sections of the device's zone, with a movies / episodes filter, newest- or oldest-first order and
 48 more per "Load more"; a card opens the movie page or the episode page. It shows the
@@ -233,10 +241,52 @@ and episode numbers, so a show IMDb numbers differently can show no score for an
 is stored encrypted in the no-backup directory (`data/omdb/OmdbKeyStore.kt`) and is in no backup;
 removing it also forgets the fetched scores. The rules are `domain/Imdb.kt`, covered by `ImdbTest`.
 
-Not yet: check-in, and everything about linking to a server. What linking will scan is settled:
-the web app's Devices page shows a QR code holding one JSON document,
-`{"sofalog":1,"url":"<server address>","token":"sfl_…"}` — `sofalog` is its format version, and
-the token is sent as `Authorization: Bearer …` (SPEC D-040).
+Pairing with a server is built (Settings → Server, SPEC D-040): type the address you open sofalog
+at, sign in on it in the browser and tap Allow; the page sends the app back a one-time code that
+only this app's own verifier can exchange for its token, which is kept encrypted in the no-backup
+directory (`data/server/ServerLinkStore.kt`) and sent as `Authorization: Bearer …`. The screen
+reads the server's configuration, warns when the clocks differ, and unlinks by revoking its own
+token. Where the browser cannot hand the app its code, the same screen takes an access code
+created on the server's Devices page ("Enter an access code by hand instead"): it is tried
+against the server and kept only once accepted. The app follows no redirect from the server — an
+address that redirects (http to https, say) is reported as such, and the address the browser ends
+up at is the one to pair with. The app scans nothing and depends on no Google service: it is distributed outside the Play
+Store.
+
+Once linked, every change made on the phone is also queued for the server, in the same
+transaction as the change itself, and sent in order when the app comes on screen and a few
+seconds after each change (`data/server/ServerSyncService.kt`, the commands in
+`domain/SyncCommands.kt`). The Server screen shows what is still waiting, with a "Sync now". An
+unreachable server is normal: nothing is lost, and the queue goes out the next time. While linked
+the phone's own TMDB account link is paused — the server sends to TMDB instead — and linking
+empties what the phone had queued for TMDB. The TMDB account screen then shows the server's
+account and its three "keep in sync" switches; a tap changes the server's setting at once (it
+needs the server reachable, and is never queued). Linking a TMDB account to the server, and its
+setup, stay in the web app. Unlinking sends once more, then drops what the server
+never received.
+
+After each push the app pulls the server's library (`GET /video/sync/snapshot`) and makes the
+phone's match it, title by title, with the changes still waiting re-applied on top
+(`data/server/SnapshotApply.kt`, the rules in `domain/Snapshot.kt`). A title that already matches
+costs nothing; one the phone has never seen is fetched from TMDB, with progress on the Server
+screen. A pull removes what the server does not hold, so none is applied until the link's first
+pull is settled: a phone with nothing of its own takes the server's library at once, and a phone
+with a library is offered the choice on the Server screen: "Send this phone's library" (the
+server's backup importer makes every title the phone holds the phone's, and the pull then brings
+the server's other titles over) or "Use the server's library".
+
+Each time the app comes on screen it also reads the server's configuration and keeps it. Linking
+asks two more questions on the Server screen: which time zone the phone measures its day in — the
+server's (set on the web, shown read-only) or the phone's own — and, when the server has an OMDb
+key and the phone none, whether to use it (saved as the phone's own key). The zone stays
+changeable under Settings → Account; while linked the where-to-watch country is the server's.
+
+While linked, a Ticket Box export or a sofalog backup picked under Backup & Restore is restored on
+the server, not on the phone (see Backup & Restore above).
+
+While the server's Jellyfin scan decides which titles are on Jellyfin, the Jellyfin tile is hidden
+on the detail pages: the scan's answer stays in the web app, and the phone can't set the kind.
+It comes back as an ordinary copy kind after unlinking.
 
 ## TMDB key
 
@@ -293,7 +343,7 @@ androidApp/
   a display rule with only Kotlin tests.
 - The database's baseline is Room version 1, created from the entities with no migration history.
   A schema change from now on bumps the version with a real `Migration` — never a destructive
-  fallback.
+  fallback. Version 2 added `imdb_ratings`, version 3 `user_server_outbox`.
 - The UI reads only the local database, through `VideoRepository`. TMDB is called for search, for the
   Discover lists, for a person's page, for previews of untracked titles and to materialise a title when it is first tracked.
 - `user_show_states` has one system writer: `VideoRepository.recompute`, in the same transaction

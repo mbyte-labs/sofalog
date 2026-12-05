@@ -242,6 +242,9 @@ private val writeJson = Json {
 @OptIn(ExperimentalSerializationApi::class)
 fun writeSofalogBackup(backup: SofalogBackup, out: OutputStream) = writeJson.encodeToStream(backup, out)
 
+/** The same document as a string: the body of the first link's upload (D-040). */
+fun encodeSofalogBackup(backup: SofalogBackup): String = writeJson.encodeToString(SofalogBackup.serializer(), backup)
+
 // ---- reading
 
 sealed interface BackupParse {

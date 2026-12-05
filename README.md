@@ -13,10 +13,11 @@ sofalog is two applications:
 - **The Android app** — for one person and one phone, with no server to run: the library lives in
   the app's own database and the app talks to TMDB itself. See [Android app](#android-app).
 
-**The two are not connected today.** Each keeps its own library and nothing syncs between them,
-so deploy what fits: the server, the app, or both side by side. The plan is for the Android app to
-keep working standalone *and*, in a future release, to link to your server as a client. The
-server's half of that is built — pairing tokens and the sync routes — and the app's half is not.
+**The released app is not connected to a server yet.** Each keeps its own library, so deploy
+what fits: the server, the app, or both side by side. The Android app keeps working standalone
+*and*, in a future release, links to your server as a client. Both halves of that are built — the
+server's pairing tokens and sync routes, and the app's pairing, push, snapshot pull and server
+restores — and are not yet in a released app.
 
 In both, metadata comes from [TMDB](https://www.themoviedb.org/) (and Steam for games, on the
 server), but your library — the text *and* the artwork — is stored where you are, so it keeps
@@ -25,7 +26,7 @@ user opts in.
 
 > Status: work in progress. Movies and TV are usable today, on the server and in the Android app
 > (1.0.1, standalone). Games (Steam) are the server's current milestone; linking the Android app to
-> a server is half built — the server side is done, the app side is next. See [SPEC.md §8](SPEC.md#8-milestones) for the plan.
+> a server is built on both sides — pairing and syncing — and not yet released. See [SPEC.md §8](SPEC.md#8-milestones) for the plan.
 
 ## What it does
 
@@ -47,7 +48,7 @@ except the server-only ones (multi-user and sign-in, Jellyfin).
 - **Restore** a Ticket Box export, so an existing Trakt-based history comes along.
 - **IMDb scores** beside TMDB's on movie, show and episode pages, with an optional OMDb key.
 - **Multi-user** with email/password or OpenID Connect sign-in; per-user time zones.
-- **Devices** — pairing tokens for the Android app, shown once as a QR code and revocable.
+- **Devices** — the Android app pairs through your browser (or with an access code typed by hand); each device is revocable.
 - A **PWA**: installs to a phone's home screen and works at every width.
 
 ## Screenshots
@@ -130,9 +131,10 @@ Get it from [Google Play](https://play.google.com/store/apps/details?id=ro.sofal
 APK from the [GitHub releases](https://github.com/mbyte-labs/sofalog/releases) (tags
 `android-v*`); both are signed with the same key, so an install can move between the two.
 
-It does not talk to a sofalog server yet. Linking — the app as a client of your own server, while
-still usable on its own — is in progress ([SPEC.md](SPEC.md), D-040): the server already issues
-pairing tokens and serves the sync routes, and the app's side is what remains. Building it and everything else
+The released app does not talk to a sofalog server yet. Linking — the app as a client of your own
+server, while still usable on its own ([SPEC.md](SPEC.md), D-040) — is built on both sides and not
+yet released: the server issues pairing tokens and serves the sync routes, and the app pairs with it,
+pushes its writes, pulls the server's snapshot and sends restores to the server. Building it and everything else
 about it: [`androidApp/README.md`](androidApp/README.md).
 
 ## Development

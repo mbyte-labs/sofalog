@@ -33,13 +33,15 @@ type Service struct {
 	// defaultTimezone is DEFAULT_TIMEZONE (D-038): what a user who never
 	// chose a zone is reported as being in.
 	defaultTimezone string
+	// pairings are the approved, unredeemed device pairing codes (D-040).
+	pairings *pairings
 }
 
 // NewService builds the auth service. oidc is nil when no provider is
 // configured, which is what keeps local authentication enabled.
 // defaultTimezone is the already-validated server default zone.
 func NewService(database *db.DB, oidc *OIDC, defaultTimezone string) *Service {
-	return &Service{now: time.Now, db: database, oidc: oidc, defaultTimezone: defaultTimezone}
+	return &Service{now: time.Now, db: database, oidc: oidc, defaultTimezone: defaultTimezone, pairings: newPairings()}
 }
 
 // present fills the derived EffectiveTimezone on a User about to leave the
@@ -605,7 +607,13 @@ func (s *Service) DeleteUser(ctx context.Context, actorID, targetID int64) error
 	if _, err := getUserByID(ctx, s.db, targetID); err != nil {
 		return err
 	}
-	return s.db.InTx(ctx, func(tx db.Tx) error {
+	if err := s.db.InTx(ctx, func(tx db.Tx) error {
 		return deleteUserRow(ctx, tx, targetID)
-	})
+	}); err != nil {
+		return err
+	}
+	// An approved, unredeemed pairing code would otherwise mint a token for
+	// an account that no longer exists (D-040).
+	s.pairings.dropUser(targetID)
+	return nil
 }

@@ -1,0 +1,385 @@
+# What the Android app has built (phase 1, and phase 3: pairing, the outbox with its push, the snapshot pull, the first link's upload, the configuration applied, restores on the server, the TMDB screen's server link and the Jellyfin-owned copy kind)
+
+The Up Next / status / aired / upcoming / stats rules exist in
+Go **and** Kotlin and are held together by shared JSON fixtures both test suites run: change a
+rule on one side, change the fixture and the other side. **No background work, notifications or
+widgets; no games; no Jellyfin or matching screens.** **The catalog refresh runs in the
+foreground** (`data/CatalogRefresher.kt`, started and stopped by `MainActivity.onStart` /
+`onStop`): D-025's two classes picked by `domain/CatalogRefresh.kt` from each row's `fetched_at`,
+ticked on coming on screen and every six hours while there — the aired-since arm included, in the
+user's zone — each tick ending with the local status sweep — it is what returns a finished show to Up Next when a new season is announced. **Up Next has a pull-to-refresh** (`VideoRepository.refreshUpNext`): user-triggered, foreground only, it re-fetches every listed show whatever its age plus the season of each card's episode — closed or not, because the card's TMDB score is read from that season's body. **The show page has one too** (`VideoRepository.refreshShowFully`): the root and EVERY season, closed ones and Specials included, so the show's, the seasons' and the episodes' TMDB scores all move; an untracked show re-fetches its live preview and still stores nothing. **Settings is built** (`ui/settings/`, drawer
+entry "Settings"): About (the app's Data Sources: logo and version, the story, where the data lives, community links, and the one home of the TMDB notice), the time zone and the where-to-watch country (a `settings` table;
+`domain/UserZone.kt`'s `UserZone` and `WatchRegion` are the ONE place the rest of the app reads
+them — never `ZoneId.systemDefault()` or the `WATCH_REGION` default directly), with **Log out** —
+enabled only while linked — opening `UnlinkSheet` (`ui/settings/ServerScreen.kt`), the Server page's
+one unlink confirm, so both end in `ServerLinkService.unlink` and Settings shows its message. There
+is **no Users card**: a device token is refused on every `/auth/` route (D-040), so it could never
+work on a phone. **IMDb scores are built** (D-041, `ui/settings/ImdbRatingsScreen.kt`, Settings entry
+"IMDb ratings"): the app's one call to a service other than TMDB, and only with an OMDb key **the
+user supplies** (a linked app with no key is offered its server's and, on a yes, saves it as
+its own — D-040, below under "the configuration applied") — kept encrypted outside Room in `data/omdb/OmdbKeyStore.kt` (the
+`TmdbSessionStore` pattern: never logged, never in a backup). `ImdbRepository.slot` feeds the
+movie, show and episode pages' `RatingsSection(imdb = …)`; **null hides the stack** (no key, or no
+IMDb id). A score is fetched **only while its page is on screen** and cached one day in
+`imdb_ratings` (Room v2, `MIGRATION_1_2`) — never from the catalog refresh, a list or a loop, since
+the free key allows 1,000 requests a day. An episode is looked up by its SHOW's IMDb id plus its
+position; specials never. Removing the key empties the cache. The pure rules are `domain/Imdb.kt`
+(`ImdbTest`); the disclosure is on About. The web app's IMDb scores are a different decision
+with a different key model (D-042, below in "Local-first"). **The Discover page is built** (`ui/discover/`,
+drawer entry "Discover"): D-034's subset — the weekly Trending list and the Popular list
+(`/discover/*` by popularity, filtered by a minimum TMDB score (default 5.5), original language and genres), one
+All / Movies / Shows filter over both, live on every view and never stored; the rules are
+`domain/Discover.kt`, and the card is `ui/common/TitleCard.kt`, shared with Search. **The person page is built**
+(`ui/person/`, route `person/{id}`): D-027 on the device — every cast and guest-star card whose
+`CastMember.tmdbId` is non-null opens it; live on every view and never stored, the rules are
+`domain/Person.kt` (a port of the server's `features/video/people`; change one, change the other),
+its credits are `TitleCard`s marked from `VideoRepository.observeAllLibraryMarks`, and a season
+body compacted before the person ids were kept reads as incomplete and refetches once
+(`seasonSnapshotIncomplete`). **The Stats page is built** (`ui/stats/`, drawer entry "Stats"): D-039 on
+the device — every section of the web page, for all time or one year in the user's zone, folded by
+`computeStats` in `domain/Stats.kt` (a port of the server's `features/video/stats`; change one,
+change the other and `fixtures/video-rules/stats.json`) from `VideoRepository.observeStats`' whole
+read of the log and the ratings — live, never stored, never a provider call; its charts are drawn
+in Compose (no chart dependency) and `domain/StatsLabels.kt` holds the web page's copy. **The Upcoming page is built** (`ui/upcoming/`, drawer entry "Upcoming"): D-026 on the device —
+`VideoRepository.observeUpcoming` reads the window's rows live and `domain/Upcoming.kt` decides
+them (`upcomingEntries` is the server's selection and order, `buildUpcomingCards` the web's fold;
+change one, change the other and `fixtures/video-rules/upcoming.json`). **The Lists hub is built** (`ui/lists/`, drawer
+entry "Lists"): one poster-fan card per list — Watchlist, Favorites, Dropped — and one page per list,
+each list read whole from Room and ordered and filtered in Kotlin by `domain/ListOrder.kt`
+(`orderList` is the server's list ordering; `summarize` its hub counts, plus the newest five POSTERS for the card's fan — deliberately not the web hub's backdrop pick). **The TMDB account link and the Ticket Box restore
+run on the device** (D-040, reversed on request): `data/tmdbaccount/` ports D-029 / D-036 — a
+TMDB-addressed outbox filled by `VideoRepository.mirror` inside each write's transaction and sent
+only while the app is on screen, the setup's pull through the no-enqueue `pull*` methods, and the
+session id kept OUT of Room in `TmdbSessionStore` (encrypted, no-backup storage; never logged) —
+and `data/RestoreRepository.kt` ports D-023 over the pure rules in `domain/TicketBoxDump.kt` and
+`domain/RestorePlan.kt`. **An import is the one write that does not mirror on its own**: the
+restore confirm asks "Also send to my TMDB account" per kind (Ratings / Watchlist / Favorites,
+unticked, only with a working set-up link, never while linked to a server, and only for kinds the
+file holds), the answer travels
+as `domain/TmdbSync.kt`'s `ImportToTmdb` through `RestoreRepository.start` → `runRestore` →
+`RestoreWrites`, and a ticked kind queues only what the import adds or updates — with
+`enqueue(force = true)`, so like the setup's Push it ignores that kind's switch but not the link
+guard — and **never a `SYNC_DELETE`**, even where an exact restore removes the row locally. Their shared cases are `tmdb-sync.json` and `ticket-box-restore.json`. **The app's own backup file is built** (D-040): `domain/Backup.kt` is the format
+(`sofalog-backup`, version 1 — history, ratings, watchlist, favorites, dropped shows and copies,
+grouped per title, TMDB-addressed, never the settings or the TMDB link) with its reader and
+`validateSofalogBackup`, and `data/BackupRepository.kt` writes it to a picked document or, for
+the share sheet, to `cacheDir/backups` behind the manifest's `FileProvider`. Restoring one is the
+Ticket Box run (`RestoreRepository`, `RestoreSource.SOFALOG`) with every group **exact**: a title
+in the file is replaced by the file's state, what the file lacks is removed, and a title the file
+does not name is untouched — keep `exact = false` meaning today's Ticket Box semantics.
+
+**Phase 1's first slice is built** (Room database, TMDB client, Up Next,
+search, movie/show/season/episode pages, marking and bulk marking, watch removal; the movie and show
+pages are at parity with the web's — rating, watchlist, favorite, copies, streaming, cast, media,
+similar, and for a show the season grid, drop / un-drop and the bulk mark's rewatch and
+`watched_at` modes — off the stored TMDB body, `domain/MovieSnapshot.kt` and
+`domain/ShowSnapshot.kt`, both built from the shared sections in `ui/details/parts/`; the season
+page is at parity too — episode grid, season-wide bulk mark, per-season copies, cast and scores
+off the season's own compacted body, `domain/SeasonSnapshot.kt` — and so is the episode page,
+which reads that same season body (regulars, guest stars, score and votes) and never fetches an
+episode of its own: its still is the hero, its copies and streaming are the season's and the
+show's, read-only, and it rates and logs the episode itself); what is and is not
+there yet is listed in `androidApp/README.md`. The shared cases live in `fixtures/video-rules/`
+and are run by `RuleFixturesTest` (Kotlin) and by `status_fixtures_test.go` /
+`upnext/fixtures_test.go` (Go); the Stats cases by `StatsFixturesTest` and
+`stats/stats_fixtures_test.go`. The TMDB key comes from `tmdb.apiKey` in the gitignored
+`androidApp/local.properties`. Adding a Gradle dependency requires
+asking first, like a Go module or an npm package.
+
+On the
+device: `domain/ServerLink.kt` (address normalising, the page URL, PKCE, the return's decision,
+the configuration's parser — `ServerLinkTest` runs `sync-config.json`), `data/server/`
+(`ServerLinkStore` — the `TmdbSessionStore` pattern, encrypted and no-backup; `ServerClient`;
+`ServerLinkService`) and `ui/settings/ServerScreen.kt` (Settings → "Server"). Four things hold
+the device's half: **`ServerClient` follows no redirect** — followed, a 301 turns the code
+exchange into a GET and an http → https hop loses the `Authorization` header, so a redirect is
+reported as a wrong address (`REDIRECTED`), never as a refusal or a revoked phone; **a redemption
+that got no answer keeps the pending attempt** (the code is unspent; only an answer from the
+server ends it — or a certificate the app does not trust, `CERTIFICATE`, which no retry would get past); **an attempt cancelled or replaced while its code was being exchanged does not
+link** — the token just minted is revoked; and **"Open the browser again" starts an attempt past
+`PAIRING_TTL` over** rather than reopening a page whose return would be refused. **Pairing by
+hand is the same screen's other mode**: the address plus the access code from the Devices page
+(`normalizeAccessCode`, `ServerLinkService.linkByHand`), tried against the configuration read and
+stored only once the server accepts it; the device name is the one given on the web, so the app
+holds none.
+
+**The outbox and its push are built** (phase 3's second piece). Five things hold them:
+
+- **The link has a shadow in the database**: the `settings` row `server_linked`
+  (`SETTING_SERVER_LINKED`), because the link itself lives outside Room (`ServerLinkStore`) and
+  the guards must run in the write's own transaction. `ServerSyncService.linked` writes it — and
+  in the same transaction empties the device's TMDB outbox — when pairing (browser or by hand)
+  stores a link; `unlinked` clears it with the queue; `reconcile` puts it back in step at launch,
+  which is how a link paired by an older build is marked. `deleteEverything` puts the row back
+  after `clearAllTables`, together with the outbox rows still waiting to be pushed (one
+  transaction, then a push kick): that action does not end the server link, nor drop writes
+  already made under it.
+- **Every user write queues its command in its own transaction** (`VideoRepository.send` →
+  `ServerOutboxDao.enqueueCommand`, a no-op unless the shadow row is there; table
+  `user_server_outbox`, Room v3, `MIGRATION_2_3`). The body is fixed at queue time
+  (`domain/SyncCommands.kt`: `SyncCommand`, `SyncCommands` builders, `syncEnvelopeError` — the
+  server's `checkEnvelope`). A bulk mark queues one `watch` per row it inserted, each with its
+  own instant; a show-wide copy one `copyAdd` / `copyRemove` per non-special season; a history
+  removal (one watch, a movie, an episode, a season, a show) one `watchDelete` per removed row,
+  read before the delete (`targetWatches`, `episodeWatchAddresses`). `at` is the watch's
+  `watched_at` for a watch and its deletion, the write's `now` for everything else; removals other
+  than `watchDelete` carry none. **An import and a snapshot never queue commands** — the restore
+  paths do not call `send`; while linked a file is never restored on the phone at all — it goes
+  to the server's importer (see "Restores go to the server while linked" below).
+- **The push** (`data/server/ServerSyncService.kt`) runs on `MainActivity.onStart` and three
+  seconds after each write while on screen (`VideoRepository.onServerWrite` → `kick`), never in
+  the background; one `Mutex` keeps it single and is the lock the pull's fetch shares. It sends the
+  queue oldest first in requests of at most 100 (`nextPushChunk`), **skipping every title a
+  previous request of the same push answered retry or unsupported** — the server holds titles
+  back within one request, the device across requests. `settlePush` deletes applied, already
+  applied and refused rows, keeps the rest with their reason in `last_reason`, and treats an
+  unanswered id as a retry. The request and its settling run under `NonCancellable`. A push that
+  gets no answer stops silently; the next write or foreground tries again.
+- **The device's TMDB link is inert while linked**: `syncEnabled` / `syncLinked` carry
+  `NOT EXISTS(... 'server_linked')` in SQL, `runBatch` sends nothing, `setup` answers
+  `SERVER_LINKED`, and the TMDB account screen shows `ServerLinkedCard` instead of the link —
+  checked before the build's own TMDB key, which the server's link does not need.
+- **The TMDB screen shows the server's link while linked.** `ServerLinkedCard` reads
+  `AppSettings.serverConfig.tmdbLink` (the stored configuration read, so it holds offline) and
+  `serverTmdbCard` (`domain/ServerLink.kt`) picks one of five states: UNKNOWN (no read yet), NONE
+  ("link one in the web app's settings"), BROKEN, SETUP_PENDING — both name the account and
+  send the user to the web — and READY, the only one that offers the three switches. A tap is
+  `ServerSyncService.setTmdbSync`: a direct `PUT /video/tmdb/link/sync` (`ServerClient.setTmdbSync`),
+  **never a queued command**, all three switches in the body (one left out is read as off). Its
+  answer is the web's snake_case `TMDBLinkStatus`, read by `parseServerTmdbLinkStatus` into the
+  configuration's `ServerTmdbLink` and written into the stored configuration in a transaction
+  that checks the link (an answer for a link since replaced is dropped); a 404 reads the
+  configuration again. A configuration read already out when the answer is stored must not put
+  the older switches back: both writers store under `configLock`, `setTmdbSync` counts each answer
+  (`tmdbLinkSets`), and a read sent before the count moved (`acceptConfig`'s `seen`) keeps the
+  stored `tmdbLink` and takes the rest of its answer. The view model shows the tapped state (`serverPending`) while the request
+  is out, holds it until the stored configuration carries the answer (so the switch does not
+  flick back), and on a failure drops it — the switch goes back — with a sentence. The device's
+  own switches are not touched and show again once unlinked. A token reaches the route because
+  it is under `/api/v1/video/` (`auth.TestTokenMayReachTheDeviceRoutes`).
+- **Unlinking pushes once more, then drops what is still queued**, and its message counts the
+  changes the server never received. The Server screen shows what is waiting, a "Sync now" (the configuration read, a push, then a pull — coming on screen's order; without the
+  read a "Couldn't reach the server" it had left stayed up after a push and pull that got through), an
+  unsupported count (the server needs updating) and the last refusal's message; refusals are kept
+  in memory only.
+
+**The snapshot pull is built** (phase 3's third piece). Six things hold it:
+
+- **Push, then pull, on every `MainActivity.onStart`** — and once at linking
+  (`ServerSyncService.linked` starts it). `pull()` takes the push's `Mutex` only for the fetch
+  (`ServerClient.snapshot`, `?revision=`, a 204 is null), so a push is never sent while a snapshot
+  is being fetched; the apply runs outside it, one at a time (`pullBusy`), in its own job
+  (`puller`) that `stop()` cancels with the push's worker. `fetch()` forgets the stored revision
+  as soon as it has a snapshot to apply, before the first write, so a cut-short apply holds no
+  revision and is pulled again in full. **A pull starts only between `start()` and `stop()`** (`onScreen`):
+  a "Sync now" or a first-pull choice whose push outlives leaving the screen starts none. A new
+  pull **joins the cancelled one** first — an apply blocked in a TMDB call ends only when the call
+  returns — rather than finding `pullBusy` taken and giving up. **`linked` and `unlinked` cancel
+  and join the pull in progress** before touching the outbox or the pull rows, so an apply never
+  goes on writing a server's groups into a phone that is standalone, or linked elsewhere.
+- **The gate: no snapshot is applied until the first pull is settled** — the `settings` row
+  `server_first_pull` (`SETTING_SERVER_FIRST_PULL`), because a pull removes every title the server
+  does not name and the push only carries writes made since linking. `fetch()` settles it by
+  itself when `localLibrary()` is empty; otherwise it sets `awaitingFirstPull` and the Server
+  screen shows `FirstPullCard` — the first link's two halves, "Send this phone's library"
+  (`uploadLibrary`, below) and "Use the server's library" (`takeServerLibrary`), each behind a
+  confirm. `linked` and `unlinked` clear both pull rows and the upload row (`clearPullState`); "Delete everything" clears them with every table, so
+  the next pull finds an empty phone and takes the server's library back. "Delete movies and
+  shows" (`deleteLibrary`) forgets the revision (`clearRevision`) in its transaction: **any local
+  wipe the server knows nothing of forgets it**, or the next pull is a 204 and the phone stays
+  empty.
+- **The revision** is the `settings` row `server_snapshot_revision` (`SETTING_SERVER_REVISION`),
+  opaque, and names only a snapshot the phone holds **exactly**: it is written only when
+  `applySnapshot` reports the whole snapshot applied (`complete`), no pending command changed a
+  title's target (`exact` — a command folded on top may be one the server already holds, its
+  answer lost to a timeout, and a watch would then count twice), and no push settled a refusal
+  during the apply (`ApplyWindow.refused`, read inside the same transaction). Otherwise it is
+  **forgotten** (`clearRevision`) and the next pull fetches in full; leaving the screen mid-apply
+  leaves it forgotten, because `fetch()` already cleared it before the apply's first write (a
+  half-applied phone must never answer to the old revision should the server's hash return to it). **A push that settles a refusal forgets it too**, in its settle
+  transaction: a refused write changes nothing on the server, so its hash does not move and only
+  a full snapshot takes the write back off the phone. A title TMDB answers 404 for (or an
+  episode still unplaced after its season was refetched) is reported in `pullSkipped` and does
+  not hold it back.
+- **The apply** (`data/server/SnapshotApply.kt`, `applySnapshot` over `SnapshotWrites`, which
+  `VideoRepository` implements beside `RestoreWrites`) is the restore's run with exact groups.
+  Pass one folds each title's pending commands onto its snapshot group (`domain/Snapshot.kt`:
+  `foldMovie` / `foldShow`, the server's write rules in miniature — an add keeps an existing
+  date, a rating overwrites, `watchDelete` removes one watch at that instant compared as an
+  instant) and compares it with `localLibrary()` (`sameMovieState` / `sameShowState`, which
+  ignore the display title, order, an instant's spelling and an episode's own TMDB id): a match
+  opens no transaction and makes no call. Pass two writes the rest — titles on the device that the
+  snapshot does not name included, as empty exact groups — each in `inTransaction`, inside which
+  the commands are **read again** so a write made since the comparison is not lost.
+  `snapshotMovieGroup` / `snapshotShowGroup` never refuse an instant for being ahead of the
+  phone's clock: the server took it. Progress (`SnapshotProgress`) is published only for titles
+  the catalog lacks, since only they cost TMDB calls.
+- **A held show whose snapshot names an episode or season copy the device cannot place** has
+  those seasons refetched once (`unresolvedSeasons` → `refreshShowSeasons`, the show refresh with
+  `alsoSeasons`) before it is written; an outage there leaves the show untouched and the pull
+  incomplete. A show the apply materialised is fetched whole and needs none.
+- **An acknowledged command outlives a stale snapshot** (`ApplyWindow`): while an apply runs, the
+  push hands it every command the server applied or already had — **before** the settle
+  transaction deletes them, so a title is never read with its command in neither place — and the
+  apply folds them in with the queue (deduplicated by id, in `seq` order) until it has written
+  that title (`PendingCommands.written`). Refused commands are not kept: their correction is the
+  next full snapshot, which forgetting the revision guarantees. Nothing in the apply calls `send` or mirrors to TMDB (`ImportToTmdb.NONE`).
+
+**The first link's upload is built** (phase 3's fourth piece; `data/server/ServerSyncService.kt`,
+the rules in `domain/ServerUpload.kt`). Six things hold it:
+
+- **The file is `localLibrary()`, posted to `POST /video/sync/backup`** (`ServerClient.startBackupImport`,
+  body `encodeSofalogBackup`) and polled at `GET` every two seconds (`backupImport`, a 404 is
+  null) — only while on screen: `stop()` cancels the poll, `start()` resumes it whenever the
+  `server_upload` row is there. The server's job is read into the device's own `RestoreJob`
+  (`parseServerRestoreJob`, snake_case → the restore's types; `RestoreReport.skippedByReason` is
+  the server's count by reason, empty on device runs), so the report uses the restore's labels.
+- **The clocks first.** `sendLibrary` reads the configuration again and does not start while
+  `uploadClockBlocks(skew)` — more than `UPLOAD_CLOCK_TOLERANCE` (ten minutes, the server's
+  `backupFutureTolerance`) either way — and says which clock is ahead (`clockSkewMessage`).
+  Nor while an on-device restore runs (`restoreRunning`, `RestoreRepository.isRunning`).
+- **The file supersedes the commands it covers.** The import answers every command
+  `import_running` until it ends, so a `watch` queued before the upload would apply after it — a
+  second row, a dated watch always inserting. In one transaction with the read, the commands on
+  titles the file names (`coveredCommands` over `syncTitles()`; a title the file does not name —
+  every watch removed — keeps its commands) are recorded in the `settings` row `server_upload`
+  (`SETTING_SERVER_UPLOAD`, a `PendingUpload`), and **the push skips them** (`sendable()` over
+  `sendableDuringUpload`) while `accepted` is false — **and every later command on a covered
+  title with them**: should the file prove never to have arrived, the covered ones go after all,
+  and a `watchDelete` queued since must not have overtaken its `watch`. Build and POST run under the push's `lock`. On the 202 they are deleted
+  (`deleteSeqs`) and the row becomes `accepted`; on an answer that refused the file the row goes
+  and they are sendable again. **No answer leaves the row**: the poll decides — a job whose
+  `started_at` differs from `priorJob` (the newest job before the POST, so the two clocks are
+  never compared; `uploadReachedServer`) means it landed; a 404 or the old job means it did not.
+  "Delete everything" keeps the row with the outbox it re-inserts (the rows keep their `seq`).
+- **The report decides the gate** (`uploadVerdict`): `done` with no skip in
+  `UPLOAD_RESEND_REASONS` (`movie_unavailable`, `show_unavailable`, `provider_unavailable`,
+  `not_listed_yet`) clears the row and settles the first pull in one transaction, then pulls;
+  any of them, a `failed` job, or a 404 after the 202 (the server restarted) clears the row and
+  leaves the gate shut — the card offers "Send this phone's library again", which converges.
+  Other skips (`episode_not_found`, `copy_kind_managed`, …) do not hold the pull back.
+- **While the row is there no snapshot is pulled** (`fetch()` returns before the gate's
+  self-settle, setting `awaitingFirstPull`), and `takeServerLibrary` does nothing: the commands it
+  covers are held on its account. A tap on Send while the row is there only polls — the file is
+  never sent twice on an unknown outcome.
+- **The Server screen**: `FirstPullCard` shows the import's progress (`restoreProgressLine`)
+  while `uploading`, otherwise both choices, the last report (`UploadReportLines`) and the
+  error; once settled the report stays on `LinkedCard`. A 409 is `ServerException.Reason.CONFLICT`
+  (a file import already runs for the account).
+
+**The configuration applied is built** (phase 3's fifth piece; `data/server/ServerSyncService.kt`'s
+configuration read, the rules in `domain/LinkedSettings.kt`, covered by `LinkedSettingsTest`).
+Five things hold it:
+
+- **The configuration is read on every foreground and kept.** `ServerSyncService.readConfig` runs
+  first in `start()`'s worker (before the push), and from the Server screen's resume and "Check
+  the connection" (`ServerLinkService.refresh` delegates to it); the upload's clock check and
+  linking by hand hand their answer to `acceptConfig` too. A good answer is published on
+  `ServerSyncService.config` (`ConfigRead`: answer, last error, clock skew — `ServerLinkService.status`
+  combines it in) and stored as JSON in the `settings` row `server_config`
+  (`SETTING_SERVER_CONFIG`) **only while the shadow row is there, checked in the write's
+  transaction**; a read that comes back after an unlink or a relink (the token changed) is
+  dropped. A failed read keeps the last good one. The stored copy is why the zone and the country
+  hold away from the server, which is where the phone mostly is.
+- **The link's settings rows belong to the link.** `server_config`, `server_zone_mode`
+  (`SETTING_SERVER_ZONE_MODE`, a `ZoneMode`) and `server_omdb_asked` (`SETTING_SERVER_OMDB_ASKED`)
+  are cleared by `linked` (a new link — maybe another server — asks again) and `unlinked` (the
+  zone and the country go back to the phone's own), both through `clearLinkSettings`, after
+  which `settingsChanged` (`VideoRepository.loadSettings`) re-reads them. "Delete everything" puts
+  them back with the shadow row (`LINK_SETTINGS`).
+- **`AppSettings` keeps the phone's own values and derives what runs.** `timeZone` and
+  `watchRegion` stay the phone's own settings, untouched by linking; `effectiveZone` /
+  `effectiveRegion` (`domain/LinkedSettings.kt`) are what `applySettings` puts in `UserZone` and
+  `WatchRegion`. **The zone is the server's only while linked, `ZoneMode.SERVER` was chosen and
+  the phone knows the name** — an unanswered question keeps the phone's own, so linking moves no
+  day by itself. **The country is the server's whenever linked with a configuration read**
+  (`serverRegionApplies`); a tracked title then refetches its listing on its next view, as after
+  an edit on the phone. Settings → Account shows the two zone choices as radio rows (the server's
+  read-only, "set in the web app"; the phone's own with its picker) and the country read-only.
+- **The first link's questions** (`linkQuestions`): asked on the Server screen in
+  `LinkQuestionsCard`, above the upload/discard card and independent of it — a phone with an
+  empty library settles its first pull by itself but is still asked. Only once a configuration
+  is stored, since the zone question names the server's zone. The zone question is open while
+  `server_zone_mode` is absent (`VideoRepository.setServerZoneMode`, refused unless linked); the
+  OMDb question while `serverOmdbKeyOffered` (linked, `omdbAvailable`, no key on the phone) and
+  `server_omdb_asked` is absent — "Not now" and a saved key both write it
+  (`markServerOmdbAsked`).
+- **The server's OMDb key is offered, never imposed.** `ServerLinkService.useServerOmdbKey` reads
+  `GET /video/sync/omdb-key` (`ServerClient.omdbKey`, a 404 is null) under the link's lock, then
+  hands it to `ImdbRepository.saveKey` — the typed key's path: checked with OMDb once, saved
+  encrypted in `OmdbKeyStore`, masked, removable — outside the lock. The key is never logged,
+  never in a message, never in Room. Settings → IMDb ratings offers it too
+  (`ImdbRatingsViewModel.serverKeyOffered`, false until both flows have answered so it never
+  flashes over a saved key), whatever the first link's answer was. Unlinking leaves it.
+
+**Restores go to the server while linked** (phase 3's sixth piece; `ServerSyncService.restoreOnServer`,
+the rules in `domain/ServerRestore.kt`, covered by `ServerRestoreTest`). Six things hold it:
+
+- **Linked, a file is never restored on the phone**: the next snapshot would undo it.
+  `RestoreRepository.start` refuses while `linked()` (the link store holds a token) and the page
+  calls `handOver()` instead, which gives up the ready file's **bytes as read** (`heldBytes`, kept
+  only for a file that parsed) and its `RestoreSource`. The phone still parses and validates the
+  file, for the preview's counts; the server's importer reads the same bytes, so one file gives
+  one result. A Ticket Box export goes to `POST /video/restore/ticket-box` (the web's route, job
+  `kind` `ticket_box`), the app's backup file to `POST /video/sync/backup` (`sofalog_backup`) —
+  `ServerClient.startImport` / `importJob` over `ServerRestoreKind`; `parseServerRestoreJob` takes
+  the expected kind. Creating a backup stays available.
+- **When it may start** (`serverRestoreBlock`, in this order): linked; no first-link upload in
+  flight; the first pull settled (`FIRST_PULL_UNSETTLED` points to Settings → Server, and the page's
+  `OnServerCard` says so before a file is picked); no restore already followed; no restore running
+  on the phone. Refused, the sentence is `serverRestoreBlockMessage`.
+- **The push goes first, under the same lock as the POST** (`pushLocked`, which now reports whether
+  every request was answered): every write made before the restore reaches the server before it,
+  as a restore on the phone applies on top of what is there. An unanswered push means the restore
+  does not start, and the page gives the push's own reason (`restoreErrorMessage` over the
+  `lastError` it left — a revoked token says "Unlink and pair again", not "couldn't reach"). What the push leaves queued (unknown to the server, or answered retry) goes after
+  the import, as it would have anyway; a write made while the import runs is answered
+  `import_running` and stays queued. **Unlike the first-link upload, no command is held back**: the
+  file is not the phone's library, so it does not carry them. The backup file also gets the upload's
+  clock check (`uploadClockBlocks`); a Ticket Box file, stamped by another app, does not.
+- **The `server_restore` row** (`SETTING_SERVER_RESTORE`, a `PendingServerRestore`: kind,
+  `priorJob`, `accepted`) is written before the POST, so the poll resumes after the process dies
+  (`start()` polls when it is there) and an unanswered POST is never sent again blind —
+  `serverRestoreReached` compares `started_at` with the job seen before the POST, as the upload
+  does. `clearPullState` clears it with the link; "Delete everything" puts it back.
+- **While the row is there no snapshot is pulled** (`fetch()` returns first): the snapshot would be
+  half the file's. **The job's end is followed by a pull whatever the report says** — the phone holds
+  only the server's state and what it pushed, so nothing the server skipped is lost by pulling.
+  That pull is `restartPull`, not `startPull`: a pull still applying fetched before the restore
+  (its row made every later fetch return first), so it is cancelled — it stops between two titles,
+  as on `stop` — and a fresh one fetches; `startPull` would see it active and drop the request.
+  A 404 after the server took the file (it restarted) clears the row, says the same file again is
+  safe, and pulls what was written.
+- **The page** (`RestoreFlow`): linked, a restore under way, its report or why it failed
+  (`ServerRestoreStatus.active`) replaces the picker on both restore pages, as a phone job does;
+  the report uses the restore's labels, has no Stop (the server's job cannot be stopped from here)
+  and says the app may be left; "Import another file" / "Back" calls `dismissServerRestore`.
+  The confirm names the server and never asks "Also send to my TMDB account" — the server mirrors
+  under its own switches. `ServerRestoreStatus` is in memory; `sent` tells "not finished" from
+  "not started" when only an error is known.
+
+**The Jellyfin-owned copy kind is built** (phase 3's eighth and last piece; the rule is
+`domain/LinkedSettings.kt`'s `jellyfinManaged`, covered by `LinkedSettingsTest`). While the
+server's Jellyfin scan owns the `jellyfin` kind (D-033 — the configuration read's
+`jellyfinSynced`), the server refuses that kind's `copyAdd` / `copyRemove` and its snapshot leaves
+it out, and the scan's own answer (`jellyfin_library`) is never sent to a device. Three things hold
+it:
+
+- **The tile is hidden, not shown read-only.** The phone never learns which titles the scan found,
+  so a dark tile would read "not on Jellyfin" for a title the web shows lit. `WatchNowSection`
+  (`ui/details/parts/DetailSections.kt`) — the one place the movie, show, season and episode pages
+  draw their tiles — keeps only `AppSettings.settableCopyKinds`, read from the stored settings, so
+  it holds offline. Its first frame starts from `VideoRepository.loadedSettings` (what
+  `loadSettings` last read — at startup and on every link-owned change), never from every kind:
+  the section is a lazy item that recomposes from that initial value each time it scrolls back
+  into view, so starting from `CopyKind.entries` drew the tile and took it back a frame later. The show page's per-kind coverage is per tile, so it needs nothing more.
+- **Managed means linked with a stored configuration that says so** (`AppSettings.jellyfinManaged`).
+  No configuration read yet is not managed: a write then is refused by the server, settled like any
+  refusal, and undone by the next pull.
+- **The copy writes do nothing for a managed kind** (`VideoRepository.copyKindManaged`, first in
+  `setMovieCopy`, `setShowCopy` and `setSeasonCopy`): checked before anything is tracked, as the
+  server refuses the command before it looks the title up — a tap the page had not yet redrawn
+  away. Hand-set `jellyfin` rows already on the phone go with the next pull (the snapshot does not
+  name them); commands queued before the flag turned on are refused and settled. A first-link
+  upload's `copy_kind_managed` skip does not make the upload incomplete. Unlinking brings the tile
+  back as an ordinary hand-set kind, with no Jellyfin copies left on the phone.

@@ -26,6 +26,10 @@ const val SKIP_EPISODE_NOT_FOUND = "episode_not_found"
 const val SKIP_UNKNOWN_COPY_KIND = "unknown_copy_kind"
 const val SKIP_SEASON_NOT_FOUND = "season_not_found"
 
+// Only the server's backup importer answers these two (the first link's upload, D-040).
+const val SKIP_NOT_LISTED_YET = "not_listed_yet"
+const val SKIP_COPY_KIND_MANAGED = "copy_kind_managed"
+
 const val RESTORE_HISTORY = "history"
 const val RESTORE_RATING = "rating"
 const val RESTORE_WATCHLIST = "watchlist"

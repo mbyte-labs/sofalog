@@ -291,3 +291,24 @@ func TestMiddlewareBearerToken(t *testing.T) {
 		t.Errorf("Basic header beside a cookie: %d %s", basic.Code, basic.Body)
 	}
 }
+
+// The routes a linked phone calls outside the linked protocol's own prefix
+// stay reachable by its token: the TMDB account screen reads the server's link
+// and flips its switches through the web's own routes (D-040), and a device
+// ends its token through DELETE /api/v1/token. A narrowing of tokenAPIPrefix
+// would break those screens without failing any other test.
+func TestTokenMayReachTheDeviceRoutes(t *testing.T) {
+	t.Parallel()
+	for path, want := range map[string]bool{
+		"/api/v1/video/tmdb/link":      true,
+		"/api/v1/video/tmdb/link/sync": true,
+		"/api/v1/video/sync/config":    true,
+		"/api/v1/token":                true,
+		"/api/v1/auth/tokens":          false,
+		"/api/v1/games/library":        false,
+	} {
+		if got := tokenMayReach(path); got != want {
+			t.Errorf("tokenMayReach(%q) = %v, want %v", path, got, want)
+		}
+	}
+}

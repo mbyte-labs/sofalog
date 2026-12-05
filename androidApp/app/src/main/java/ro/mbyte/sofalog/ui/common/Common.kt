@@ -64,6 +64,14 @@ fun restoreRepository(): RestoreRepository = (LocalContext.current.applicationCo
 fun backupRepository(): BackupRepository = (LocalContext.current.applicationContext as SofalogApp).backup
 
 @Composable
+fun serverLink(): ro.mbyte.sofalog.data.server.ServerLinkService =
+    (LocalContext.current.applicationContext as SofalogApp).server
+
+@Composable
+fun serverSync(): ro.mbyte.sofalog.data.server.ServerSyncService =
+    (LocalContext.current.applicationContext as SofalogApp).serverSync
+
+@Composable
 fun imdbRepository(): ImdbRepository = (LocalContext.current.applicationContext as SofalogApp).imdb
 
 /** runCatching that lets coroutine cancellation through. */

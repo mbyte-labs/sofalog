@@ -120,10 +120,11 @@
             without use, and logging out deletes it.
           </li>
           <li>
-            <strong>Devices you pair</strong>: when you create a pairing code
-            under Settings → Devices, the server stores the name you gave the
-            device, when the code was created and when it was last used, and a
-            hash of its access token, never the token itself. For a paired
+            <strong>Devices you pair</strong>: when you allow a device on the
+            pairing page, or create an access code by hand under Settings →
+            Devices, the server stores the device's name, when it was paired
+            and when it was last used, and a hash of its access token, never
+            the token itself. For a paired
             device it also keeps, for 90 days, the ids of the changes that
             device sent, so that none is applied twice.
           </li>

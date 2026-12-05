@@ -49,19 +49,37 @@ interface TmdbSyncDao {
     // ---- the outbox
 
     /**
-     * Whether a change of [kind] is to be queued: linked, not broken, and that kind's switch on.
+     * Whether a change of [kind] is to be queued: linked, not broken, that kind's switch on — and
+     * the app not linked to a sofalog server, which mirrors to TMDB itself in that mode (D-040).
      * The guard lives in SQL so no caller can forget part of it.
      */
     @Query(
         "SELECT EXISTS(SELECT 1 FROM user_tmdb_accounts WHERE id = 1 AND broken_at IS NULL AND (" +
             "(:kind = 'rating' AND sync_ratings = 1) OR (:kind = 'watchlist' AND sync_watchlist = 1) OR " +
-            "(:kind = 'favorite' AND sync_favorites = 1)))",
+            "(:kind = 'favorite' AND sync_favorites = 1))) " +
+            "AND NOT EXISTS(SELECT 1 FROM settings WHERE name = 'server_linked')",
     )
     suspend fun syncEnabled(kind: String): Boolean
 
-    /** Linked and not broken, whatever the switches say: the guard of a send the user asked for once. */
-    @Query("SELECT EXISTS(SELECT 1 FROM user_tmdb_accounts WHERE id = 1 AND broken_at IS NULL)")
+    /**
+     * Linked and not broken, whatever the switches say: the guard of a send the user asked for
+     * once. Never while the app is linked to a sofalog server.
+     */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM user_tmdb_accounts WHERE id = 1 AND broken_at IS NULL) " +
+            "AND NOT EXISTS(SELECT 1 FROM settings WHERE name = 'server_linked')",
+    )
     suspend fun syncLinked(): Boolean
+
+    /**
+     * The app is linked to a sofalog server: the device's TMDB link is inert — it queues nothing,
+     * sends nothing and offers no setup — and the server mirrors instead (D-040).
+     */
+    @Query("SELECT EXISTS(SELECT 1 FROM settings WHERE name = 'server_linked')")
+    suspend fun serverLinked(): Boolean
+
+    @Query("SELECT EXISTS(SELECT 1 FROM settings WHERE name = 'server_linked')")
+    fun observeServerLinked(): Flow<Boolean>
 
     @Query(
         "SELECT id FROM user_tmdb_sync WHERE kind = :kind AND target_type = :targetType AND tmdb_id = :tmdbId " +

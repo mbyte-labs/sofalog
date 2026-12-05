@@ -195,10 +195,11 @@ convention and `/verify` greps rather than by package boundaries (D-014):
     is the one presented, which the middleware stamped on the request, so no other token is in
     reach; a session presents none and is a 403. It revokes as the web's Revoke does (the row is
     kept and stamped), and a token already revoked from the web in the same instant is still a
-    204. `auth` registers it — the one route of that package outside `/api/v1/auth/`.
-  - **One route answers a token and nothing else**: `GET /video/sync/config`, the linked app's
-    configuration read (D-040), which carries the server's OMDb key and so refuses a session
-    with a 403. The middleware stamps the presenting token's id on the request beside the user's;
+    204. `auth` registers it — one of that package's two routes outside `/api/v1/auth/`, both
+    under `/api/v1/token`: this self-revoke and the public pairing redemption `POST` (in `publicAPI`).
+  - **Two routes answer a token and nothing else**: `GET /video/sync/config`, the linked app's
+    configuration read (D-040), and `GET /video/sync/omdb-key`, which hands a device whose user
+    chose it the server's OMDb key; both refuse a session with a 403. The middleware stamps the presenting token's id on the request beside the user's;
     that id is how the route knows its caller is a paired device.
   - **Tokens never expire.** The table has no expiry column; `last_used_at` (rewritten at most once
     an hour) is what shows a stale device to revoke by hand.
@@ -210,7 +211,21 @@ convention and `/verify` greps rather than by package boundaries (D-014):
   The mint also answers **`base_url`** — `BASE_URL` itself, never the request's host — so a client
   holding the response knows both halves of a pairing. The SPA's **Devices page**
   (`settings/devices`) is the UI: the list with each device's last use, a two-step Revoke, and a
-  mint whose result is shown once as a QR code (D-040 has the payload).
+  mint by hand whose result is shown once as text — the fallback when the browser pairing below
+  cannot reach the app.
+  - **The Android app pairs through the browser** (D-040), with RFC 7636's S256 code challenge.
+    It opens the SPA's approval page, `settings/devices/pair?name=&challenge=&state=`; the
+    signed-in user taps Allow, which is **`POST /auth/device-pairings`** (session only, like
+    everything under `/auth`) answering a one-time code; the page hands `sofalog://pair?code=&state=`
+    back to the app as a link the user taps; the app sends the code and its verifier to
+    **`POST /token`** — public, since the app holds no credential yet — and gets the mint's answer.
+    The code is single-use (spent by the first attempt, right or wrong), lives five minutes, is
+    kept in memory (a restart forgets it), and at most five wait per account. An account already
+    at its token limit is refused at the approval, on the page, not at the redemption. The **token never
+    travels in a link**; the code does, and it is useless without the verifier, so an app that
+    registered the same scheme gains nothing. Every refusal of a code is the same 401. The single
+    sign-on login carries the page's query string through its `next`, so the approval page
+    survives a sign-in.
 - Schema: `users.email` is `NOT NULL UNIQUE` (the identifier), `users.display_name` is nullable and
   **not** unique, `users.password_hash` is **nullable** (an OIDC-only user has no local password),
   `users.match_watchlist` is the [D-028](#d-028--matching-watchlists-is-opt-in-and-only-ever-shows-the-overlap-with-your-own-list) consent flag (`NOT NULL DEFAULT 0`, written only by its
@@ -275,8 +290,8 @@ existing nginx / Traefik / Nginx Proxy Manager. The app must behave correctly th
   3. Final stage — minimal `alpine`/`distroless` image (~20–30 MB)
 - `docker-compose.yml`: `app` (with a `./data` volume) + `caddy` (TLS termination).
 - Provider API keys are server-side configuration only — never in an API response, never in the SPA
-  bundle, never logged. The one exception is the OMDb key, which a linked Android app is handed
-  over a route that answers a device token only
+  bundle, never logged. The one exception is the OMDb key, which a linked Android app may take,
+  on its user's say-so, over a route that answers a device token only
   ([D-040](#d-040--the-android-app-is-a-local-first-client-standalone-or-an-outbox-and-a-snapshot-against-a-server-that-stays-the-source-of-truth)).
   The compose file *names* every variable and takes its value from
   `.env` or the environment; a key is never written into a committed file or baked into an image
@@ -2606,9 +2621,10 @@ start, but the video section is meant to reach it, and the first screen is Up Ne
   ([D-041](#d-041--imdb-scores-on-the-android-app-come-from-omdb-with-the-users-own-key)). The
   server has its own OMDb key
   ([D-042](#d-042--imdb-scores-on-the-web-app-come-from-omdb-with-one-server-wide-key-and-a-shared-cache)),
-  and **a linked app is handed that one key** through the configuration read described below —
-  the single exception to the rule, decided on request so a linked phone shows IMDb scores
-  without a second key and away from the home network.
+  and **a linked app may take that one key** — offered to a user with no key of their own, read
+  only on their yes, through a route described below — the single exception to the rule,
+  decided on request so a linked phone shows IMDb scores without a second key and away from the
+  home network.
 - **Artwork comes from TMDB's image CDN into the app's own cache**; a tracked item's posters are
   kept, the rest are fetched on demand. The app never reads `data/assets` from a server.
 - **The domain rules exist twice**, in Go and in Kotlin: the status recompute and its sticky
@@ -2646,20 +2662,25 @@ defaulting to `RO`; changing it costs each tracked title one refetch on its next
 
 **Linked — the server is the source of truth**
 
-- **Pairing is an API token, issued by the server to a signed-in user and shown once as a QR
-  code** on a Devices page in the SPA; the code carries `BASE_URL` and the token, the app scans
-  it. A session mints the token, so it works under OIDC, where no password exists to type
-  ([D-018](#d-018--configuring-oidc-disables-local-authentication-entirely)). Only the hash is
-  stored (§3), each device is listed by name and revocable on its own. The token is a credential
-  for the data, not for the account: it reaches every route except those under `/auth`, never
-  expires, and survives a password change (§3 has the rules). **The code's content is settled:**
-  one JSON document, `{"sofalog":1,"url":"<BASE_URL>","token":"sfl_…"}`, keys in that order —
-  `sofalog` is the payload's format version, `url` the mint's `base_url` (no trailing slash),
-  `token` the secret. JSON rather than a `sofalog://` link on purpose: a link is delivered to
-  whichever app registered the scheme and carries the secret as a URL parameter, while a document
-  is read only by the app's own scanner. The page also shows the two values as text, so a device
-  with no camera pairs by hand. The secret exists in the browser only while that panel is open —
-  never in storage, a URL or a log. This pulls **API tokens
+- **Pairing is an API token, issued by the server to a signed-in user — through the browser.**
+  In the app's Settings → Server the user types the address they open sofalog at and a name for
+  the phone; the app opens the server's approval page in the browser, the user signs in there if
+  asked (local or single sign-on, [D-018](#d-018--configuring-oidc-disables-local-authentication-entirely))
+  and taps Allow, and the page hands the app a one-time code through `sofalog://pair`, which the
+  app exchanges with the verifier only it holds (RFC 7636 S256) for the token. §3 has the routes
+  and the code's rules. Only the hash is stored (§3), each device is listed by name on the
+  Devices page and revocable on its own. The token is a credential for the data, not for the
+  account: it reaches the video API and never `/auth`, never expires, and survives a password
+  change (§3 has the rules). **The token never travels in a link** — only the code, which is
+  worth nothing without the verifier, so another app that registered the scheme gains nothing.
+  The app keeps the verifier, the state and the token encrypted in its no-backup storage, never
+  logged. **Pairing by hand stays as the fallback**: the Devices page mints a token and shows the
+  address and the secret once, as text, and the app's Server screen takes the two typed or pasted
+  — it tries the token against the configuration read and keeps it only once the server accepts
+  it. The secret exists in the browser only while that panel
+  is open — never in storage, a URL or a log. **The app ships without Google services** — it is
+  distributed outside the Play Store — which is why it scans nothing: a QR scanner would have
+  been the app's one library for a one-time step. This pulls **API tokens
   forward from M5** ([D-007](#d-007--oidc-and-api-tokens-ship-in-m5-but-the-schema-makes-room-in-migration-1)
   made room for them in the first migration).
 - **Every write lands in the local database and in an outbox, in one local transaction.** An
@@ -2903,7 +2924,11 @@ defaulting to `RO`; changing it costs each tracked title one refetch on its next
   the snapshot is the whole truth and a backup file is not. The device records the revision
   **only when the whole snapshot has been applied**, so a run cut short — by an outage or by
   leaving the app — is simply pulled again and converges. A title TMDB no longer lists is skipped
-  and reported and does not hold the revision back; an outage does. Applying a snapshot never
+  and reported and does not hold the revision back; an outage does. The device also **forgets**
+  the revision whenever it may hold what the snapshot does not — a command the server refused
+  (which leaves the server's hash unchanged), a pending command that changed a title as it was
+  re-applied on top (it may be one the server already holds, its answer lost), or a local wipe —
+  so the next pull is fetched in full rather than answered "unchanged". Applying a snapshot never
   writes to the outbox and never mirrors to TMDB.
 - **Applying costs nothing for a title that already matches.** Every write the phone itself makes
   changes the revision, so nearly every return to the foreground brings a snapshot. The app
@@ -2921,24 +2946,16 @@ defaulting to `RO`; changing it costs each tracked title one refetch on its next
   and nothing would be queued to put it back before the next return to the foreground.
 - **A second read returns the user's server configuration**, fetched with each foreground sync:
   the server's **TMDB account link** for this user (its state and its three sync switches —
-  what the app's TMDB screen shows while linked, below), the server's **OMDb key** (null when it
-  has none), the user's **effective time zone**
+  what the app's TMDB screen shows while linked, below), **whether the server has an OMDb key**
+  (never the key itself), the user's **effective time zone** on the server
   ([D-038](#d-038--every-instant-is-stored-in-utc-every-day-is-measured-in-the-users-zone)),
   the server's **watch region**, whether its **Jellyfin library scan owns the `jellyfin` copy
   kind**, and the **protocol version** it speaks (an integer, starting at
   1, raised when a command type or a snapshot field is added). These left the snapshot: they are
-  settings, not log. A linked
-  app measures its day in that zone and lists providers for that region, and **neither is
-  editable on the device while linked** — the zone is set on the web, since its route is under
-  `/auth`, which a token cannot reach (§3). **This route answers a token and nothing else**, so
-  the key it carries never reaches a browser; it is never logged, and the app keeps it in the
-  encrypted store its own key uses, apart from that key, and deletes it on unlinking. While
-  linked the server's key is the one used; the user's own
-  ([D-041](#d-041--imdb-scores-on-the-android-app-come-from-omdb-with-the-users-own-key)) is the
-  fallback when the server has none. Any paired device of any account can therefore read the
-  server's OMDb key — accepted for a household server.
+  settings, not log. A linked app lists providers for that region, which is **not editable on
+  the device while linked**. **This route answers a token and nothing else.**
   **It is built: `GET /video/sync/config`** (package `features/video/devicesync`) answers
-  `{protocolVersion, timezone, serverTime, watchRegion, omdbApiKey, jellyfinSynced, tmdbLink}` — camelCase like the rest of
+  `{protocolVersion, timezone, serverTime, watchRegion, omdbAvailable, jellyfinSynced, tmdbLink}` — camelCase like the rest of
   the linked protocol, every field always present and null where there is none (these are
   settings, so the backup file's "absent means not there" has no claim on them). `tmdbLink` is
   `{linked, broken, username, setupDone, sync{ratings, watchlist, favorites}}`.
@@ -2957,10 +2974,45 @@ defaulting to `RO`; changing it costs each tracked title one refetch on its next
   `GET /video/tmdb/link` project, so the two cannot describe a link differently, and its query
   does not select the TMDB session id — a column never read cannot be sent. **The zone is the
   one the server measures the user's day in** (`ClockFor`, D-038), which is `effective_timezone`
-  for every name the server can load. **The key has one accessor**, `provider.OMDb.APIKey`, with
-  this route its only caller; the response is `Cache-Control: no-store`. It is read on every
+  for every name the server can load. **It never carries the OMDb key**, only `omdbAvailable`
+  (`provider.OMDb.Configured`); the key's one accessor, `provider.OMDb.APIKey`, has the key
+  route below as its only caller, answered `Cache-Control: no-store`. It is read on every
   foreground sync rather than once at pairing, because everything in it can change on the server
-  afterwards. A pure local read: never a provider call, never a 503.
+  afterwards. A pure local read: never a provider call, never a 503. **`omdbAvailable` replaced
+  an earlier `omdbApiKey`** that carried the key itself — the one recorded exception to "never
+  break an existing `/api/v1` response shape": the field reached `main` but no release tag and no
+  client ever read it, so `protocolVersion` stayed 1 and no version was added.
+- **The time zone is the device's choice, asked at the first link.** Beside upload or discard,
+  linking asks once whether the app measures its day in **the server's zone** for this user
+  (named in the prompt) or keeps **the device's own** zone setting — the standalone one, which
+  follows the device until a zone is picked. The answer is kept in the device's database and
+  can be changed later under Settings → Account. Following the server's, the zone is shown
+  and not editable on the device — it is set on the web, since its route is under `/auth`,
+  which a token cannot reach (§3) — and a change there reaches the device at its next
+  foreground sync. Keeping its own, the zone is edited on the device as when standalone and is
+  never sent to the server. **Why:** the server's zone is the account's, and a phone can live
+  somewhere else — a user travelling, or one who wants the phone's day to be the place they are
+  in — so imposing it would make the phone's "today" the wrong one for its user. **What it
+  costs:** only the device's day-measured views follow the choice — Up Next's aired and
+  airs-today flags, the upcoming calendar, the statistics' years, the refresh's aired-since arm
+  and the device's own status recompute; the log never differs, every instant being UTC on both
+  sides. A phone in another zone than the web can therefore call a show finished a few hours
+  before or after the web does, around an episode that has aired today in one zone and not yet
+  in the other — accepted, since each side reads its own user's day out of the same log, and
+  the next recompute on either side settles it.
+- **The server's OMDb key is offered, never imposed.** The configuration read says only
+  whether the server has one (`omdbAvailable`). A linked app with no OMDb key of its own tells
+  its user so — at the first link and on Settings → IMDb ratings — and offers to use it; only
+  on that yes does it read the key, from `GET /video/sync/omdb-key`, and save it as **the
+  device's own key**
+  ([D-041](#d-041--imdb-scores-on-the-android-app-come-from-omdb-with-the-users-own-key)) in
+  the encrypted store a typed one uses, where it is shown masked and replaced or cleared like
+  one. A device that already has a key is not offered the server's, and nothing replaces a key
+  the user saved. Unlinking leaves it in place — the user chose to keep it on the phone. That
+  route answers a token and nothing else, so the key never reaches a browser, and is never
+  logged; a server with no key answers it 404. Any paired device of any account can read the
+  server's OMDb key — accepted for a household server. **It is built: `GET /video/sync/omdb-key`**
+  (package `features/video/devicesync`) answers `{apiKey}`, `Cache-Control: no-store`.
 - **Unreachable is normal, not an error.** Away from the home network the app keeps working from
   its database and the outbox grows; a failed push is silent and nothing is retried until the
   next write or the next return to the foreground.
@@ -2988,7 +3040,9 @@ defaulting to `RO`; changing it costs each tracked title one refetch on its next
   the app.
 
 **Switching modes.** Linking a standalone app asks once: **upload** what the device holds or
-**discard** it and take the server's state.
+**discard** it and take the server's state. The same first link also asks **which time zone the
+phone follows** — the server's or its own — and, when the server has an OMDb key and the phone
+has none, **whether to use the server's** (both above).
 
 - **The upload is the backup file, sent to a server-side importer — not a run of commands.** The
   app writes its backup document (below) and posts it; the server runs it as a job in the Ticket
@@ -3050,6 +3104,15 @@ defaulting to `RO`; changing it costs each tracked title one refetch on its next
   entry skipped as `not_listed_yet`. **The app reads the report before its first pull**: with
   any skip of those four reasons it uploads again later instead of pulling, or the phone loses
   what the server never received.
+- **The file supersedes the queued commands on the titles it names** (phase 3, the app's side).
+  A file import answers every command `retry` (`import_running`) until it ends, so a `watch`
+  queued before the upload would apply after it and, a dated watch always inserting, be a second
+  row beside the file's. The commands on a title the file names are therefore held back from the
+  push from the moment the file is read — in the same transaction — and dropped once the server
+  takes the file; refused, they are sent as usual. A command on a title the file does not name
+  (one whose every watch was removed, say) stays queued: the import leaves that title alone. An
+  upload whose answer was lost is never sent again blind: the app asks the importer's status
+  route whether a job started after the one it saw before posting.
 - **The app does not upload while the clocks disagree** (phase 3, the app's side). A file entry
   stamped more than ten minutes ahead of the server's clock is skipped as `future_timestamp`,
   and since the file wins per title a skipped entry reads as absent — unlike a command, a file
@@ -3079,12 +3142,15 @@ defaulting to `RO`; changing it costs each tracked title one refetch on its next
   "already gone".
 
 **The app's Settings mirror the web's, as far as a device can.** Data Sources, the time zone and
-the watch region are the device's own while it is standalone; linked, the zone and the region are
-the server's, shown and not editable (the configuration read above). The TMDB account shown is
+the watch region are the device's own while it is standalone; linked, the region is the
+server's, shown and not editable, and the zone is the server's or the device's as the user chose
+at linking (the configuration read above). The TMDB account shown is
 the server's too; its three sync switches are the one server setting the phone can change. The
 account's server parts
-(name, sign-in, matching), Users and Log out — which on a device means "remove the link to the
-server" — are listed and disabled until linking exists.
+(name, sign-in, matching) stay on the web. **Log out** — which on a device means "remove the link
+to the server" — is the Server page's unlink and its confirm, offered while linked and disabled
+otherwise. **Users is not in the app**: a token is refused on every `/auth/` route, so a phone can
+never manage accounts.
 
 **The TMDB account link and the Ticket Box restore run on the device** — reversed on request; this
 decision first kept both on the web. A standalone user has no server to run them, and both are
@@ -3183,11 +3249,19 @@ this work instead:**
   both believing the job theirs send everything twice; and because the device's link may be to a
   different TMDB account than the server's.
 - **A Ticket Box file is uploaded to the server**, to the same `POST /video/restore/ticket-box`
-  the web uses; the app polls the job, shows its report, then pulls the snapshot. The server's
+  the web uses, exactly as picked; the app polls the job, shows its report, then pulls the snapshot.
+  **The outbox is pushed first**, and the file posted only once that push was answered: the file
+  is not the phone's library and carries none of the queued writes, so — unlike the first link's
+  upload, which holds back the commands its file covers — every write made before the restore
+  reaches the server before it, as on the phone a restore applies on top of what is there. No
+  snapshot is pulled while the job runs (it would be half the file's), and its end is followed by
+  a pull **whatever the report says**: the phone holds only the server's state and what it pushed,
+  so a skip loses it nothing. The server's
   rules apply unchanged, including its mirroring, and the "Also send to my TMDB account" question
   is not asked. No restore command exists, and the server must be reachable to start one.
 - **The app's own backup file is uploaded to the server too**, to the importer the link's upload
-  uses (above); the app polls the job, shows its report, then pulls the snapshot. Restoring one
+  uses (above), exactly as picked, after the same push and with the upload's clock check; the app
+  polls the job, shows its report, then pulls the snapshot. Restoring one
   **on the device** is disabled while linked — the server is the copy of record in that mode, and
   a local restore would be undone by the next snapshot. The server must be reachable to start
   one; creating a backup stays available.
@@ -3201,31 +3275,77 @@ reach the app only where they are ordinary user state.
 **Delivery** is its own track beside the milestones, in three phases: **(1)** the standalone
 app, which changes nothing on the server; **(2)** the server side — API tokens and the Devices
 page, `episodes.tmdb_id`, the snapshot with its revision, the configuration read, the command
-batch with its table of applied ids, the backup-file importer and the token's self-revoke, each
+batch with its table of applied ids, the backup-file importer, the token's self-revoke and the
+browser pairing's two routes, each
 landing with its `api/openapi.yaml` change; **(3)** linking. Route names are settled when phase 2
 is built; the linked protocol's own routes share the prefix `/video/sync/`. Of phase 2,
 `episodes.tmdb_id`, the **API tokens** (`/auth/tokens`, [§3](#authentication)), the **Devices
 page**, the **snapshot** (`GET /video/sync/snapshot`), the **command batch**
-(`POST /video/sync/commands`), the **configuration read** (`GET /video/sync/config`), the
+(`POST /video/sync/commands`), the **configuration read** (`GET /video/sync/config`) with its
+**OMDb key read** (`GET /video/sync/omdb-key`), the
 **token's self-revoke** (`DELETE /token` — an account route, so not under the linked protocol's
-prefix) and the **backup-file importer** (`POST` / `GET /video/sync/backup`) are built: phase 2
-is complete, and what remains is phase 3, the app's side of linking.
+prefix), the **backup-file importer** (`POST` / `GET /video/sync/backup`) and the **browser
+pairing** (`POST /auth/device-pairings`, `POST /token`, the SPA's approval page) are built: phase 2
+is complete, and what remains is phase 3, the app's side of linking. **Phase 3's first piece is
+built: pairing** — Settings → Server types the address, signs in through the browser, stores the
+token encrypted, reads the configuration (warning when the clocks differ by more than three
+minutes) and unlinks through the self-revoke; the same screen takes an access code by hand. A
+redemption that got no answer keeps the attempt (the code is unspent; a certificate the app does
+not trust ends it and is reported as such), one cancelled mid-exchange
+does not link, and a waiting attempt past its thirty minutes is started over when the browser is
+reopened. **The second piece is built too: the outbox and its push** — every write made while
+linked lands in the device's database and, in the same transaction, in an outbox of commands,
+sent in order when the app comes on screen and a few seconds after each write; linking empties
+the device's TMDB outbox and makes its TMDB link inert. **The third piece is built: the snapshot
+pull** — after the push each time the app comes on screen (and once at linking), the snapshot is
+fetched with the last applied revision and applied title by title, the commands still held
+re-applied on top, a matching title costing nothing, and the revision recorded only once the
+whole of it is applied. **No snapshot is applied until the link's first pull is settled**, since
+a pull removes what the server does not hold: a phone with no user state of its own settles it by
+itself, and a phone with a library is offered the first link's choice on Settings → Server.
+**The fourth piece is built: the upload half of that choice** ("Send this phone's library") —
+the clock check, the backup file posted to the importer, the job polled while on screen, its
+report read before the first pull — beside the **discard** half ("Use the server's library").
+**The fifth piece is built: the configuration applied** — the configuration read on every return
+to the foreground and kept on the phone, so the zone and the country it decides hold away from the
+server; the first link's **time-zone question** (follow the server's zone, or keep the phone's
+own — unanswered keeps the phone's own; changeable under Settings → Account) and its **OMDb
+question** (asked when the server has a key and the phone none; also offered on Settings → IMDb
+ratings); and the **server's where-to-watch country**, read-only on the phone while linked.
+**The sixth piece is built: files go to the server while linked** — a Ticket Box export or the
+app's backup file picked under Backup & Restore is posted as picked to that kind's importer after
+the push, the job followed while on screen and its end followed by a pull; restoring on the phone
+is refused while linked. **The seventh piece is built: the TMDB screen's server link** — while
+linked, Settings → TMDB account shows the server's link from the stored configuration read (none,
+broken, setup not done, or working), and for a working link whose setup is done its three
+switches, each tap a direct `PUT /video/tmdb/link/sync` whose answer is stored in place of the
+configuration's link, never a queued command. **The eighth and last piece is built: the
+Jellyfin-owned copy kind** — while the configuration read's `jellyfinSynced` is true the detail
+pages hide the `jellyfin` tile (the phone never learns the scan's answer, so a tile could only
+read wrong) and the copy writes do nothing for that kind, before anything is tracked. Phase 3 is
+complete.
 
 **A server on plain `http://` is accepted, with a warning at pairing.** A home server reached by
 its LAN address usually has no certificate, and requiring one would shut out the very setup the
 linked mode exists for. Three rules hold it:
 
-- **The warning is a confirm, shown once, before the link is saved.** When the scanned or typed
-  `url` is `http://`, the app says that the connection is not encrypted — anyone on the same
+- **The warning is a confirm, shown once, before the browser is opened.** When the typed
+  address is `http://` (the sign-in crosses the network too), the app says that the connection is not encrypted — anyone on the same
   network can read the token and the library it opens, and the token never expires — and that
   `https://` is the answer for a server reached from outside the home. Declining links nothing.
   An `https://` address shows no warning.
 - **The app permits cleartext as a whole, and only the user's server ever uses it.** Android
   cannot allow cleartext for a host unknown at build time, so the permission is app-wide; the
   TMDB, OMDb and image hosts are `https` constants in the app and are never built from input.
-- **The address is the mint's `base_url` and nothing rewrites it.** The app neither upgrades
-  `http` to `https` nor falls back the other way: a server that moves to `https` is paired again
-  from its Devices page, which is where the new address comes from.
+- **The address is the one the user typed, and nothing rewrites it.** It is the address the
+  browser reached the approval page at, so it is known to work; the redemption's `base_url` is
+  not substituted, and the app neither upgrades `http` to `https` nor falls back the other way.
+  A server that moves is paired again. With single sign-on the typed address must be the one the
+  provider returns to (`BASE_URL`'s), or the sign-in's flow cookie is on the wrong host.
+  **The app follows no redirect from the server**: followed, a 301 would turn the code exchange
+  into a GET and an `http` → `https` hop would drop the token's header, both reading as a refusal
+  when the fault is the address. A redirect is reported as one, and the user pairs with the
+  address the browser ended up at.
 
 **What D-004 still means.** The **SPA** stays exactly as it was: no IndexedDB mirror, no write
 queue, mutations need the server. And "works with providers down" is still satisfied server-side.
@@ -3243,7 +3363,13 @@ unreachable. **Rejected:** uploading a standalone library as commands when linki
 every watch both sides already hold. **Rejected:** clamping a command's future instant to the
 server's clock — the two databases then hold different rows and a delete by instant misses.
 **Rejected:** requiring `https://` to pair — it protects the token and locks out a server with no
-certificate on a home network, the common case.
+certificate on a home network, the common case. **Rejected:** pairing by scanning a QR code
+shown on the Devices page — the code was built first, but scanning needs a library, the free
+ones are either in maintenance mode or native, and the one Android ships with needs Google
+services, which an app distributed outside the Play Store cannot assume. **Rejected:** a
+`sofalog://` link carrying the token itself — it is delivered to whichever app registered the
+scheme. **Rejected:** a short code typed into the app — it needs a public route that can be
+guessed at, and so a rate limit, where the browser hand-off's code is 256 random bits.
 **Rejected:** background sync — a battery and permissions cost for a state the user
 only looks at when the app is open. **Rejected:** a Kotlin Multiplatform or shared-logic module
 to avoid the duplicated rules — the server is Go; shared fixtures hold the two together at a
@@ -3260,8 +3386,8 @@ purpose.
 **Why a user-supplied key:** OMDb's free key allows 1,000 requests a day **per key**. A key built
 into the app would be shared by every install and spent by the first few; a key each user creates
 is theirs alone. It is optional, so the app stays complete without it. **A linked app is the
-exception:** it is handed its server's key and uses that one, falling back to the user's own
-only when the server has none
+exception:** when the user has no key and the server has one, the app offers the server's, and
+on a yes saves it as the user's own key
 ([D-040](#d-040--the-android-app-is-a-local-first-client-standalone-or-an-outbox-and-a-snapshot-against-a-server-that-stays-the-source-of-truth)).
 The phone and the server then spend the same key's daily limit from two separate caches.
 
@@ -3337,8 +3463,8 @@ The rules:
   episode's score can be missing or a neighbour's; accepted. Specials are never looked up. The
   season page and every card show no IMDb score.
 - **The key is a server secret like the others**: `OMDB_API_KEY`, never logged and never in a
-  response — **with one exception**, the configuration read a linked Android app makes
-  (`GET /video/sync/config`), which answers a device token only
+  response — **with one exception**, `GET /video/sync/omdb-key`, which a linked Android app
+  asks only once its user chose the server's key, and which answers a device token only
   ([D-040](#d-040--the-android-app-is-a-local-first-client-standalone-or-an-outbox-and-a-snapshot-against-a-server-that-stays-the-source-of-truth)).
   It never reaches the SPA. OMDb takes it only as the `apikey` query parameter, so `server/provider` redacts that
   spelling too, and a refused key is `provider.ErrOMDbAuth`, which does not wrap

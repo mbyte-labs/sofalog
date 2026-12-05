@@ -56,12 +56,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ro.mbyte.sofalog.R
 import ro.mbyte.sofalog.data.RestoreSource
 import ro.mbyte.sofalog.data.RestoreState
+import ro.mbyte.sofalog.data.server.ServerRestoreStatus
+import ro.mbyte.sofalog.data.server.ServerSyncStatus
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbLinkStatus
 import ro.mbyte.sofalog.domain.ImportToTmdb
 import ro.mbyte.sofalog.domain.RESTORE_DONE
 import ro.mbyte.sofalog.domain.RESTORE_RUNNING
 import ro.mbyte.sofalog.domain.RestoreJob
 import ro.mbyte.sofalog.domain.RestoreSkip
+import ro.mbyte.sofalog.domain.ServerRestoreKind
 import ro.mbyte.sofalog.domain.SKIP_MOVIE_NOT_FOUND
 import ro.mbyte.sofalog.domain.SKIP_SHOW_NOT_FOUND
 import ro.mbyte.sofalog.domain.restorePercent
@@ -75,6 +78,8 @@ import ro.mbyte.sofalog.ui.common.ConfirmDialog
 import ro.mbyte.sofalog.ui.common.GitHubMark
 import ro.mbyte.sofalog.ui.common.formatInstant
 import ro.mbyte.sofalog.ui.common.restoreRepository
+import ro.mbyte.sofalog.ui.common.serverLink
+import ro.mbyte.sofalog.ui.common.serverSync
 import ro.mbyte.sofalog.ui.common.tmdbAccount
 import ro.mbyte.sofalog.ui.details.DetailScaffold
 import ro.mbyte.sofalog.ui.details.parts.DetailIcons
@@ -87,9 +92,16 @@ private const val TICKET_BOX_URL = "https://github.com/mbyte-labs/ticket-box"
  */
 @Composable
 fun RestoreScreen(onMenu: () -> Unit, onTicketBox: () -> Unit, onSofalog: () -> Unit, onBackup: () -> Unit) {
+    val linked = serverLink().status.collectAsStateWithLifecycle().value.linked
     SettingsPage("Backup & Restore", onMenu) {
         SettingsSectionTitle("Create backup")
-        SettingsNote("This device holds the only copy of your library. A backup file is how you keep another.")
+        SettingsNote(
+            if (linked) {
+                "Your sofalog server keeps your library. A backup file is a copy of what this phone holds."
+            } else {
+                "This device holds the only copy of your library. A backup file is how you keep another."
+            },
+        )
         ActionCard(
             DetailIcons.Box,
             "Create a backup",
@@ -152,23 +164,27 @@ fun TicketBoxRestoreScreen(
         source = RestoreSource.TICKET_BOX,
         title = "Restore a Ticket Box dump",
         chooseLabel = "Choose a Ticket Box export…",
-        confirmText = "Replace matching history with this file?",
+        confirmText = { onServer ->
+            if (onServer) "Replace matching history on your server with this file?" else "Replace matching history with this file?"
+        },
         onMenu = onMenu,
         onOpenMovie = onOpenMovie,
         onOpenShow = onOpenShow,
         onOpenSeason = onOpenSeason,
-        intro = listOf(
-            { TicketBoxStory() },
-            {
-                ActionCard(
-                    "Ticket Box on GitHub",
-                    "The source code of the app this backup comes from.",
-                    onClick = { uri.openUri(TICKET_BOX_URL) },
-                ) { GitHubMark() }
-            },
-            { ImportedCard() },
-            { TmdbCard(onAbout) },
-        ),
+        intro = { onServer ->
+            listOf(
+                { TicketBoxStory() },
+                {
+                    ActionCard(
+                        "Ticket Box on GitHub",
+                        "The source code of the app this backup comes from.",
+                        onClick = { uri.openUri(TICKET_BOX_URL) },
+                    ) { GitHubMark() }
+                },
+                { ImportedCard() },
+                { TmdbCard(onAbout, onServer) },
+            )
+        },
     )
 }
 
@@ -188,13 +204,15 @@ fun SofalogRestoreScreen(
         source = RestoreSource.SOFALOG,
         title = "Restore a sofalog backup",
         chooseLabel = "Choose a sofalog backup…",
-        confirmText = "Every movie and show in this file is replaced with the file's state. Everything else on " +
-            "this device stays.",
+        confirmText = { onServer ->
+            "Every movie and show in this file is replaced with the file's state. Everything else on " +
+                (if (onServer) "your server stays." else "this device stays.")
+        },
         onMenu = onMenu,
         onOpenMovie = onOpenMovie,
         onOpenShow = onOpenShow,
         onOpenSeason = onOpenSeason,
-        intro = listOf({ BackupImportedCard() }, { TmdbCard(onAbout) }),
+        intro = { onServer -> listOf({ BackupImportedCard(onServer) }, { TmdbCard(onAbout, onServer) }) },
     )
 }
 
@@ -202,20 +220,30 @@ fun SofalogRestoreScreen(
  * The page both restores share: pick the file, see what it holds, confirm, watch it run, read the
  * report. [intro] is what the page says before a job starts: one full-width grid item per entry,
  * a list rather than a grid scope so the file card's index below them is known.
+ *
+ * Linked to a server (D-040) the file is restored there, not here — the next snapshot would undo a
+ * local restore: the picked bytes go to the server's importer, the page follows that job, and the
+ * phone takes the result with the pull that follows it. [intro] and [confirmText] are told which.
  */
 @Composable
 private fun RestoreFlow(
     source: RestoreSource,
     title: String,
     chooseLabel: String,
-    confirmText: String,
+    confirmText: (onServer: Boolean) -> String,
     onMenu: () -> Unit,
     onOpenMovie: (Long) -> Unit,
     onOpenShow: (Long) -> Unit,
     onOpenSeason: (Long, Int) -> Unit,
-    intro: List<@Composable () -> Unit>,
+    intro: (onServer: Boolean) -> List<@Composable () -> Unit>,
 ) {
     val restore = restoreRepository()
+    val sync = serverSync()
+    val link by serverLink().status.collectAsStateWithLifecycle()
+    val syncStatus by sync.status.collectAsStateWithLifecycle(ServerSyncStatus())
+    val onServerJob by sync.serverRestore.collectAsStateWithLifecycle()
+    val onServer = link.linked
+    val intro = intro(onServer)
     // A file picked on the other restore page is not this page's to import.
     LaunchedEffect(source) { restore.enter(source) }
     val state by restore.state.collectAsStateWithLifecycle()
@@ -238,14 +266,16 @@ private fun RestoreFlow(
     // (the first item after it), and a started import replaces the page from the top. Keyed on the
     // phase alone, so a progress update or the finished report never moves the page.
     val grid = rememberLazyGridState()
-    val phase = when (state) {
-        is RestoreState.Active -> 2
-        is RestoreState.Ready -> 1
+    val phase = when {
+        onServer && onServerJob.active -> 2
+        state is RestoreState.Active -> 2
+        state is RestoreState.Ready -> 1
         else -> 0
     }
     LaunchedEffect(phase) {
         when (phase) {
-            1 -> grid.animateScrollToItem(intro.size)
+            // Linked, the "runs on your server" card sits above the intro.
+            1 -> grid.animateScrollToItem(intro.size + if (onServer) 1 else 0)
             2 -> grid.scrollToItem(0)
         }
     }
@@ -259,10 +289,15 @@ private fun RestoreFlow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            when (val s = state) {
-                is RestoreState.Active ->
+            val s = state
+            when {
+                // A restore on the server is shown on both pages, as a job on the phone is: there is one at a time.
+                onServer && onServerJob.active ->
+                    serverJob(onServerJob, sync::dismissServerRestore, onOpenMovie, onOpenShow, onOpenSeason)
+                s is RestoreState.Active ->
                     job(s.job, source == RestoreSource.SOFALOG, { confirmStop = true }, restore::discard, onOpenMovie, onOpenShow, onOpenSeason)
                 else -> {
+                    if (onServer) wide { OnServerCard(syncStatus.awaitingFirstPull) }
                     intro.forEach { wide(it) }
                     when (s) {
                         is RestoreState.Ready -> {
@@ -322,8 +357,9 @@ private fun RestoreFlow(
     if (confirmImport) {
         // Asked only of a working, set-up link, and only for the kinds this file holds. The
         // choice is the import's own: a "keep in sync" switch that is off does not hide a kind.
+        // Never while linked to a server: the device's TMDB link is inert then (D-040).
         val ready = state as? RestoreState.Ready
-        val linked = tmdb.account?.setupDone == true && !tmdb.broken
+        val linked = tmdb.account?.setupDone == true && !tmdb.broken && !tmdb.serverLinked
         val offerRatings = linked && (ready?.ratings ?: 0) > 0
         val offerWatchlist = linked && (ready?.watchlist ?: 0) > 0
         val offerFavorites = linked && (ready?.favorites ?: 0) > 0
@@ -336,7 +372,7 @@ private fun RestoreFlow(
             title = { Text("Import this file?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(confirmText)
+                    Text(confirmText(onServer))
                     if (offerRatings || offerWatchlist || offerFavorites) {
                         Column {
                             Text("Also send to my TMDB account", fontWeight = FontWeight.Medium)
@@ -355,6 +391,11 @@ private fun RestoreFlow(
             confirmButton = {
                 TextButton(onClick = {
                     confirmImport = false
+                    if (onServer) {
+                        // The bytes as picked, so the server's importer reads what this page previewed.
+                        restore.handOver()?.let { (from, file) -> sync.restoreOnServer(from.serverKind(), file) }
+                        return@TextButton
+                    }
                     restore.start(
                         ImportToTmdb(
                             ratings = offerRatings && sendRatings,
@@ -438,13 +479,13 @@ private fun ImportedCard() {
 
 /** What restoring the app's own backup does to the library, stated before the file is picked. */
 @Composable
-private fun BackupImportedCard() {
+private fun BackupImportedCard(onServer: Boolean) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("What gets restored", style = MaterialTheme.typography.titleSmall)
             SettingsNote(
                 "Watch history, ratings, watchlist, favorites, dropped shows and your copies. For every " +
-                    "movie or show in the file, what this device holds for it is replaced by what the file " +
+                    "movie or show in the file, what ${if (onServer) "your server" else "this device"} holds for it is replaced by what the file " +
                     "says — including removing what the file does not have. Movies and shows that are not " +
                     "in the file are not touched, so restoring the same file twice changes nothing.",
             )
@@ -458,7 +499,7 @@ private fun BackupImportedCard() {
  * notice itself lives on About alone, which the button leads to.
  */
 @Composable
-private fun TmdbCard(onAbout: () -> Unit) {
+private fun TmdbCard(onAbout: () -> Unit, onServer: Boolean) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -471,16 +512,96 @@ private fun TmdbCard(onAbout: () -> Unit) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Titles come from TMDB", style = MaterialTheme.typography.titleSmall)
                     SettingsNote(
-                        "The backup names movies and shows by their TMDB id and holds nothing else about " +
-                            "them. For each one not yet in your library, this device asks The Movie " +
-                            "Database for its details, seasons, episodes and artwork, and stores them " +
-                            "here — so a large file takes a while. Your watch history is never sent to TMDB.",
+                        if (onServer) {
+                            "The backup names movies and shows by their TMDB id and holds nothing else about " +
+                                "them. For each one not yet in your library, your server asks The Movie " +
+                                "Database for its details, and this phone fetches what it lacks when it " +
+                                "takes the result — so a large file takes a while. Your watch history is " +
+                                "never sent to TMDB."
+                        } else {
+                            "The backup names movies and shows by their TMDB id and holds nothing else about " +
+                                "them. For each one not yet in your library, this device asks The Movie " +
+                                "Database for its details, seasons, episodes and artwork, and stores them " +
+                                "here — so a large file takes a while. Your watch history is never sent to TMDB."
+                        },
                     )
                 }
             }
             TextButton(onClick = onAbout, modifier = Modifier.padding(start = 44.dp)) { Text("About TMDB and your data") }
         }
     }
+}
+
+/**
+ * Linked, where the restore runs: on the server, the copy of record (D-040). Until the link's first
+ * choice is made, nothing can be restored there yet.
+ */
+@Composable
+private fun OnServerCard(awaitingFirstPull: Boolean) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Restored on your server", style = MaterialTheme.typography.titleSmall)
+            SettingsNote(
+                "This phone is linked to your sofalog server, which keeps your library. The file is sent " +
+                    "there and restored by the server; this phone takes the result when it finishes. The " +
+                    "server sends to the TMDB account linked there, as it does for every change.",
+            )
+            if (awaitingFirstPull) {
+                Text(
+                    "Choose first what happens to this phone's library, under Settings → Server.",
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
+}
+
+/** A restore sent to the server: being sent, running there, its report, or why it failed. */
+private fun LazyGridScope.serverJob(
+    status: ServerRestoreStatus,
+    onDone: () -> Unit,
+    onOpenMovie: (Long) -> Unit,
+    onOpenShow: (Long) -> Unit,
+    onOpenSeason: (Long, Int) -> Unit,
+) {
+    val job = status.job
+    if (job != null) {
+        job(
+            job,
+            status.kind == ServerRestoreKind.SOFALOG,
+            onStop = null,
+            onAnother = onDone,
+            onOpenMovie = onOpenMovie,
+            onOpenShow = onOpenShow,
+            onOpenSeason = onOpenSeason,
+            runningNote = "It runs on your server, so you can leave sofalog. This phone takes the result when you next open it.",
+        )
+        status.error?.let { error -> wide { Text(error, color = MaterialTheme.colorScheme.error) } }
+        return
+    }
+    if (status.busy) {
+        wide {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text("Sending the file to your server…", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        return
+    }
+    wide {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Sent, the server may still be running it: only the answer is missing.
+            val heading = if (status.sent) "Restore not finished" else "Restore not started"
+            Text(heading, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.error)
+            status.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+    }
+    wide { Button(onClick = onDone, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Back") } }
+}
+
+private fun RestoreSource.serverKind(): ServerRestoreKind = when (this) {
+    RestoreSource.TICKET_BOX -> ServerRestoreKind.TICKET_BOX
+    RestoreSource.SOFALOG -> ServerRestoreKind.SOFALOG
 }
 
 private fun LazyGridScope.wide(content: @Composable () -> Unit) {
@@ -498,11 +619,13 @@ private fun Fact(label: String, value: String) {
 private fun LazyGridScope.job(
     job: RestoreJob,
     ownBackup: Boolean,
-    onStop: () -> Unit,
+    /** Null for a job on the server, which the app cannot stop. */
+    onStop: (() -> Unit)?,
     onAnother: () -> Unit,
     onOpenMovie: (Long) -> Unit,
     onOpenShow: (Long) -> Unit,
     onOpenSeason: (Long, Int) -> Unit,
+    runningNote: String = "Keep sofalog open until the import finishes.",
 ) {
     val running = job.state == RESTORE_RUNNING
     val r = job.report
@@ -515,7 +638,7 @@ private fun LazyGridScope.job(
                     modifier = Modifier.fillMaxWidth().height(8.dp),
                 )
                 SettingsNote("${job.progress.groupsDone} of ${job.progress.groupsTotal} movies and shows · ${restorePercent(job.progress)}%")
-                SettingsNote("Keep sofalog open until the import finishes.")
+                SettingsNote(runningNote)
             }
         }
     } else {
@@ -546,7 +669,9 @@ private fun LazyGridScope.job(
     )
     items(counters, key = { "counter:${it.first}" }) { (label, value) -> Counter(label, value, Modifier.fillMaxWidth()) }
     if (running) {
-        wide { OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Stop import") } }
+        if (onStop != null) {
+            wide { OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Stop import") } }
+        }
         return
     }
     wide { Text("Skipped", style = MaterialTheme.typography.titleMedium) }

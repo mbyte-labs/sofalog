@@ -78,9 +78,9 @@ func (c *OMDb) Configured() bool {
 }
 
 // APIKey returns the key itself, or "" when none is set. It exists for ONE
-// caller: the configuration read a linked Android app makes (D-040), the
-// single route that hands a key to a client, and one that answers a device
-// token only. Nothing else may read it — never a log line, never an error,
+// caller: GET /video/sync/omdb-key, which a linked Android app asks only once
+// its user chose the server's key (D-040) — the single route that hands a key
+// to a client, and one that answers a device token only. Nothing else may read it — never a log line, never an error,
 // never any other response.
 func (c *OMDb) APIKey() string {
 	if c == nil {

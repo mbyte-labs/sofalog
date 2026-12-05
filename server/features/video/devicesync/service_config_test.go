@@ -126,18 +126,29 @@ func TestConfigOMDbKeyAndServerSettings(t *testing.T) {
 	user := videotest.SeedUser(t, svc.DB, "a@example.com")
 
 	// No client at all (a hand-built Core) and an unconfigured one both read
-	// as "the server has no key".
-	if got := configFor(t, svc, user); got.OMDbAPIKey != nil {
-		t.Errorf("no client: key = %q, want null", *got.OMDbAPIKey)
+	// as "the server has no key", and the key route is then a 404.
+	if got := configFor(t, svc, user); got.OMDbAvailable {
+		t.Error("no client: omdbAvailable = true, want false")
 	}
 	svc.OMDb = provider.NewOMDb("")
-	if got := configFor(t, svc, user); got.OMDbAPIKey != nil {
-		t.Errorf("unconfigured client: key = %q, want null", *got.OMDbAPIKey)
+	if got := configFor(t, svc, user); got.OMDbAvailable {
+		t.Error("unconfigured client: omdbAvailable = true, want false")
+	}
+	if _, err := svc.OMDbKey(true); !errors.Is(err, httpx.ErrNotFound) {
+		t.Errorf("no key: err = %v, want not found", err)
 	}
 	svc.OMDb = provider.NewOMDb("omdb-test-key")
 	got := configFor(t, svc, user)
-	if got.OMDbAPIKey == nil || *got.OMDbAPIKey != "omdb-test-key" {
-		t.Errorf("key = %v, want the server's", got.OMDbAPIKey)
+	if !got.OMDbAvailable {
+		t.Error("omdbAvailable = false, want true")
+	}
+	// The key is asked for on its own, never carried by the configuration.
+	key, err := svc.OMDbKey(true)
+	if err != nil || key.APIKey != "omdb-test-key" {
+		t.Errorf("OMDbKey = %+v, %v; want the server's", key, err)
+	}
+	if _, err := svc.OMDbKey(false); !errors.Is(err, httpx.ErrForbidden) {
+		t.Errorf("a session: err = %v, want forbidden", err)
 	}
 	if got.WatchRegion != videotest.WatchRegion || got.ProtocolVersion != ProtocolVersion {
 		t.Errorf("region %q version %d, want %q and %d", got.WatchRegion, got.ProtocolVersion, videotest.WatchRegion, ProtocolVersion)

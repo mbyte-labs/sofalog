@@ -39,8 +39,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ro.mbyte.sofalog.data.AppSettings
 import ro.mbyte.sofalog.data.VideoRepository
+import ro.mbyte.sofalog.domain.ZoneMode
 import ro.mbyte.sofalog.domain.countries
 import ro.mbyte.sofalog.domain.countryName
+import ro.mbyte.sofalog.domain.resolveZone
 import ro.mbyte.sofalog.domain.zoneLabel
 import ro.mbyte.sofalog.domain.zoneNames
 import ro.mbyte.sofalog.ui.common.attempt
@@ -55,6 +57,8 @@ class AccountViewModel(private val repo: VideoRepository) : ViewModel() {
     fun setTimeZone(name: String?, then: () -> Unit = {}) = save(then) { repo.setTimeZone(name) }
 
     fun setRegion(code: String, then: () -> Unit = {}) = save(then) { repo.setWatchRegion(code) }
+
+    fun setZoneMode(mode: ZoneMode) = save({}) { repo.setServerZoneMode(mode) }
 
     private fun save(then: () -> Unit, write: suspend () -> Unit) {
         viewModelScope.launch {
@@ -71,7 +75,9 @@ private fun accountViewModel(): AccountViewModel {
 
 /**
  * The web app's Account page, as far as it exists on a device: the time zone and the country are
- * the device's own; the name, sign-in and matching parts belong to a server account.
+ * the device's own; the name, sign-in and matching parts belong to a server account. While linked
+ * (D-040) the zone may follow the server's — the user's choice, shown read-only — and the country
+ * is the server's.
  */
 @Composable
 fun AccountScreen(onMenu: () -> Unit, onPickZone: () -> Unit, onPickRegion: () -> Unit) {
@@ -89,14 +95,33 @@ fun AccountScreen(onMenu: () -> Unit, onPickZone: () -> Unit, onPickRegion: () -
                         "the zone every date and time is shown in. Everything is stored in UTC, so changing " +
                         "this moves nothing you have logged — only how it reads.",
                 )
-                Text(
-                    settings.timeZone?.let(::zoneLabel) ?: "Device default (${zoneLabel(device)})",
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                OutlinedButton(onClick = onPickZone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Text("Change time zone")
+                val server = settings.serverConfig?.timezone?.takeIf { settings.linked && resolveZone(it) != null }
+                if (server != null) {
+                    ZoneModeRow(
+                        "Your server's",
+                        "${zoneLabel(server)} — set in the web app's Account settings",
+                        selected = settings.followsServerZone,
+                    ) { vm.setZoneMode(ZoneMode.SERVER) }
+                    ZoneModeRow(
+                        "This phone's own",
+                        settings.timeZone?.let(::zoneLabel) ?: "Device default (${zoneLabel(device)})",
+                        selected = !settings.followsServerZone,
+                    ) { vm.setZoneMode(ZoneMode.DEVICE) }
                 }
-                if (settings.timeZone != null && settings.timeZone != device) {
+                if (settings.followsServerZone) {
+                    SettingsNote("A change made on the web reaches this phone the next time you open the app.")
+                } else {
+                    if (server == null) {
+                        Text(
+                            settings.timeZone?.let(::zoneLabel) ?: "Device default (${zoneLabel(device)})",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
+                    OutlinedButton(onClick = onPickZone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                        Text("Change time zone")
+                    }
+                }
+                if (!settings.followsServerZone && settings.timeZone != null && settings.timeZone != device) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SettingsNote("This device is set to ${zoneLabel(device)}.", Modifier.weight(1f))
                         TextButton(onClick = { vm.setTimeZone(null) }) { Text("Use it") }
@@ -112,9 +137,14 @@ fun AccountScreen(onMenu: () -> Unit, onPickZone: () -> Unit, onPickRegion: () -
                         "shows. After a change, each title you already track refreshes its listing the " +
                         "next time you open it.",
                 )
-                Text("${countryName(settings.watchRegion)} (${settings.watchRegion})", style = MaterialTheme.typography.titleSmall)
-                OutlinedButton(onClick = onPickRegion, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Text("Change country")
+                val region = settings.effectiveRegion
+                Text("${countryName(region)} ($region)", style = MaterialTheme.typography.titleSmall)
+                if (settings.regionFromServer) {
+                    SettingsNote("Your server's country: it is set on the server, and this phone follows it while linked.")
+                } else {
+                    OutlinedButton(onClick = onPickRegion, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                        Text("Change country")
+                    }
                 }
             }
         }
@@ -126,6 +156,25 @@ fun AccountScreen(onMenu: () -> Unit, onPickZone: () -> Unit, onPickRegion: () -
                         "account on a sofalog server. Available once this app is linked to a server.",
                 )
             }
+        }
+    }
+}
+
+/** One of the linked phone's two zone choices, as a radio row. */
+@Composable
+private fun ZoneModeRow(label: String, detail: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+            .heightIn(min = 56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Column(Modifier.weight(1f)) {
+            Text(label)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

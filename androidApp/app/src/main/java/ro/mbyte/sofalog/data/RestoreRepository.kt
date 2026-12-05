@@ -91,6 +91,11 @@ class RestoreRepository(
     private val scope: CoroutineScope,
     /** The copy kinds the app knows; a backup naming another is skipped, not refused. */
     private val copyKinds: Set<String> = CopyKind.entries.map { it.value }.toSet(),
+    /**
+     * Linked to a server (D-040): a file is then restored there, never here — the next snapshot
+     * would undo a local restore — so [start] refuses and the page hands the file over instead.
+     */
+    private val linked: () -> Boolean = { false },
 ) {
     private val _state = MutableStateFlow<RestoreState>(RestoreState.Idle())
     val state: StateFlow<RestoreState> = _state
@@ -98,6 +103,9 @@ class RestoreRepository(
     private var reading: Job? = null
     private var running: Job? = null
     private var held: Pair<RestorePlan, List<RestoreSkip>>? = null
+
+    /** The ready file exactly as read, for a restore on the server: its importer reads the same bytes. */
+    private var heldBytes: ByteArray? = null
 
     private var source: RestoreSource? = null
 
@@ -110,6 +118,7 @@ class RestoreRepository(
         if (isRunning) return
         reading?.cancel()
         held = null
+        heldBytes = null
         source = from
         _state.value = RestoreState.Reading(null)
         reading = scope.launch(Dispatchers.IO) {
@@ -137,6 +146,7 @@ class RestoreRepository(
         if (source == null || source == page || _state.value is RestoreState.Active) return
         reading?.cancel()
         held = null
+        heldBytes = null
         source = page
         _state.value = RestoreState.Idle()
     }
@@ -172,6 +182,7 @@ class RestoreRepository(
                 is BackupParse.Ok -> parsed.backup
             }
             held = validateSofalogBackup(backup, now, copyKinds)
+        heldBytes = bytes
             val summary = backup.summary()
             return RestoreState.Ready(
                 fileName = name ?: "Sofalog backup",
@@ -190,6 +201,7 @@ class RestoreRepository(
             is DumpParse.Ok -> parsed.dump
         }
         held = validateTicketBoxDump(dump, now)
+        heldBytes = bytes
         return RestoreState.Ready(
             fileName = name ?: "Ticket Box export",
             exportedAt = dump.exportedAt,
@@ -207,9 +219,11 @@ class RestoreRepository(
      */
     @Synchronized
     fun start(toTmdb: ImportToTmdb = ImportToTmdb.NONE): Boolean {
+        if (linked()) return false
         val (plan, skips) = held ?: return false
         if (_state.value !is RestoreState.Ready) return false
         held = null
+        heldBytes = null
         val job = RestoreJob(
             state = RESTORE_RUNNING,
             startedAt = clock.read().now,
@@ -225,6 +239,21 @@ class RestoreRepository(
         return true
     }
 
+    /**
+     * Hands the ready file over for a restore on the server (D-040) and puts this page back to its
+     * picker: the bytes as read, and which kind of file they are. Null when no file is ready.
+     */
+    @Synchronized
+    fun handOver(): Pair<RestoreSource, ByteArray>? {
+        if (_state.value !is RestoreState.Ready) return null
+        val bytes = heldBytes ?: return null
+        val from = source ?: return null
+        held = null
+        heldBytes = null
+        _state.value = RestoreState.Idle()
+        return from to bytes
+    }
+
     /** Stops a running import between two groups. What was written stays. */
     fun stop() {
         running?.cancel()
@@ -236,6 +265,7 @@ class RestoreRepository(
         if (isRunning) return
         reading?.cancel()
         held = null
+        heldBytes = null
         _state.value = RestoreState.Idle()
     }
 }

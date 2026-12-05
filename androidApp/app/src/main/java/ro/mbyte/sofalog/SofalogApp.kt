@@ -15,6 +15,10 @@ import ro.mbyte.sofalog.data.VideoRepository
 import ro.mbyte.sofalog.data.db.AppDatabase
 import ro.mbyte.sofalog.data.omdb.OmdbClient
 import ro.mbyte.sofalog.data.omdb.OmdbKeyStore
+import ro.mbyte.sofalog.data.server.ServerClient
+import ro.mbyte.sofalog.data.server.ServerLinkService
+import ro.mbyte.sofalog.data.server.ServerLinkStore
+import ro.mbyte.sofalog.data.server.ServerSyncService
 import ro.mbyte.sofalog.data.tmdb.TmdbClient
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbAccountService
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbSessionStore
@@ -55,7 +59,27 @@ class SofalogApp : Application() {
     val catalogRefresh: CatalogRefresher by lazy { CatalogRefresher(repository, appScope) }
 
     val restore: RestoreRepository by lazy {
-        RestoreRepository(contentResolver, repository, Clock.System, appScope)
+        // Linked, a file is restored on the server instead (D-040). The link's file read is cached.
+        RestoreRepository(contentResolver, repository, Clock.System, appScope, linked = { serverStore.read().token != null })
+    }
+
+    private val serverStore by lazy { ServerLinkStore(this) }
+    private val serverClient by lazy { ServerClient(http) }
+
+    /**
+     * The linked app's push (D-040): sends what every write queued while linked. Started and
+     * stopped by the activity; reconciles the database's shadow of the link once at startup.
+     */
+    val serverSync: ServerSyncService by lazy {
+        ServerSyncService(db, serverStore, serverClient, repository, Clock.System, appScope, { restore.isRunning }, repository::loadSettings).also { sync ->
+            repository.onServerWrite = sync::kick
+            appScope.launch { sync.reconcile() }
+        }
+    }
+
+    /** The link to the user's own sofalog server (D-040): pairing and unlinking. */
+    val server: ServerLinkService by lazy {
+        ServerLinkService(serverStore, serverClient, Clock.System, appScope, serverSync, imdb::saveKey)
     }
 
     val backup: BackupRepository by lazy { BackupRepository(this, repository, restore, Clock.System) }

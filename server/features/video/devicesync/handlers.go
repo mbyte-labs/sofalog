@@ -14,5 +14,6 @@ func NewHandler(svc *Service) *Handler {
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/video/sync/snapshot", h.getSnapshot)
 	mux.HandleFunc("GET /api/v1/video/sync/config", h.getConfig)
+	mux.HandleFunc("GET /api/v1/video/sync/omdb-key", h.getOMDbKey)
 	mux.HandleFunc("POST /api/v1/video/sync/commands", h.postCommands)
 }

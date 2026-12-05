@@ -45,15 +45,24 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import ro.mbyte.sofalog.data.VideoRepository
+import ro.mbyte.sofalog.data.server.ServerException
+import ro.mbyte.sofalog.data.server.ServerSyncService
 import ro.mbyte.sofalog.data.tmdbaccount.SetupResult
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbAccountService
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbLinkStatus
 import ro.mbyte.sofalog.domain.KindSetup
 import ro.mbyte.sofalog.domain.PULL_FAILED
 import ro.mbyte.sofalog.domain.PULL_RUNNING
+import ro.mbyte.sofalog.domain.ServerSyncKinds
+import ro.mbyte.sofalog.domain.ServerTmdbCard
+import ro.mbyte.sofalog.domain.ServerTmdbLink
 import ro.mbyte.sofalog.domain.SetupDraft
 import ro.mbyte.sofalog.domain.SyncAction
 import ro.mbyte.sofalog.domain.SyncKinds
@@ -61,15 +70,29 @@ import ro.mbyte.sofalog.domain.TmdbPullJob
 import ro.mbyte.sofalog.domain.pendingLine
 import ro.mbyte.sofalog.domain.pullErrorMessage
 import ro.mbyte.sofalog.domain.pullProgressLine
+import ro.mbyte.sofalog.domain.serverTmdbCard
 import ro.mbyte.sofalog.ui.common.attempt
 import ro.mbyte.sofalog.ui.common.formatInstant
+import ro.mbyte.sofalog.ui.common.repository
+import ro.mbyte.sofalog.ui.common.serverSync
 import ro.mbyte.sofalog.ui.common.tmdbAccount
 import ro.mbyte.sofalog.ui.common.userMessage
 import ro.mbyte.sofalog.ui.details.parts.ChoiceSheet
 import ro.mbyte.sofalog.ui.details.parts.SheetAction
 
-class TmdbAccountViewModel(private val service: TmdbAccountService) : ViewModel() {
+class TmdbAccountViewModel(
+    private val service: TmdbAccountService,
+    private val server: ServerSyncService,
+    repo: VideoRepository,
+) : ViewModel() {
     val status = service.status.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** While linked to a server: its TMDB link, as the last configuration read stored it. */
+    private val storedServerLink = repo.observeSettings().map { it.serverConfig?.tmdbLink }
+    val serverLink = storedServerLink.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The server's switches as tapped, until the server answers: shown in place of the stored ones. */
+    val serverPending = MutableStateFlow<ServerSyncKinds?>(null)
     val message = service.message
     val draft = MutableStateFlow(SetupDraft())
     val busy = MutableStateFlow(false)
@@ -113,13 +136,46 @@ class TmdbAccountViewModel(private val service: TmdbAccountService) : ViewModel(
             SetupResult.OK -> draft.value = SetupDraft()
             SetupResult.PULL_RUNNING -> message.value = "An import is already running."
             SetupResult.BROKEN -> message.value = "TMDB no longer accepts this link. Link again first."
+            SetupResult.SERVER_LINKED -> message.value = "This phone is linked to your sofalog server, which sends to TMDB instead."
             SetupResult.ALREADY_DONE, SetupResult.NOT_LINKED -> Unit
         }
     }
 
     fun setKinds(kinds: SyncKinds) = run { service.setKinds(kinds) }
 
+    /**
+     * A tap on one of the server's switches (D-040): sent at once, never queued. The switch shows
+     * its new state while the request is out, takes the server's answer once it is stored, and
+     * goes back with a sentence when the server could not be reached or refused.
+     */
+    fun setServerKinds(kinds: ServerSyncKinds) {
+        if (serverPending.value != null) return
+        serverPending.value = kinds
+        viewModelScope.launch {
+            try {
+                val answer = server.setTmdbSync(kinds)
+                if (answer == null) {
+                    message.value = "Your server no longer has a TMDB account linked."
+                } else {
+                    // Held until the stored configuration shows the answer, so the switch does not flick back.
+                    withTimeoutOrNull(2_000) { storedServerLink.first { it?.sync == answer.sync } }
+                }
+            } catch (e: ServerException) {
+                message.value = serverSwitchMessage(e.reason)
+            } finally {
+                serverPending.value = null
+            }
+        }
+    }
+
     fun kick() = service.kick()
+}
+
+private fun serverSwitchMessage(reason: ServerException.Reason): String = when (reason) {
+    ServerException.Reason.UNREACHABLE, ServerException.Reason.REDIRECTED, ServerException.Reason.CERTIFICATE ->
+        "Your server could not be reached, so the switch was not changed."
+    ServerException.Reason.UNAUTHORIZED -> "The server no longer accepts this phone. Unlink and pair again."
+    else -> "Your server did not take the change. Is it up to date?"
 }
 
 private data class KindCopy(val label: String, val pull: String, val push: String)
@@ -147,12 +203,16 @@ private val FAVORITES = KindCopy(
 @Composable
 fun TmdbAccountScreen(onMenu: () -> Unit, onAbout: () -> Unit) {
     val service = tmdbAccount()
-    val vm: TmdbAccountViewModel = viewModel(factory = viewModelFactory { initializer { TmdbAccountViewModel(service) } })
+    val server = serverSync()
+    val repo = repository()
+    val vm: TmdbAccountViewModel = viewModel(factory = viewModelFactory { initializer { TmdbAccountViewModel(service, server, repo) } })
     val status by vm.status.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val draft by vm.draft.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val open by vm.open.collectAsStateWithLifecycle()
+    val serverLink by vm.serverLink.collectAsStateWithLifecycle()
+    val serverPending by vm.serverPending.collectAsStateWithLifecycle()
     var confirmUnlink by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
@@ -185,6 +245,8 @@ fun TmdbAccountScreen(onMenu: () -> Unit, onAbout: () -> Unit) {
         val s = status ?: return@SettingsPage
         val pull = s.pull
         when {
+            // First: the server's link needs no TMDB key in this build.
+            s.serverLinked -> ServerLinkedCard(s, serverLink, serverPending, vm::setServerKinds)
             !s.configured -> SettingsNote("This build has no TMDB key, so accounts cannot be linked.")
             s.awaitingApproval -> AwaitingCard(busy, { vm.finish(manual = true) }, vm::reopen, vm::cancelLink)
             !s.linked -> Card(Modifier.fillMaxWidth()) {
@@ -228,6 +290,76 @@ fun TmdbAccountScreen(onMenu: () -> Unit, onAbout: () -> Unit) {
             ),
             onDismiss = { confirmUnlink = false },
         )
+    }
+}
+
+/**
+ * Linked to a sofalog server, this phone's TMDB link is inert (D-040): the server mirrors every
+ * write it applies, this phone's included. The screen shows the server's link instead — the name
+ * and the three switches as the server holds them, from the configuration read — and a tap on a
+ * switch changes the server's setting. Linking, unlinking and the setup stay on the web.
+ */
+@Composable
+private fun ServerLinkedCard(
+    s: TmdbLinkStatus,
+    link: ServerTmdbLink?,
+    pending: ServerSyncKinds?,
+    onChange: (ServerSyncKinds) -> Unit,
+) {
+    val card = serverTmdbCard(link)
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Your sofalog server sends to TMDB", style = MaterialTheme.typography.titleMedium)
+            SettingsNote(
+                "While this phone is linked to your server, your changes go to the server, and the server " +
+                    "sends them on to the TMDB account linked there.",
+            )
+            when (card) {
+                ServerTmdbCard.UNKNOWN -> SettingsNote("Your server's TMDB account shows here once the server has been reached.")
+                ServerTmdbCard.NONE -> Text("Your server has no TMDB account — link one in the web app's settings.")
+                ServerTmdbCard.BROKEN -> {
+                    Text("Linked as @${link?.username.orEmpty()}", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "TMDB no longer accepts your server's link. Nothing is being sent — link again in the web app's settings.",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                ServerTmdbCard.SETUP_PENDING -> {
+                    Text("Linked as @${link?.username.orEmpty()}", style = MaterialTheme.typography.titleSmall)
+                    SettingsNote("Finish the setup in the web app's settings; then choose here what is kept in sync.")
+                }
+                ServerTmdbCard.READY -> Text("Linked as @${link?.username.orEmpty()}", style = MaterialTheme.typography.titleSmall)
+            }
+            if (card != ServerTmdbCard.UNKNOWN && card != ServerTmdbCard.NONE) {
+                SettingsNote("Linking, unlinking and the setup are done in the web app's settings.")
+            }
+            s.account?.let {
+                SettingsNote(
+                    "This phone's own link to @${it.tmdbUsername} is kept but paused, and sends again once " +
+                        "you unlink from the server — from then on, without catching up on what happened meanwhile.",
+                )
+            }
+        }
+    }
+    if (card == ServerTmdbCard.READY && link != null) ServerKeepInSyncCard(pending ?: link.sync, pending == null, onChange)
+}
+
+/** The server's three switches; a tap is a request to the server, made at once. */
+@Composable
+private fun ServerKeepInSyncCard(kinds: ServerSyncKinds, enabled: Boolean, onChange: (ServerSyncKinds) -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Keep in sync", style = MaterialTheme.typography.titleMedium)
+            SettingsNote(
+                "Your server sends changes to TMDB for the kinds turned on — the ones made on the web and on " +
+                    "this phone. A tap changes the server's setting, so the server has to be reachable. Turning " +
+                    "one off stops the sending and forgets what was still queued; turning it on does not resend " +
+                    "what you already have.",
+            )
+            SwitchRow("Ratings", kinds.ratings, enabled) { onChange(kinds.copy(ratings = it)) }
+            SwitchRow("Watchlist", kinds.watchlist, enabled) { onChange(kinds.copy(watchlist = it)) }
+            SwitchRow("Favorites", kinds.favorites, enabled) { onChange(kinds.copy(favorites = it)) }
+        }
     }
 }
 

@@ -36,20 +36,38 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
 import ro.mbyte.sofalog.data.ImdbRepository
+import ro.mbyte.sofalog.data.VideoRepository
+import ro.mbyte.sofalog.data.server.ServerLinkService
 import ro.mbyte.sofalog.data.omdb.OmdbException
 import ro.mbyte.sofalog.domain.OmdbFailure
+import ro.mbyte.sofalog.domain.serverOmdbKeyOffered
 import ro.mbyte.sofalog.ui.common.attempt
 import ro.mbyte.sofalog.ui.common.imdbRepository
+import ro.mbyte.sofalog.ui.common.repository
+import ro.mbyte.sofalog.ui.common.serverLink
 import ro.mbyte.sofalog.ui.details.parts.ChoiceSheet
 import ro.mbyte.sofalog.ui.details.parts.SheetAction
 import ro.mbyte.sofalog.ui.details.parts.open
 
 private const val OMDB_KEY_URL = "https://www.omdbapi.com/apikey.aspx"
 
-class ImdbRatingsViewModel(private val repo: ImdbRepository) : ViewModel() {
+class ImdbRatingsViewModel(
+    private val repo: ImdbRepository,
+    private val video: VideoRepository,
+    private val server: ServerLinkService,
+) : ViewModel() {
     /** The saved key, masked; null when none is saved. */
     val savedKey = repo.maskedKey.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * The linked server's OMDb key may be offered (D-040): the server has one and this phone none.
+     * False until both are read, so the offer never flashes up over a saved key.
+     */
+    val serverKeyOffered = combine(video.observeSettings(), repo.hasKey) { settings, has ->
+        serverOmdbKeyOffered(settings.linked, settings.serverConfig, has)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     val busy = MutableStateFlow(false)
 
     /** Why the last Save did not save, said under the field. */
@@ -80,6 +98,23 @@ class ImdbRatingsViewModel(private val repo: ImdbRepository) : ViewModel() {
         }
     }
 
+    /** Takes the server's key as this phone's own, on the user's yes. */
+    fun useServerKey() {
+        if (busy.value) return
+        busy.value = true
+        error.value = null
+        viewModelScope.launch {
+            val failed = server.useServerOmdbKey()
+            if (failed == null) {
+                attempt { video.markServerOmdbAsked() }
+                message.value = "The server's key is saved on this phone. IMDb ratings are on."
+            } else {
+                message.value = failed
+            }
+            busy.value = false
+        }
+    }
+
     fun remove() {
         if (busy.value) return
         busy.value = true
@@ -99,8 +134,11 @@ class ImdbRatingsViewModel(private val repo: ImdbRepository) : ViewModel() {
 @Composable
 fun ImdbRatingsScreen(onMenu: () -> Unit, onAbout: () -> Unit) {
     val repo = imdbRepository()
-    val vm: ImdbRatingsViewModel = viewModel(factory = viewModelFactory { initializer { ImdbRatingsViewModel(repo) } })
+    val video = repository()
+    val server = serverLink()
+    val vm: ImdbRatingsViewModel = viewModel(factory = viewModelFactory { initializer { ImdbRatingsViewModel(repo, video, server) } })
     val savedKey by vm.savedKey.collectAsStateWithLifecycle()
+    val serverKeyOffered by vm.serverKeyOffered.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -121,6 +159,24 @@ fun ImdbRatingsScreen(onMenu: () -> Unit, onAbout: () -> Unit) {
                 "is enough. Without a key the app never contacts OMDb and the IMDb score stays hidden.",
         )
         TextButton(onClick = onAbout) { Text("About OMDb and your data") }
+
+        if (serverKeyOffered) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Your server has a key", style = MaterialTheme.typography.titleMedium)
+                    SettingsNote(
+                        "The sofalog server this phone is linked to has an OMDb key. You can use it instead of " +
+                            "getting your own: it is saved on this phone as its key, shown and removed like one, and " +
+                            "kept if you unlink. Every phone using it shares its 1,000 requests a day.",
+                    )
+                    Button(
+                        onClick = vm::useServerKey,
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) { Text(if (busy) "Checking…" else "Use the server's key") }
+                }
+            }
+        }
 
         savedKey?.let { masked ->
             Card(Modifier.fillMaxWidth()) {

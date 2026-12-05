@@ -19,11 +19,14 @@ What the picture encodes:
 - **Two clients, one API.** The browser runs the embedded SPA and signs in with a session cookie.
   The Android app (`androidApp/`, D-040) is local-first: it keeps its own database and calls TMDB
   itself, so it works with no server at all. Linked to a server, it authenticates with an **API
-  token** minted on the SPA's Devices page — a token reaches the video API only, never
-  `/api/v1/auth/` — and talks to four routes under `/api/v1/video/sync/`: it pushes an outbox of
-  commands, uploads a backup file, reads its configuration, and replaces its user state with the
-  server's snapshot. It never merges. The server side of this is built; the app's side of linking
-  is not yet.
+  token** it receives by pairing through the browser, or one minted by hand on the SPA's Devices
+  page — a token reaches the video API only, never
+  `/api/v1/auth/` — and talks to the routes under `/api/v1/video/sync/`: it pushes an outbox of
+  commands (`commands`), uploads a backup file (`backup`), reads its configuration (`config`, and
+  `omdb-key` once its user chose the server's OMDb key), and replaces its user state with the
+  server's snapshot (`snapshot`). Beside them it sends a Ticket Box restore to
+  `/api/v1/video/restore/ticket-box` and flips the TMDB link's sync switches through
+  `/api/v1/video/tmdb/link/sync`. It never merges. Both sides of this are built.
 - **Provider calls happen only at the call sites [SPEC.md §5](../SPEC.md) lists**, all through
   `server/provider` and the throttled download queue: search, tracking, the details views of
   untracked or stale items, the scheduled refresh, and the few live pages. Rendering a tracked

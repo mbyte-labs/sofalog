@@ -28,6 +28,7 @@
   import SetupPage from './features/auth/SetupPage.svelte'
   import UsersPage from './features/auth/UsersPage.svelte'
   import DevicesPage from './features/auth/DevicesPage.svelte'
+  import DevicePairPage from './features/auth/DevicePairPage.svelte'
   import AccountPage from './features/auth/AccountPage.svelte'
   import { displayLabel, getSessionStatus } from './features/auth/api.js'
   import { session, applyStatus, markSessionError } from './features/auth/session.svelte.js'
@@ -80,6 +81,9 @@
     { path: 'settings/jellyfin', component: JellyfinPage },
     { path: 'settings/users', component: UsersPage },
     { path: 'settings/devices', component: DevicesPage },
+    // The Android app's browser pairing lands here with ?name=&challenge=&state=
+    // (D-040); after the list, by the prefix-before-path rule.
+    { path: 'settings/devices/pair', component: DevicePairPage },
     { path: 'settings/account', component: AccountPage },
   ]
 

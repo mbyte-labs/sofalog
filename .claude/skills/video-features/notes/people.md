@@ -1,0 +1,20 @@
+# Person details page
+
+**A person details page shipped too** — pulled forward on request; it belonged to no milestone
+(D-027). Every cast card whose `CastMember.tmdb_id` is non-null — on all four detail pages, guest
+stars included — is a link to `video/person-details?tmdb_id=`; a null id (a stored body without one;
+TMDB always sends it) renders the same card as a plain block. `GET /video/people/details` is the
+details views' rule with **no tracked half**: no table, no snapshot, no per-user state, so every view
+is live from TMDB (`/person/{id}` + `combined_credits,external_ids`), stores nothing, and 503s on
+any outage — the one read route that always can. The filmography is marked against the library by
+`LibraryMovieFlags` / `LibraryShowFlags` in `common/store_library_flags.go`: two **compile-time** whole-catalog
+queries mapped in Go by `tmdb_id`, never a spliced `IN` list; `watched` keeps the watchlist page's
+per-kind meaning (movie: any watch; show: status `watched`), and `in_history` is the looser "any
+watch in the log" (show: any episode watch, read from the log through `episodes`, not from the
+state row) — what the page's **"Seen with"** grid above the filmography filters on, client-side,
+same order. Credits dedupe on
+(`media_type`, `tmdb_id`) with parts joined " / ", `episodes` is MAX not SUM, cast only, undated
+first then newest first. The portrait is `w185` / `h632` (TMDB's profile ladder — `h632` joined
+`proxySizes`) through the cache proxy only; a person owns no `data/assets` directory. SPA:
+`PersonDetailsPage.svelte` on `DetailHero`, `CreditCard.svelte` for the grid (kind chip, "In
+library" chip, ✓, link by local id when held else by `tmdb_id`), the Movies/Shows filter client-side.

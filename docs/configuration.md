@@ -44,11 +44,13 @@ scores without a key of its own. The TMDB key is never handed to any client.
 
 ## Devices and API tokens
 
-Pairing the Android app needs no configuration. A signed-in user mints a token under
-*Settings → Devices*; it is shown once, as a QR code, together with the server's address — which
-is `BASE_URL`, so that value must be the address a phone can reach. Only a hash of the token is
-stored. A token never expires, can be revoked from that page, reaches the video API only and is
-refused on every account route. Linking itself is not in a released app yet.
+Pairing the Android app needs no configuration. The app opens the server's approval page in the
+phone's browser, the signed-in user allows the device there, and the app receives its token. As a
+fallback a signed-in user mints a token by hand under *Settings → Devices*; it is shown once, as
+text, together with the server's address — which is `BASE_URL`, so that value must be the address
+a phone can reach. Only a hash of a token is stored. A token never expires, can be revoked from
+that page, reaches the video API only and is refused on every account route. Syncing over the
+link is not in a released app yet.
 
 ## The two TMDB credentials
 

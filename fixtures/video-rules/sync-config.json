@@ -8,7 +8,7 @@
        "timezone": "Europe/Bucharest",
        "serverTime": "2026-08-18T12:00:00Z",
        "watchRegion": "US",
-       "omdbApiKey": "omdb-test-key",
+       "omdbAvailable": true,
        "jellyfinSynced": false,
        "tmdbLink": {"linked": true, "broken": false, "username": "mihai", "setupDone": true,
                     "sync": {"ratings": true, "watchlist": true, "favorites": false}}
@@ -19,7 +19,7 @@
        "timezone": "UTC",
        "serverTime": "2026-08-18T12:00:00Z",
        "watchRegion": "US",
-       "omdbApiKey": null,
+       "omdbAvailable": false,
        "jellyfinSynced": false,
        "tmdbLink": {"linked": false, "broken": false, "username": null, "setupDone": false,
                     "sync": {"ratings": false, "watchlist": false, "favorites": false}}
@@ -32,7 +32,7 @@
        "timezone": "America/New_York",
        "serverTime": "2026-08-18T12:00:00Z",
        "watchRegion": "US",
-       "omdbApiKey": null,
+       "omdbAvailable": false,
        "jellyfinSynced": false,
        "tmdbLink": {"linked": true, "broken": true, "username": "mihai", "setupDone": true,
                     "sync": {"ratings": true, "watchlist": false, "favorites": true}}
@@ -45,7 +45,7 @@
        "timezone": "UTC",
        "serverTime": "2026-08-18T12:00:00Z",
        "watchRegion": "US",
-       "omdbApiKey": "omdb-test-key",
+       "omdbAvailable": true,
        "jellyfinSynced": false,
        "tmdbLink": {"linked": true, "broken": false, "username": "ana", "setupDone": false,
                     "sync": {"ratings": false, "watchlist": false, "favorites": false}}
@@ -57,7 +57,7 @@
        "timezone": "UTC",
        "serverTime": "2026-08-18T12:00:00Z",
        "watchRegion": "US",
-       "omdbApiKey": null,
+       "omdbAvailable": false,
        "jellyfinSynced": true,
        "tmdbLink": {"linked": false, "broken": false, "username": null, "setupDone": false,
                     "sync": {"ratings": false, "watchlist": false, "favorites": false}}

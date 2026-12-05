@@ -74,22 +74,46 @@ func LogServiceError(r *http.Request, err error) {
 	)
 }
 
+// codedError narrows a sentinel-wrapped error's envelope code: the status
+// still comes from the sentinel it wraps, only the code is more specific.
+type codedError struct {
+	code string
+	err  error
+}
+
+func (e *codedError) Error() string { return e.err.Error() }
+func (e *codedError) Unwrap() error { return e.err }
+
+// WithCode gives err — which must wrap one of the sentinels — a more specific
+// envelope code than its sentinel's, for the one case a client must branch on
+// without reading the human message. The status is unchanged.
+func WithCode(code string, err error) error {
+	return &codedError{code: code, err: err}
+}
+
 // WriteServiceError is the single sentinel→status mapping. Unrecognized
 // errors become a 500: logged with the request id, message never leaked.
 func WriteServiceError(w http.ResponseWriter, r *http.Request, err error) {
+	code := func(sentinel string) string {
+		var c *codedError
+		if errors.As(err, &c) {
+			return c.code
+		}
+		return sentinel
+	}
 	switch {
 	case errors.Is(err, ErrValidation):
-		WriteError(w, http.StatusUnprocessableEntity, "validation", err.Error())
+		WriteError(w, http.StatusUnprocessableEntity, code("validation"), err.Error())
 	case errors.Is(err, ErrNotFound):
-		WriteError(w, http.StatusNotFound, "not_found", err.Error())
+		WriteError(w, http.StatusNotFound, code("not_found"), err.Error())
 	case errors.Is(err, ErrConflict):
-		WriteError(w, http.StatusConflict, "conflict", err.Error())
+		WriteError(w, http.StatusConflict, code("conflict"), err.Error())
 	case errors.Is(err, ErrForbidden):
-		WriteError(w, http.StatusForbidden, "forbidden", err.Error())
+		WriteError(w, http.StatusForbidden, code("forbidden"), err.Error())
 	case errors.Is(err, ErrUnauthorized):
-		WriteError(w, http.StatusUnauthorized, "unauthorized", err.Error())
+		WriteError(w, http.StatusUnauthorized, code("unauthorized"), err.Error())
 	case errors.Is(err, ErrProviderUnavailable):
-		WriteError(w, http.StatusServiceUnavailable, "provider_unavailable", err.Error())
+		WriteError(w, http.StatusServiceUnavailable, code("provider_unavailable"), err.Error())
 	default:
 		slog.Error("internal error",
 			"err", err,
