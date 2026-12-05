@@ -21,6 +21,12 @@ val UserRatingBadge = Color(0xFFE8435A)
 /** The watched item colour — the web's --accent. Backs the top bar's white ✓ on a watched title. */
 val WatchedItemColor = Color(0xFF0EA5E9)
 
+/**
+ * A show started but not finished: its watched tab in yellow — the Airs amber, deep enough for the
+ * white glyph.
+ */
+val StartedItemColor = AirsBadge
+
 /** The top bar's watchlist mark — the web's --cta. */
 val WatchlistItemColor = Color(0xFF7C5CFF)
 

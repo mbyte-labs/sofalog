@@ -221,6 +221,63 @@ func TestPersonDetails(t *testing.T) {
 		}
 	})
 
+	t.Run("credits carry THIS user's watchlist, favorite and dropped marks", func(t *testing.T) {
+		t.Parallel()
+		stub := &videotest.ProviderStub{Bodies: map[string]string{"/3/person/287": pittBody}}
+		svc, _ := detailsService(t, stub)
+		alice := videotest.SeedUser(t, svc.DB, "alice@example.com")
+		bob := videotest.SeedUser(t, svc.DB, "bob@example.com")
+
+		movie := videotest.SeedMovie(t, svc.DB, 550, "Fight Club", videotest.Ptr("1999-10-15"), nil, `{}`)
+		friends := videotest.SeedShow(t, svc.DB, 1399, "Friends")
+		videotest.SeedWatchlist(t, svc.DB, alice, "movie", movie.ID, "2026-01-01T20:00:00Z")
+		videotest.SeedFavorite(t, svc.DB, alice, "show", friends, "2026-01-01T20:00:00Z")
+		videotest.SeedShowStatus(t, svc.DB, alice, friends, "dropped")
+		// A show row whose id collides with the movie's must not lend it a
+		// mark: every probe carries its target_type.
+		// The same id in both tables is the collision itself: Fight Club's
+		// watchlist row then names show 1's id, Friends' favorite movie 1's.
+		if movie.ID != friends {
+			videotest.SeedFavorite(t, svc.DB, alice, "show", movie.ID, "2026-01-01T20:00:00Z")
+			videotest.SeedWatchlist(t, svc.DB, alice, "movie", friends, "2026-01-01T20:00:00Z")
+		}
+
+		marks := func(userID int64, title string) [3]bool {
+			d, err := svc.PersonDetails(ctx, userID, PersonDetailsParams{TMDBID: "287"})
+			if err != nil {
+				t.Fatalf("person details: %v", err)
+			}
+			for _, c := range d.Credits {
+				if c.Title == title {
+					return [3]bool{c.Watchlisted, c.Favorited, c.Dropped}
+				}
+			}
+			t.Fatalf("no credit titled %q", title)
+			return [3]bool{}
+		}
+
+		wantMovie := [3]bool{true, false, false}
+		if got := marks(alice, "Fight Club"); got != wantMovie {
+			t.Errorf("alice's Fight Club (watchlisted, favorited, dropped) = %v, want %v", got, wantMovie)
+		}
+		wantShow := [3]bool{false, true, true}
+		if got := marks(alice, "Friends"); got != wantShow {
+			t.Errorf("alice's Friends (watchlisted, favorited, dropped) = %v, want %v", got, wantShow)
+		}
+		// Held by neither axis, and not in the library at all.
+		for _, title := range []string{"Untitled Project", "Zebra Day"} {
+			if got := marks(alice, title); got != ([3]bool{}) {
+				t.Errorf("alice's %s = %v, want no marks", title, got)
+			}
+		}
+		// The catalog is shared, the marks are not.
+		for _, title := range []string{"Fight Club", "Friends"} {
+			if got := marks(bob, title); got != ([3]bool{}) {
+				t.Errorf("bob's %s = %v, want no marks", title, got)
+			}
+		}
+	})
+
 	t.Run("an unknown person is a 404", func(t *testing.T) {
 		t.Parallel()
 		stub := &videotest.ProviderStub{Statuses: map[string]int{"/3/person/1": 404}}

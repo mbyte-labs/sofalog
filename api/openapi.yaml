@@ -1178,9 +1178,11 @@ paths:
         same query can return different results tomorrow. First results page
         only. With `type=all` the two TMDB lists are merged by popularity
         (descending) and capped at 20; a single-type search keeps TMDB's own
-        relevance order. Requires a configured TMDB credential — without one
-        this endpoint (and only endpoints like it) returns 503, and the
-        library keeps working.
+        relevance order. Each match carries the trending list's library
+        marks for the caller (a local join, never a second provider call).
+        Requires a configured TMDB credential — without one this endpoint
+        (and only endpoints like it) returns 503, and the library keeps
+        working.
       parameters:
         - name: q
           in: query
@@ -1202,7 +1204,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/SearchResult"
+                  $ref: "#/components/schemas/TrendingEntry"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "422":
@@ -1223,8 +1225,9 @@ paths:
         alongside dropped, so a page can come up a few short of twenty; a
         single type reads that type's list in TMDB's order. Every entry is
         marked against the caller's library by a local join — `id` names the
-        catalog row when the library holds the title, `watched` and
-        `in_history` are this user's — never a second provider call. One TMDB
+        catalog row when the library holds the title, `watched`,
+        `in_history`, `watchlisted`, `favorited` and `dropped` are this
+        user's — never a second provider call. One TMDB
         page per call; `page` walks TMDB's own paging, and there is more while
         `page < total_pages`. TMDB offers no filters on this list, so neither
         does this route — the filters live on `/video/discover`.
@@ -3572,7 +3575,8 @@ components:
             density and rendered width.
     TrendingEntry:
       description: >
-        One title of the trending or popular list (D-034): every
+        One title of the trending or popular list (D-034), or one search
+        match: every
         `SearchResult` field — a foreign title addressed by its TMDB id,
         because the list is live and never stored — plus the person page's
         library marks (D-027), joined locally. The pair (`media_type`,
@@ -3581,7 +3585,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/SearchResult"
         - type: object
-          required: [id, watched, in_history]
+          required: [id, watched, in_history, watchlisted, favorited, dropped]
           properties:
             id:
               type: integer
@@ -3603,6 +3607,21 @@ components:
                 The looser "seen any of it": the same fact as `watched` for a
                 movie, any episode watch at all for a show. Always false when
                 `id` is null.
+            watchlisted:
+              type: boolean
+              description: >
+                On the caller's watchlist (D-011). Always false when `id` is
+                null.
+            favorited:
+              type: boolean
+              description: >
+                In the caller's favorites (D-030). Always false when `id` is
+                null.
+            dropped:
+              type: boolean
+              description: >
+                A show the caller dropped (D-010). Always false for a movie,
+                and when `id` is null.
     TrendingPage:
       description: >
         One page of a trending or discover list with TMDB's paging envelope —
@@ -6101,6 +6120,9 @@ components:
         - id
         - watched
         - in_history
+        - watchlisted
+        - favorited
+        - dropped
       properties:
         media_type:
           type: string
@@ -6174,6 +6196,21 @@ components:
             means completed: a half-watched show is in the history and not
             watched. What the page's "Seen with" grid filters on. Always false
             when `id` is null.
+        watchlisted:
+          type: boolean
+          description: >
+            On the caller's watchlist (D-011). Always false when `id` is
+            null.
+        favorited:
+          type: boolean
+          description: >
+            In the caller's favorites (D-030). Always false when `id` is
+            null.
+        dropped:
+          type: boolean
+          description: >
+            A show the caller dropped (D-010). Always false for a movie,
+            and when `id` is null.
     CastMember:
       description: >
         One credited actor. Nullable fields are always present, serialized as

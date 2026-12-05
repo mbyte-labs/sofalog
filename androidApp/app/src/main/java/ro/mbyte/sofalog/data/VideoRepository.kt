@@ -638,7 +638,7 @@ class VideoRepository(
         LibraryMarks(movies.associate { it.tmdbId to it.toMark() }, shows.associate { it.tmdbId to it.toMark() })
     }
 
-    private fun LibraryMarkRow.toMark() = LibraryMark(userRating, watched, watchlisted, favorited, dropped)
+    private fun LibraryMarkRow.toMark() = LibraryMark(userRating, watched, watchlisted, favorited, dropped, finished)
 
     /** The marks of every title the library holds — the person page's read, whose list is too long to name. */
     fun observeAllLibraryMarks(): Flow<LibraryMarks> = combine(dao.observeAllMovieMarks(), dao.observeAllShowMarks()) { movies, shows ->

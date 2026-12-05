@@ -53,6 +53,7 @@ import ro.mbyte.sofalog.domain.ListSort
 import ro.mbyte.sofalog.domain.orderList
 import ro.mbyte.sofalog.ui.common.CenteredLoading
 import ro.mbyte.sofalog.ui.common.CenteredMessage
+import ro.mbyte.sofalog.ui.common.MarkTab
 import ro.mbyte.sofalog.ui.common.Poster
 import ro.mbyte.sofalog.ui.common.PosterBadge
 import ro.mbyte.sofalog.ui.common.PosterShape
@@ -62,6 +63,7 @@ import ro.mbyte.sofalog.ui.common.repository
 import ro.mbyte.sofalog.ui.details.parts.DetailIcons
 import ro.mbyte.sofalog.ui.theme.OnBadge
 import ro.mbyte.sofalog.ui.theme.UserRatingBadge
+import ro.mbyte.sofalog.ui.theme.WatchedItemColor
 
 /** A list as its page shows it: [total] is the whole list's size, [items] what the filters leave. */
 data class ListPage(val total: Int, val items: List<ListEntry>)
@@ -203,14 +205,11 @@ private fun ListCard(entry: ListEntry, subLine: String?, onClick: () -> Unit) {
     Column(Modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.clip(PosterShape)) {
             Poster(entry.posterPath, entry.title, Modifier.fillMaxWidth())
+            // The search card's watched tab: same glyph, same colour.
             if (entry.watched) {
-                PosterBadge(
-                    "✓",
-                    MaterialTheme.colorScheme.primary,
-                    MaterialTheme.colorScheme.onPrimary,
-                    RoundedCornerShape(bottomEnd = 6.dp),
-                    Modifier.align(Alignment.TopStart),
-                )
+                Box(Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(bottomEnd = 6.dp))) {
+                    MarkTab(DetailIcons.CheckBold, "Watched", WatchedItemColor)
+                }
             }
             entry.userRating?.let {
                 PosterBadge(

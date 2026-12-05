@@ -230,6 +230,8 @@ data class LibraryMarkRow(
     val favorited: Boolean,
     /** A show the user gave up on. Never a movie: only a show can be dropped. */
     val dropped: Boolean,
+    /** A movie: the same as [watched]. A show: FINISHED (status 'watched', D-012). */
+    val finished: Boolean,
 )
 
 /**
@@ -317,23 +319,28 @@ private const val MOVIE_MARKS =
         "WHERE wl.target_type = 'movie' AND wl.target_id = m.id) AS watchlisted, " +
         "EXISTS(SELECT 1 FROM user_video_favorites f " +
         "WHERE f.target_type = 'movie' AND f.target_id = m.id) AS favorited, " +
-        "0 AS dropped " +
+        "0 AS dropped, " +
+        "EXISTS(SELECT 1 FROM user_watch_history w " +
+        "WHERE w.target_type = 'movie' AND w.target_id = m.id) AS finished " +
         "FROM movies m"
 
 private const val SHOW_MARKS =
     "SELECT sh.tmdb_id AS tmdb_id, " +
         "(SELECT r.rating FROM user_video_ratings r " +
         "WHERE r.target_type = 'show' AND r.target_id = sh.id) AS user_rating, " +
-        "(EXISTS(SELECT 1 FROM user_watch_history w JOIN episodes e ON e.id = w.target_id " +
-        "WHERE w.target_type = 'episode' AND e.show_id = sh.id) " +
-        "AND NOT EXISTS(SELECT 1 FROM user_show_states st " +
-        "WHERE st.show_id = sh.id AND st.status = 'dropped')) AS watched, " +
+        // Started and not dropped, read off the state row: a status other than dropped exists
+        // exactly while the show has an episode watch (recomputeShowStatus's ensure and collapse),
+        // so one keyed probe stands in for walking the whole watch log once per show.
+        "EXISTS(SELECT 1 FROM user_show_states st " +
+        "WHERE st.show_id = sh.id AND st.status IN ('watching', 'watched')) AS watched, " +
         "EXISTS(SELECT 1 FROM user_video_watchlist wl " +
         "WHERE wl.target_type = 'show' AND wl.target_id = sh.id) AS watchlisted, " +
         "EXISTS(SELECT 1 FROM user_video_favorites f " +
         "WHERE f.target_type = 'show' AND f.target_id = sh.id) AS favorited, " +
         "EXISTS(SELECT 1 FROM user_show_states st " +
-        "WHERE st.show_id = sh.id AND st.status = 'dropped') AS dropped " +
+        "WHERE st.show_id = sh.id AND st.status = 'dropped') AS dropped, " +
+        "EXISTS(SELECT 1 FROM user_show_states st " +
+        "WHERE st.show_id = sh.id AND st.status = 'watched') AS finished " +
         "FROM shows sh"
 
 @Dao

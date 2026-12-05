@@ -25,13 +25,14 @@ import ro.mbyte.sofalog.ui.details.parts.DetailIcons
 import ro.mbyte.sofalog.ui.details.parts.HeartRed
 import ro.mbyte.sofalog.ui.theme.NeutralBadge
 import ro.mbyte.sofalog.ui.theme.OnBadge
+import ro.mbyte.sofalog.ui.theme.StartedItemColor
 import ro.mbyte.sofalog.ui.theme.UserRatingBadge
 import ro.mbyte.sofalog.ui.theme.WatchedItemColor
 import ro.mbyte.sofalog.ui.theme.WatchlistItemColor
 
 /**
  * One TMDB title as a poster — the Search and Discover grids' card. The corners: top-left a row of small tabs saying what the library
- * holds (watched, dropped, on the watchlist, in the favorites), the user's own rating top-right, the kind
+ * holds (watched — yellow while a show is only started — dropped, on the watchlist, in the favorites), the user's own rating top-right, the kind
  * bottom-left and TMDB's score bottom-right.
  */
 @Composable
@@ -42,7 +43,13 @@ fun TitleCard(hit: SearchHit, mark: LibraryMark, sub: List<String> = emptyList()
             Poster(hit.posterPath, hit.title, Modifier.fillMaxWidth())
             // One tab per state that holds, in the detail pages' order and colours.
             Row(Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(bottomEnd = 6.dp))) {
-                if (mark.watched) MarkTab(DetailIcons.CheckBold, "Watched", WatchedItemColor)
+                if (mark.watched) {
+                    if (mark.finished) {
+                        MarkTab(DetailIcons.CheckBold, "Watched", WatchedItemColor)
+                    } else {
+                        MarkTab(DetailIcons.CheckBold, "Partly watched", StartedItemColor)
+                    }
+                }
                 // Neutral on purpose — the kind badge's background, as on the show page's top bar.
                 if (mark.dropped) MarkTab(DetailIcons.Dropped, "Dropped", NeutralBadge)
                 if (mark.watchlisted) MarkTab(DetailIcons.Bookmark, "On your watchlist", WatchlistItemColor)

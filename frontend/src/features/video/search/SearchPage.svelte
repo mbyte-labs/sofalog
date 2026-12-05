@@ -1,5 +1,5 @@
 <script>
-  import SearchResultCard from './SearchResultCard.svelte'
+  import CreditCard from '../common/components/CreditCard.svelte'
   import SearchIntro from './SearchIntro.svelte'
   import { searchVideo } from '../common/api.js'
   import { ApiError } from '../../../lib/api/client.js'
@@ -10,7 +10,7 @@
   /**
    * @type {{ state: 'idle' }
    *   | { state: 'loading' }
-   *   | { state: 'loaded', results: import('../common/api.js').SearchResult[] }
+   *   | { state: 'loaded', results: import('../common/api.js').TrendingEntry[] }
    *   | { state: 'error', detail: string }}
    */
   let view = $state({ state: 'idle' })
@@ -78,8 +78,10 @@
     <p class="status">No results for “{query.trim()}”.</p>
   {:else}
     <div class="grid">
-      {#each view.results as result (result.media_type + result.tmdb_id)}
-        <SearchResultCard {result} />
+      <!-- The trending page's card, marked against the library the same way;
+           keyed on the pair, never the id alone (D-013). -->
+      {#each view.results as result (`${result.media_type}:${result.tmdb_id}`)}
+        <CreditCard credit={result} />
       {/each}
     </div>
   {/if}

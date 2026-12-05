@@ -45,7 +45,7 @@ type DiscoverParams struct {
 // marks (D-027): the local id when the catalog holds the title, and THIS
 // user's watched flags. The marks come from a local join, never a second
 // provider call. The embedded struct flattens into the JSON object, so the
-// wire shape is SearchResult's fields with three more.
+// wire shape is SearchResult's fields with six more.
 type TrendingEntry struct {
 	SearchResult
 	// Local row id when the library holds this title (the card then links by
@@ -56,6 +56,11 @@ type TrendingEntry struct {
 	// it": the same fact for a movie, any episode watch for a show.
 	Watched   bool `json:"watched"`
 	InHistory bool `json:"in_history"`
+	// The card's other library marks, each an independent axis: on this
+	// user's watchlist, in their favorites, and — a show only — dropped.
+	Watchlisted bool `json:"watchlisted"`
+	Favorited   bool `json:"favorited"`
+	Dropped     bool `json:"dropped"`
 }
 
 // TrendingPage is one page of either list: the entries plus TMDB's paging
@@ -531,15 +536,24 @@ func mergeByKey(rows []scoredResult) []scoredResult {
 // markPage joins a foreign list against the catalog by tmdb_id (D-027's two
 // compile-time whole-catalog reads) and wraps it in the paging envelope.
 func (s *Service) markPage(ctx context.Context, userID int64, results []SearchResult, page, totalPages int) (TrendingPage, error) {
-	movies, err := common.LibraryMovieFlags(ctx, s.DB, userID)
+	entries, err := s.markResults(ctx, userID, results)
 	if err != nil {
 		return TrendingPage{}, err
+	}
+	return TrendingPage{Entries: entries, Page: page, TotalPages: totalPages}, nil
+}
+
+// markResults is the join alone, shared by the two lists and search.
+func (s *Service) markResults(ctx context.Context, userID int64, results []SearchResult) ([]TrendingEntry, error) {
+	movies, err := common.LibraryMovieFlags(ctx, s.DB, userID)
+	if err != nil {
+		return nil, err
 	}
 	shows, err := common.LibraryShowFlags(ctx, s.DB, userID)
 	if err != nil {
-		return TrendingPage{}, err
+		return nil, err
 	}
-	return TrendingPage{Entries: markedEntries(results, movies, shows), Page: page, TotalPages: totalPages}, nil
+	return markedEntries(results, movies, shows), nil
 }
 
 // markedEntries is the pure half of markPage, testable without a database.
@@ -554,6 +568,7 @@ func markedEntries(results []SearchResult, movies, shows map[int64]common.Librar
 		if f, ok := flags[r.TMDBID]; ok {
 			id := f.ID
 			e.ID, e.Watched, e.InHistory = &id, f.Watched, f.InHistory
+			e.Watchlisted, e.Favorited, e.Dropped = f.Watchlisted, f.Favorited, f.Dropped
 		}
 		out = append(out, e)
 	}

@@ -99,7 +99,8 @@ func TestGetTrending(t *testing.T) {
 			}
 		}
 		for _, e := range entries {
-			if e["id"] != nil || e["watched"] != false || e["in_history"] != false {
+			if e["id"] != nil || e["watched"] != false || e["in_history"] != false ||
+				e["watchlisted"] != false || e["favorited"] != false || e["dropped"] != false {
 				t.Errorf("entry %v carries library marks with an empty catalog", e)
 			}
 		}
@@ -495,5 +496,78 @@ func TestTrendingLibraryMarks(t *testing.T) {
 	}
 	if _, err := common.GetMovieByTMDBID(ctx, svc.DB, 888); !errors.Is(err, httpx.ErrNotFound) {
 		t.Errorf("a trending view materialised a movies row: err = %v", err)
+	}
+}
+
+// Search wears the trending card's marks: the same local join, per user — a
+// started show is in history but not watched, a finished one both.
+func TestSearchLibraryMarks(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	stub := &videotest.ProviderStub{Bodies: map[string]string{
+		"/3/search/movie": `{"results":[` + movieRowJSON(550, "Fight Club", "1999-10-15", "", 90, 8.4) + `]}`,
+		"/3/search/tv": `{"results":[` + tvRow(1399, "Friends", "1994-09-22", "", 80, 8.5) + "," +
+			tvRow(2001, "Untitled Project", "", "", 70, 0) + "," +
+			tvRow(2002, "Lost", "2004-09-22", "", 60, 7.9) + "," +
+			tvRow(2003, "Heroes", "2006-09-25", "", 50, 7.0) + `]}`,
+	}}
+	svc, _ := detailsService(t, stub)
+	alice := videotest.SeedUser(t, svc.DB, "alice@example.com")
+	bob := videotest.SeedUser(t, svc.DB, "bob@example.com")
+
+	movie := videotest.SeedMovie(t, svc.DB, 550, "Fight Club", videotest.Ptr("1999-10-15"), nil, `{}`)
+	friends := videotest.SeedShow(t, svc.DB, 1399, "Friends")
+	untitled := videotest.SeedShow(t, svc.DB, 2001, "Untitled Project")
+	videotest.SeedWatch(t, svc.DB, alice, "movie", movie.ID, "2026-01-01T20:00:00Z")
+	videotest.SeedShowStatus(t, svc.DB, alice, friends, "watched")
+	videotest.SeedWatch(t, svc.DB, alice, "episode", videotest.SeedEpisode(t, svc.DB, friends, 1, 1, videotest.Ptr("1994-09-22")), "2026-01-02T20:00:00Z")
+	videotest.SeedShowStatus(t, svc.DB, alice, untitled, "watching")
+	videotest.SeedWatch(t, svc.DB, alice, "episode", videotest.SeedEpisode(t, svc.DB, untitled, 1, 1, nil), "2026-01-03T20:00:00Z")
+	// Dropped rows outlive the log: Lost was dropped and its last watch since
+	// deleted (the collapse keeps a dropped row); Heroes is dropped with a watch.
+	lost := videotest.SeedShow(t, svc.DB, 2002, "Lost")
+	videotest.SeedEpisode(t, svc.DB, lost, 1, 1, videotest.Ptr("2004-09-22"))
+	videotest.SeedShowStatus(t, svc.DB, alice, lost, "dropped")
+	heroes := videotest.SeedShow(t, svc.DB, 2003, "Heroes")
+	videotest.SeedShowStatus(t, svc.DB, alice, heroes, "dropped")
+	videotest.SeedWatch(t, svc.DB, alice, "episode", videotest.SeedEpisode(t, svc.DB, heroes, 1, 1, videotest.Ptr("2006-09-25")), "2026-01-04T20:00:00Z")
+
+	byTitle := func(entries []TrendingEntry, title string) TrendingEntry {
+		for _, e := range entries {
+			if e.Title == title {
+				return e
+			}
+		}
+		t.Fatalf("no entry titled %q in %+v", title, entries)
+		return TrendingEntry{}
+	}
+
+	a, err := svc.Search(ctx, alice, SearchParams{Q: "x"})
+	if err != nil {
+		t.Fatalf("alice: %v", err)
+	}
+	if e := byTitle(a, "Fight Club"); e.ID == nil || *e.ID != movie.ID || !e.Watched || !e.InHistory {
+		t.Errorf("alice's Fight Club = %+v, want the local id, watched and in history", e)
+	}
+	if e := byTitle(a, "Friends"); e.ID == nil || !e.Watched || !e.InHistory {
+		t.Errorf("alice's Friends = %+v, want watched (completed) and in history", e)
+	}
+	if e := byTitle(a, "Untitled Project"); e.ID == nil || *e.ID != untitled || e.Watched || !e.InHistory {
+		t.Errorf("alice's Untitled Project = %+v, want the local id, NOT watched, in history", e)
+	}
+	if e := byTitle(a, "Lost"); e.ID == nil || !e.Dropped || e.InHistory || e.Watched {
+		t.Errorf("alice's Lost = %+v, want dropped but NOT in history (no watch left)", e)
+	}
+	if e := byTitle(a, "Heroes"); e.ID == nil || !e.Dropped || !e.InHistory {
+		t.Errorf("alice's Heroes = %+v, want dropped and in history", e)
+	}
+
+	b, err := svc.Search(ctx, bob, SearchParams{Q: "x"})
+	if err != nil {
+		t.Fatalf("bob: %v", err)
+	}
+	if e := byTitle(b, "Untitled Project"); e.ID == nil || e.Watched || e.InHistory {
+		t.Errorf("bob's Untitled Project = %+v, want the local id but no watch flags", e)
 	}
 }

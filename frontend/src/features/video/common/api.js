@@ -142,10 +142,11 @@ export function getUpcoming({ type, days, from }) {
 
 /**
  * Live TMDB search; results are ephemeral and never stored. `type: 'all'`
- * merges movies and shows by popularity server-side.
+ * merges movies and shows by popularity server-side. Each match carries the
+ * trending entry's library marks, joined locally on the server.
  *
  * @param {{ q: string, type: string }} params
- * @returns {Promise<SearchResult[]>}
+ * @returns {Promise<TrendingEntry[]>}
  */
 export function searchVideo({ q, type }) {
   const qs = new URLSearchParams({ q, type })
@@ -153,7 +154,8 @@ export function searchVideo({ q, type }) {
 }
 
 /**
- * One title of the trending or popular list (D-034): every `SearchResult`
+ * One title of the trending or popular list (D-034), or one search match:
+ * every `SearchResult`
  * field — a foreign title addressed by its TMDB id, because the list is live
  * on every view and never stored — plus the person page's library marks
  * (D-027), joined locally on the server. The pair (`media_type`, `tmdb_id`)
@@ -163,11 +165,15 @@ export function searchVideo({ q, type }) {
  *   id: number | null,
  *   watched: boolean,
  *   in_history: boolean,
+ *   watchlisted: boolean,
+ *   favorited: boolean,
+ *   dropped: boolean,
  * }} TrendingEntry
  * `id`: local catalog id when the library holds the title (the card then
- * links by it), else null. `watched`: movie — any watch; show — completed
- * (the ✓). `in_history`: any watch of the title in this user's log; for a
- * show, any episode. Both false when `id` is null.
+ * links by it), else null. `watched`: movie — any watch; show — completed.
+ * `in_history`: any watch of the title in this user's log; for a show, any
+ * episode. `watchlisted`, `favorited`: this user's two list axes. `dropped`:
+ * a show this user dropped, never a movie. All false when `id` is null.
  */
 
 /**
@@ -636,10 +642,13 @@ export function getShowDetails({ tmdbId, id }) {
  *   — a show figure; null for a movie
  * @property {number | null} id local catalog id when the library holds the
  *   title ("in your library"), else null
- * @property {boolean} watched movie: any watch; show: completed (the ✓)
+ * @property {boolean} watched movie: any watch; show: completed
  * @property {boolean} in_history any watch of the title in this user's log —
  *   for a show, any episode, finished or not. What the "Seen with" grid
  *   filters on; always false when `id` is null
+ * @property {boolean} watchlisted on this user's watchlist
+ * @property {boolean} favorited in this user's favorites
+ * @property {boolean} dropped a show this user dropped; never a movie
  */
 
 /**

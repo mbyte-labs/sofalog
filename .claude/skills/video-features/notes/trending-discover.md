@@ -12,12 +12,13 @@ route `video/trending`, nav "Trending", tabs Trending / Discover). Seven rules h
   local reads → project, and nothing in it writes. A trending list has no local data to be over,
   which is why it is not a render-path violation. Up Next stays a pure local page; do not put a
   rail there.
-- **`TrendingEntry` is `SearchResult` embedded plus `id`, `watched`, `in_history`** — the person
+- **`TrendingEntry` is `SearchResult` embedded plus `id`, `watched`, `in_history`, `watchlisted`,
+  `favorited`, `dropped`** — the person
   page's library marks out of `LibraryMovieFlags` / `LibraryShowFlags` (`common/store_library_flags.go`), joined
   by `tmdb_id`, never a second call. `id` non-null means the catalog holds it and the card links by
   local id. **No new SQL** was added for this. Both routes answer **`TrendingPage`**
   (`entries`, `page`, `total_pages`) — TMDB's own paging envelope, the spec's one paged object;
-  the SPA's "Load more" asks for `page + 1` and appends, ranks continuing by array index.
+  the SPA's "Load more" asks for `page + 1` and appends.
 - **Trending `all` is ONE call to `/trending/all`** and keeps TMDB's cross-type order, dropping
   `person` rows (so a page can be short of 20); a single kind calls its own list, and the kind
   asked for is the fact, not the row's discriminator. **Trending takes no filters** — TMDB offers
@@ -38,12 +39,22 @@ route `video/trending`, nav "Trending", tabs Trending / Discover). Seven rules h
   sorted by name with `xx` dropped, providers movie ∪ tv by id in display order, logos through the
   poster proxy (cache, never `data/assets`). Their 503 leaves the grid working; the SPA says so.
 - **No disclaimer on the page** — a footnote links to Data Sources, whose TMDB article names the
-  lists and the region-carrying request. No `rank` field (the SPA numbers cards).
+  lists and the region-carrying request. No `rank` field, and the cards wear no rank badge (removed on request).
 
 SPA: `getTrending` / `getDiscover` / `getDiscoverOptions` in `features/video/common/api.js` (repeated ids
 via `qs.append`, the `match_user` idiom); the card is `CreditCard.svelte` widened to
-`PersonCredit | TrendingEntry` with an optional `rank` badge bottom-left — the person page's card
-was already the contract (local-id link, "In library", ✓), so it gained a second caller rather
-than a twin. The filter panel is WatchlistPage's (`filters-toggle` with a count badge, full-width
+`PersonCredit | TrendingEntry` — the person page's card
+was already the contract (local-id link, library marks), so it gained a second caller rather
+than a twin. **The card's marks are the Android `TitleCard`'s tabs**, same glyphs, labels and
+colours, in a row top-left (the kind chip sits bottom-left as on Android): Watched (`--accent`), Dropped (neutral), On your watchlist
+(`--cta`), In your favorites (heart red) — one per state that holds, none for a title held some
+other way. `LibraryFlag` carries `Watchlisted` / `Favorited` / `Dropped` (the DTOs' `watchlisted`,
+`favorited`, `dropped`) for it. The Watched tab is Android's looser rule, `in_history` and not
+dropped — a started show wears it. The DTO's `watched` (completed) picks its colour: a show with
+`in_history` but not `watched` gets the tab on `--warn` yellow with a dark glyph ("Partly
+watched"), as Android's `TitleCard` does with a white glyph on its Airs amber (`StartedItemColor`).
+**Search shares the card**: `GET /video/search`
+returns `TrendingEntry` (`Service.Search` takes the user and runs `markResults`, the join
+`markPage` wraps), and `SearchPage` renders `CreditCard` — `SearchResultCard` is gone. The filter panel is WatchlistPage's (`filters-toggle` with a count badge, full-width
 checkbox pickers); the Load more row is HistoryPage's (`seq` capture, scroll pin, `overflow-anchor:
 none`). Genre options follow the type filter, the union by id under `all`.

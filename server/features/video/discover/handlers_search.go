@@ -6,11 +6,10 @@ import (
 	"mbyte.ro/sofalog/httpx"
 )
 
-// Unlike up-next and history this serves real TMDB data, not dummies —
-// search has no per-user state to fake.
+// Live TMDB data, marked against THIS user's library by a local join.
 func (h *Handler) searchVideo(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	results, err := h.svc.Search(r.Context(), SearchParams{
+	results, err := h.svc.Search(r.Context(), httpx.UserIDFrom(r.Context()), SearchParams{
 		Q:    q.Get("q"),
 		Type: q.Get("type"),
 	})

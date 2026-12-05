@@ -75,8 +75,8 @@
   const credits = $derived.by(() => (view.state === 'loaded' ? view.person.credits : []))
   // The "Seen with" grid: the same list, same order, narrowed to what this
   // user's log holds — a movie they watched, a show they watched any episode
-  // of. CreditCard renders it unchanged: a finished show wears the ✓, a
-  // started one "In library", exactly as in the filmography below.
+  // of. CreditCard renders it unchanged, with the same mark tabs as in the
+  // filmography below.
   const seen = $derived(credits.filter((c) => c.in_history))
   const movieCount = $derived(credits.filter((c) => c.media_type === 'movie').length)
   const showCount = $derived(credits.length - movieCount)
@@ -284,8 +284,8 @@
         </div>
 
         <!-- Acting credits, one card per title, marked against the library:
-             an "In library" chip or a ✓, and a link by local id when the
-             catalog holds the title. -->
+             the card's mark tabs (watched, dropped, watchlist, favorites) and
+             a link by local id when the catalog holds the title. -->
         <div class="section s-credits">
           <div class="credits-head">
             <h2 class="section-label">Filmography</h2>

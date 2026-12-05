@@ -12,6 +12,11 @@ data class LibraryMark(
     val favorited: Boolean = false,
     /** A show the user dropped; never set with [watched], and never for a movie. */
     val dropped: Boolean = false,
+    /**
+     * A movie: the same as [watched]. A show: finished (D-012), not merely started — a show that is
+     * [watched] but not finished wears its tab in yellow.
+     */
+    val finished: Boolean = false,
 )
 
 /**

@@ -10,8 +10,8 @@
   // no tracked half, so the whole page is discovery and TMDB being down is a
   // 503 here and nowhere in the library. Every card is the person page's
   // filmography card, marked against the library server-side: a title the
-  // catalog holds links by its local id and wears "In library", a watched one
-  // the ✓. Every parameter below is the server's to interpret; the client
+  // catalog holds links by its local id and wears its library marks (watched,
+  // dropped, watchlist, favorites). Every parameter below is the server's to interpret; the client
   // only asks, and appends pages as TMDB hands them out.
 
   /** @type {'trending' | 'discover'} */
@@ -402,11 +402,9 @@
   {:else}
     <div class="grid">
       <!-- Keyed on the pair, never the id alone: movie 5 and show 5 both exist
-           (D-013), and a combined list holds both kinds. The rank is the list
-           position — presentation, so it is the client's to number, and it
-           keeps counting across appended pages. -->
-      {#each view.entries as entry, i (`${entry.media_type}:${entry.tmdb_id}`)}
-        <CreditCard credit={entry} rank={i + 1} />
+           (D-013), and a combined list holds both kinds. -->
+      {#each view.entries as entry (`${entry.media_type}:${entry.tmdb_id}`)}
+        <CreditCard credit={entry} />
       {/each}
     </div>
     {#if view.page < view.totalPages && view.page < 500}

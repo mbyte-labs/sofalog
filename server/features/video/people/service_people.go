@@ -62,6 +62,12 @@ type PersonCredit struct {
 	// This is what the page's "Seen with" grid filters on. Always false when
 	// ID is null.
 	InHistory bool `json:"in_history"`
+	// The card's other library marks, each an independent axis: on this
+	// user's watchlist, in their favorites, and — a show only — dropped.
+	// Always false when ID is null.
+	Watchlisted bool `json:"watchlisted"`
+	Favorited   bool `json:"favorited"`
+	Dropped     bool `json:"dropped"`
 }
 
 // PersonDetails is the person page's DTO, built from TMDB's live answer and
@@ -225,6 +231,7 @@ func personCredits(cast []provider.TMDBPersonCastCredit, movies, shows map[int64
 		if f, ok := flags[key.id]; ok {
 			id := f.ID
 			a.credit.ID, a.credit.Watched, a.credit.InHistory = &id, f.Watched, f.InHistory
+			a.credit.Watchlisted, a.credit.Favorited, a.credit.Dropped = f.Watchlisted, f.Favorited, f.Dropped
 		}
 		dates[key] = a.date
 		out = append(out, a.credit)

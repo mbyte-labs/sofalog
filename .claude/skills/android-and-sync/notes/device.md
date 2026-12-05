@@ -32,7 +32,12 @@ with a different key model (D-042, below in "Local-first"). **The Discover page 
 drawer entry "Discover"): D-034's subset — the weekly Trending list and the Popular list
 (`/discover/*` by popularity, filtered by a minimum TMDB score (default 5.5), original language and genres), one
 All / Movies / Shows filter over both, live on every view and never stored; the rules are
-`domain/Discover.kt`, and the card is `ui/common/TitleCard.kt`, shared with Search. **The person page is built**
+`domain/Discover.kt`, and the card is `ui/common/TitleCard.kt`, shared with Search. Its watched tab is
+"started and not dropped" for a show, read off the state row (`SHOW_MARKS` in `VideoDao.kt`: a
+non-dropped status exists exactly while the show has an episode watch, so no walk of the watch log
+per show); `LibraryMark.finished` (status `watched`; a movie's equals `watched`) picks its colour —
+`WatchedItemColor` when finished, `StartedItemColor` (the Airs amber) labelled "Partly watched"
+when only started, matching the SPA's yellow tab. **The person page is built**
 (`ui/person/`, route `person/{id}`): D-027 on the device — every cast and guest-star card whose
 `CastMember.tmdbId` is non-null opens it; live on every view and never stored, the rules are
 `domain/Person.kt` (a port of the server's `features/video/people`; change one, change the other),

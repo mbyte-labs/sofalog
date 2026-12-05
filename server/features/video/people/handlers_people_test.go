@@ -86,7 +86,7 @@ func TestGetPersonDetails(t *testing.T) {
 				t.Errorf("%s = %v, want null", key, v)
 			}
 		}
-		for _, key := range []string{"watched", "in_history"} {
+		for _, key := range []string{"watched", "in_history", "watchlisted", "favorited", "dropped"} {
 			if w, ok := undated[key].(bool); !ok || w {
 				t.Errorf("%s = %v, want false", key, undated[key])
 			}

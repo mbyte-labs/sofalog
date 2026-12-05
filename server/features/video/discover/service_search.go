@@ -23,7 +23,8 @@ type SearchParams struct {
 }
 
 // SearchResult is one TMDB match, movie or show. Nothing here is library
-// state: search results are ephemeral and never stored (SPEC §5). Nullable
+// state: search results are ephemeral and never stored (SPEC §5); the marks
+// a search response carries are TrendingEntry's, joined on top. Nullable
 // fields are pointers without omitempty — the SPA distinguishes null from
 // absent.
 type SearchResult struct {
@@ -46,8 +47,10 @@ type SearchResult struct {
 // Search queries TMDB for movies and/or shows. Type defaults to "all", which
 // merges both lists by popularity — the closest cross-type substitute for
 // TMDB's per-list relevance order, which a merge necessarily loses. A
-// single-type search keeps TMDB's native order.
-func (s *Service) Search(ctx context.Context, p SearchParams) ([]SearchResult, error) {
+// single-type search keeps TMDB's native order. Each match carries the
+// trending card's library marks for THIS user (D-027's local join, never a
+// second provider call), so the search card wears the same tabs.
+func (s *Service) Search(ctx context.Context, userID int64, p SearchParams) ([]TrendingEntry, error) {
 	q := strings.TrimSpace(p.Q)
 	if q == "" {
 		return nil, fmt.Errorf("%w: q is required", httpx.ErrValidation)
@@ -87,11 +90,11 @@ func (s *Service) Search(ctx context.Context, p SearchParams) ([]SearchResult, e
 		}
 	}
 
-	results := make([]SearchResult, 0, len(rows)) // never nil: an empty search is [], not null
+	results := make([]SearchResult, 0, len(rows))
 	for _, r := range rows {
 		results = append(results, r.res)
 	}
-	return results, nil
+	return s.markResults(ctx, userID, results) // never nil: an empty search is [], not null
 }
 
 func movieSearchResult(m provider.TMDBMovieResult) SearchResult {
