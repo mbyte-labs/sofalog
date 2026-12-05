@@ -22,19 +22,13 @@ carries a nullable **`episode.season_id`**: an episode has no id-addressed endpo
 reached by `season_id` + `number` — the same pair `HistoryEpisode` carries, resolved by the same
 scalar subquery beside the season poster's.
 
-**The card's mark-watched action was then pulled forward too**, on request — an Up Next card that
-could only take you elsewhere made the one thing the view is for a three-tap trip through another
-page. It is a **chooser, not the milestone's one tap**: the whole card is a `<button>` that opens
-`ChoiceDialog.svelte` with two actions — "Mark as watched", and "Episode details" carrying the
-`href` (omitted when `season_id` is null, where marking still works because it needs nothing but
-the episode's own id). Choosing to mark swaps the chooser for `WatchLogDialog.svelte` in its
-**single** mode, so the instant and an optional rating ride one transaction exactly as the episode
-page's does; the two dialogs are rendered mutually exclusively, because two mounted focus traps
-fight. It addresses the episode by its **local id**, so the write never touches TMDB, and
-`initialRating` is deliberately not passed — the entry's `rating` is TMDB's community score, not
-this user's. **The list is refetched afterwards, never patched**: `TrackResult` states the show's
-status and progress but not its next episode, so which episode a card shows — and whether the show
-is listed at all — stays the server's to state. That refetch shares `load`'s `seq` guard, skips the
-skeleton, and on failure keeps the list and says so, because the stale card still offers the episode
-just watched and a dated watch always inserts. No one-tap undated mark remains in the SPA: the
-season grid's stills are read-only badges, and its only mark action is the season-level bulk button.
+**The SPA's Up Next page is read-only.** The SPA is desktop-first, so **the poster and caption
+are one real link** (`use:route`) to the episode details page, and that page is where an episode is
+marked; with `season_id` null the card renders unlinked. A mark-watched action was pulled forward
+onto the card once (first behind a `ChoiceDialog` chooser on the whole card, then as a ✓ button
+over the poster) and **removed on request** — do not re-add a mark control, a watch dialog or an
+in-place refetch to this page. **This is the SPA only**: the Android app's Up Next card keeps
+its long press to mark the episode watched, which is a requirement there (see the
+`android-and-sync` skill's `device.md`). Coming back from the episode page remounts it, so the list is read
+fresh and still never patched. No one-tap undated mark remains in the SPA: the season grid's stills
+are read-only badges, and its only mark action is the season-level bulk button.

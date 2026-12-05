@@ -18,7 +18,7 @@ rule changed. Do not grow CLAUDE.md with feature history: at most a one-line inv
 | Feature | Notes | Decision | Packages / pages |
 |---|---|---|---|
 | Watch marking, dated logging (`watched_at`), bulk show / season marks, watch deletion, history timeline | [notes/watches.md](notes/watches.md) | D-009, D-012, D-038 | `watches`, `history`, `common/status.go`; `WatchLogDialog.svelte`, `HistoryTimeline.svelte` |
-| Up Next and its card chooser | [notes/up-next.md](notes/up-next.md) | D-012 | `upnext`; `ChoiceDialog.svelte` |
+| Up Next (read-only cards linking to the episode) | [notes/up-next.md](notes/up-next.md) | D-012 | `upnext` |
 | Owned copies, Jellyfin library scan | [notes/copies-and-jellyfin.md](notes/copies-and-jellyfin.md) | D-021, D-033 | `copies`, `jellyfin`, `common/service_jellyfin.go`; `WatchNowSection`, `JellyfinPage.svelte` |
 | Where to watch (streaming providers), the `ShowDetails` one-gate rule | [notes/streaming-and-show-details.md](notes/streaming-and-show-details.md) | D-022, D-015 | `details`, `seasonRenderState` |
 | Drop / un-drop a show | [notes/drop.md](notes/drop.md) | D-010 | `common/status.go`, `DroppedNotice.svelte` |

@@ -1,20 +1,15 @@
 <script>
+  import { route } from '@mateothegreat/svelte5-router'
   import { GRID_POSTER_SIZES, assetUrl, posterSrcset } from '../../../lib/images.js'
   import { formatDayNumeric } from '../common/format.js'
   import { hueFor, initialsFor } from '../common/posterPlaceholder.js'
-  import { episodeCode } from './upNext.js'
+  import { episodeCode, episodeHref } from './upNext.js'
 
-  // The whole card is one button rather than one link: a tap has two possible
-  // meanings here — "I watched this" and "tell me about this" — so it opens the
-  // page's chooser, which owns both. The link to the details page lives in that
-  // dialog, still a real anchor.
-  /**
-   * @type {{
-   *   entry: import('../common/api.js').UpNextEntry,
-   *   onchoose: (entry: import('../common/api.js').UpNextEntry) => void,
-   * }}
-   */
-  let { entry, onchoose } = $props()
+  // The SPA is desktop-first, so the card is what a desktop card is: poster
+  // and caption are one real link to the episode details page, which is where
+  // the episode is marked. Up Next itself offers no mark action.
+  /** @type {{ entry: import('../common/api.js').UpNextEntry }} */
+  let { entry } = $props()
 
   const MARKER_LABELS = {
     season_premiere: 'Season Premiere',
@@ -24,6 +19,7 @@
 
   const episode = $derived(entry.episode)
   const code = $derived(episodeCode(entry))
+  const href = $derived(episodeHref(entry))
 </script>
 
 {#snippet content()}
@@ -73,9 +69,16 @@
 {/snippet}
 
 <article class="card">
-  <button type="button" class="card-button" onclick={() => onchoose(entry)}>
-    {@render content()}
-  </button>
+  {#if href}
+    <a class="card-link" {href} use:route>
+      {@render content()}
+    </a>
+  {:else}
+    <!-- Unreachable in practice (see episodeHref). -->
+    <div class="card-link">
+      {@render content()}
+    </div>
+  {/if}
 </article>
 
 <style>
@@ -86,31 +89,23 @@
     min-width: 0;
   }
 
-  /* The button must not change the card's layout or typography — it exists
-     only to make the whole card one click target — so it is stripped back to
-     the anchor it replaced: no chrome, inherited type, full width. */
-  .card-button {
+  /* The anchor must not change the card's layout or typography — it exists
+     only to make the poster and caption one click target. */
+  .card-link {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
     min-width: 0;
-    width: 100%;
-    padding: 0;
-    border: 0;
-    background: none;
-    font: inherit;
     color: inherit;
-    text-align: inherit;
-    cursor: pointer;
+    text-decoration: none;
   }
 
-  /* A reset button has no focus ring of its own, and the poster it wraps is
-     the thing the keyboard is pointing at. */
-  .card-button:focus-visible {
+  /* The poster is the thing the keyboard is pointing at. */
+  a.card-link:focus-visible {
     outline: none;
   }
 
-  .card-button:focus-visible .poster {
+  a.card-link:focus-visible .poster {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }

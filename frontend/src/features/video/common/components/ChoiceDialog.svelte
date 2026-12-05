@@ -9,8 +9,7 @@
   // one entry: "Add DVD copy?" / "Remove Jellyfin copy?" on the movie and
   // season pages. A FORK is two: the show page's partly covered copy kind can
   // gain the missing seasons or lose them all, and the choice belongs to the
-  // user rather than to a guess about which they meant; the up-next card's tap
-  // offers marking the episode watched or opening its details page. An INFO
+  // user rather than to a guess about which they meant. An INFO
   // panel is an entry that only navigates: copies are recorded per season, so
   // the episode page has nothing to confirm — its one action is a link to the
   // season page and the dismiss button says "Close" rather than "Cancel".
