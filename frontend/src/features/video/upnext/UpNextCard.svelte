@@ -140,7 +140,6 @@
   .card:hover .poster {
     transform: translateY(-3px);
     box-shadow: var(--shadow-lift);
-    border-color: var(--accent);
   }
 
   .card:hover .poster img,
@@ -153,7 +152,6 @@
     .card:hover .poster {
       transform: none;
       box-shadow: var(--shadow-card);
-      border-color: var(--border);
     }
 
     .card:hover .poster img,

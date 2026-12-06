@@ -107,7 +107,6 @@
     .banner:hover {
       transform: translateY(-3px);
       box-shadow: var(--shadow-lift);
-      border-color: var(--accent);
     }
 
     .banner:hover img {

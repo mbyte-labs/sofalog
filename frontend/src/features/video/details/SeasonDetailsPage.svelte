@@ -764,7 +764,6 @@
   .ep-card:hover .ep-still {
     transform: translateY(-3px);
     box-shadow: var(--shadow-lift);
-    border-color: var(--accent);
   }
 
   .ep-card:hover .ep-still img {
@@ -776,7 +775,6 @@
     .ep-card:hover .ep-still {
       transform: none;
       box-shadow: var(--shadow-card);
-      border-color: var(--border);
     }
 
     .ep-card:hover .ep-still img {

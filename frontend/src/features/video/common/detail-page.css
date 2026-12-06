@@ -458,12 +458,6 @@
   flex-direction: column;
   gap: 0.3rem;
   background: var(--surface);
-  transition: border-color 0.15s ease;
-}
-
-.detail .cast-more:hover .cast-photo,
-.detail .cast-more:focus-visible .cast-photo {
-  border-color: var(--accent);
 }
 
 .detail .cast-more:focus-visible {
@@ -487,7 +481,7 @@
 /* A similar-title card is a cast card that is also a link: the same width and
    poster face (the grouped .cast-* rules above carry .similar-poster,
    .similar-name and .similar-meta too), plus the link reset and the search
-   card's affordance — accent border and a small lift on the poster. A cast
+   card's affordance — a small lift on the poster. A cast
    card with a person id (.cast-link, D-027) is the same link, so both share
    these rules. */
 .detail .similar-card,
@@ -503,7 +497,6 @@
 .detail .cast-link .cast-photo {
   position: relative;
   transition:
-    border-color var(--ease-lift),
     transform var(--ease-lift),
     box-shadow var(--ease-lift);
 }
@@ -516,7 +509,6 @@
 .detail .similar-card:focus-visible .similar-poster,
 .detail .cast-link:hover .cast-photo,
 .detail .cast-link:focus-visible .cast-photo {
-  border-color: var(--accent);
   transform: translateY(-3px);
   box-shadow: var(--shadow-lift);
 }
@@ -651,6 +643,5 @@
   .detail .cast-link:hover .cast-photo {
     transform: none;
     box-shadow: none;
-    border-color: var(--border);
   }
 }

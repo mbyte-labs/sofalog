@@ -187,7 +187,6 @@
   .credit:hover .poster {
     transform: translateY(-3px);
     box-shadow: var(--shadow-lift);
-    border-color: var(--accent);
   }
 
   .credit:hover .poster img,
@@ -200,7 +199,6 @@
     .credit:hover .poster {
       transform: none;
       box-shadow: var(--shadow-card);
-      border-color: var(--border);
     }
 
     .credit:hover .poster img,

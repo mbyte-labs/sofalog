@@ -1324,20 +1324,14 @@
     gap: 1.1rem 0.85rem;
   }
 
-  /* The cards are anchors now: keep the text styling theirs, and put the
-     clickable affordance on the poster's border, matching how the search
-     cards signal it. */
+  /* The cards are anchors now: keep the text styling theirs; the hover
+     affordance is the season name taking the accent. */
   .season-card {
     display: flex;
     flex-direction: column;
     min-width: 0;
     color: inherit;
     text-decoration: none;
-  }
-
-  .season-card:hover .season-poster,
-  .season-card:focus-visible .season-poster {
-    border-color: var(--accent);
   }
 
   .season-card:hover .season-name {
@@ -1358,7 +1352,6 @@
     aspect-ratio: 2 / 3;
     border-radius: var(--radius-md);
     border: 1px solid var(--border);
-    transition: border-color 0.15s ease;
     overflow: hidden;
     background: linear-gradient(
       160deg,
@@ -1460,7 +1453,7 @@
   }
 
   /* The expander cell: a bare button so the poster face carries all the
-     chrome — sharing .season-card/.season-poster keeps the hover accent and
+     chrome — sharing .season-card/.season-poster keeps the hover name accent and
      focus outline identical to the cards around it. */
   .season-more {
     background: none;
