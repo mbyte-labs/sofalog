@@ -369,8 +369,10 @@ Release             cd androidApp && ./gradlew test assembleRelease bundleReleas
 ## Releasing
 
 A release is one signed APK for GitHub and one AAB for Google Play, both built locally and both
-signed with **the same key**: Play App Signing is enrolled with that key rather than one Google
-generates, so an install can move between the GitHub build and the Play build in place.
+signed with the same local key. On Play that key is only the **upload key**: Play App Signing
+re-signs what it delivers with an app signing key Google generated (certificate `CN=Android,
+O=Google Inc.`). A Play install and a GitHub install therefore **cannot update each other** —
+switching between them means uninstalling, which deletes the library, so write a backup file first.
 
 The keystore lives outside the repository. Name it in the gitignored `local.properties`:
 

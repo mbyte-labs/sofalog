@@ -21,9 +21,10 @@ fun secret(property: String, env: String): String =
 val tmdbApiKey: String = secret("tmdb.apiKey", "SOFALOG_TMDB_API_KEY")
 
 // The release keystore, likewise never committed: four `release.*` entries in local.properties,
-// or the SOFALOG_KEYSTORE_* environment variables. The same key signs the GitHub APK and is the
-// app signing key on Google Play, so an install can move between the two. Without a keystore the
-// release build is left unsigned rather than failing — debug builds never need one.
+// or the SOFALOG_KEYSTORE_* environment variables. It signs the GitHub APK and is the upload key
+// on Google Play; Play re-signs with its own app signing key, so a Play install and a GitHub install
+// cannot update each other. Without a keystore the release build is left unsigned rather than
+// failing — debug builds never need one.
 val releaseStoreFile: String = secret("release.storeFile", "SOFALOG_KEYSTORE_FILE")
 val releaseStorePassword: String = secret("release.storePassword", "SOFALOG_KEYSTORE_PASSWORD")
 val releaseKeyAlias: String = secret("release.keyAlias", "SOFALOG_KEYSTORE_KEY_ALIAS")
@@ -40,8 +41,8 @@ android {
         applicationId = "ro.sofalog"
         minSdk = 31
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.1.0"
+        versionCode = 5
+        versionName = "1.1.1"
 
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbApiKey\"")
 

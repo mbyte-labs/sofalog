@@ -10,3 +10,9 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+# Kotlin's multi-file facades (StringsKt, CollectionsKt, …) are chains of package-private part
+# classes (StringsKt__IndentKt, StringsKt__StringBuilderKt, …). With packageScope, R8 moved one part
+# out of kotlin.text while its package-private superclass stayed, and 1.1.0 died at startup with an
+# IllegalAccessError in Room.databaseBuilder. Keeping the parts' names keeps each in its package;
+# shrinking and optimisation still apply.
+-keepnames class kotlin.**Kt__*
