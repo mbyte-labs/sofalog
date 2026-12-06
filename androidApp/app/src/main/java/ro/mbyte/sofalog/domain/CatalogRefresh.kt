@@ -47,7 +47,7 @@ data class RefreshCandidate(
  */
 fun airedSinceFetch(fetchedAt: String, lastAired: String, zone: ZoneId): Boolean {
     val fetched = runCatching { Instant.parse(fetchedAt) }.getOrNull() ?: return true
-    return LocalDate.ofInstant(fetched, zone).toString() < lastAired
+    return fetched.atZone(zone).toLocalDate().toString() < lastAired
 }
 
 /** TMDB's production statuses after which a show is on the slow cadence. An unknown one is not. */

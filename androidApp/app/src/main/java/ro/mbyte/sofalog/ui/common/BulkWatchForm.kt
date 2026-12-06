@@ -32,7 +32,6 @@ import ro.mbyte.sofalog.domain.BulkWatchMode
 import ro.mbyte.sofalog.domain.wallTimeInstant
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 
 private enum class BulkWhen(val label: String) {
@@ -65,14 +64,14 @@ fun BulkWatchForm(
 ) {
     val zone = remember { UserZone.current }
     val opened = remember { Instant.now() }
-    val today = remember { LocalDate.ofInstant(opened, zone) }
+    val today = remember { opened.atZone(zone).toLocalDate() }
     val remaining = (aired - watched).coerceAtLeast(0)
 
     // A finished show can only be watched again; anything else defaults to what is left.
     var rewatch by remember { mutableStateOf(watched > 0 && remaining == 0) }
     var mode by remember { mutableStateOf(BulkWhen.NOW) }
     var date by remember { mutableStateOf(today) }
-    var time by remember { mutableStateOf(LocalTime.ofInstant(opened, zone).truncatedTo(ChronoUnit.MINUTES)) }
+    var time by remember { mutableStateOf(opened.atZone(zone).toLocalTime().truncatedTo(ChronoUnit.MINUTES)) }
 
     val fallbackNeeded = mode == BulkWhen.SEASON_AIR && seasonsNeedingDate > 0
     val picking = mode == BulkWhen.FIXED || fallbackNeeded

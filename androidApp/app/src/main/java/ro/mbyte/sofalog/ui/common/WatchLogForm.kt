@@ -71,13 +71,13 @@ fun WatchLogForm(
 ) {
     val zone = remember { UserZone.current }
     val opened = remember { Instant.now() }
-    val today = remember { LocalDate.ofInstant(opened, zone) }
+    val today = remember { opened.atZone(zone).toLocalDate() }
     val release = remember(airDate) { releaseInstant(airDate, zone)?.takeIf { !it.isAfter(opened) } }
 
     var rating by remember { mutableStateOf(initialRating) }
     var mode by remember { mutableStateOf(WatchedAtMode.NOW) }
     var date by remember { mutableStateOf(today) }
-    var time by remember { mutableStateOf(LocalTime.ofInstant(opened, zone).truncatedTo(ChronoUnit.MINUTES)) }
+    var time by remember { mutableStateOf(opened.atZone(zone).toLocalTime().truncatedTo(ChronoUnit.MINUTES)) }
 
     val custom = wallTimeInstant(date, time, zone)
     val customInFuture = mode == WatchedAtMode.CUSTOM && custom.isAfter(Instant.now())
@@ -189,7 +189,7 @@ internal fun DateTimeFields(
             initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
             selectableDates = object : SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long): Boolean =
-                    !LocalDate.ofInstant(Instant.ofEpochMilli(utcTimeMillis), ZoneOffset.UTC).isAfter(today)
+                    !Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate().isAfter(today)
 
                 override fun isSelectableYear(year: Int): Boolean = year <= today.year
             },
@@ -199,7 +199,7 @@ internal fun DateTimeFields(
             confirmButton = {
                 TextButton(onClick = {
                     state.selectedDateMillis?.let {
-                        onDate(LocalDate.ofInstant(Instant.ofEpochMilli(it), ZoneOffset.UTC))
+                        onDate(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
                     }
                     pickingDate = false
                 }) { Text("OK") }

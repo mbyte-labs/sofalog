@@ -19,7 +19,7 @@ fun interface Clock {
             val instant = Instant.now().truncatedTo(ChronoUnit.SECONDS)
             ClockReading(
                 now = instant.toString(),
-                today = LocalDate.ofInstant(instant, UserZone.current).toString(),
+                today = instant.atZone(UserZone.current).toLocalDate().toString(),
             )
         }
     }

@@ -328,7 +328,7 @@ androidApp/
 - A single activity (`MainActivity`), edge to edge, with navigation-compose.
 - Room (KSP) for the database, OkHttp + kotlinx.serialization for TMDB, Coil for images.
   ViewModels are wired by hand; there is no DI framework.
-- `minSdk` 35, `targetSdk` / `compileSdk` 37.
+- `minSdk` 31 (Android 12), `targetSdk` / `compileSdk` 37.
 
 ## Rules
 

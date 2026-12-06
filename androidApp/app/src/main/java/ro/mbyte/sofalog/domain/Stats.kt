@@ -57,7 +57,7 @@ fun computeStats(input: StatsInput, period: String?, now: Instant, zone: ZoneId)
     val wantAll = period == STATS_PERIOD_ALL
     val wantYear = if (period.isNullOrEmpty() || wantAll) 0 else period.toInt()
 
-    val today = LocalDate.ofInstant(now, zone)
+    val today = now.atZone(zone).toLocalDate()
     val currentYear = today.year
     val (curFrom, curUntil) = yearBounds(currentYear, zone)
 

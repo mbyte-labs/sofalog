@@ -623,7 +623,7 @@ internal fun compactUsd(amount: Long): String {
 }
 
 internal fun fetchedDay(fetchedAt: String): String? = runCatching {
-    formatDay(LocalDate.ofInstant(Instant.parse(fetchedAt), UserZone.current).toString())
+    formatDay(Instant.parse(fetchedAt).atZone(UserZone.current).toLocalDate().toString())
 }.getOrNull()
 
 // ------------------------------------------------------------------------------- ratings
