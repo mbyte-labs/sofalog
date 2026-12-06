@@ -11,8 +11,8 @@ and each time it comes on screen the app **pushes the outbox, then replaces its 
 the server's full snapshot** — it never merges, and nothing on the wire is a local id. Pairing is
 an API token the app gets **through the browser**: it opens the server's approval page, the
 signed-in user taps Allow, and a one-time code comes back through `sofalog://pair` that only the
-app's own PKCE verifier can redeem. **The app ships without Google services** (it is distributed
-outside the Play Store) — never add a dependency that needs them. **The linked protocol is settled
+app's own PKCE verifier can redeem. **The app ships without Google services** (besides Google Play it is
+distributed as a plain APK, for phones without them) — never add a dependency that needs them. **The linked protocol is settled
 in D-040; its server half is built (phase 2, below) and of the app's half pairing and the outbox
 with its push, the snapshot pull, the first link's upload or discard, and the configuration
 applied (the zone and OMDb questions, the server's country), are**;

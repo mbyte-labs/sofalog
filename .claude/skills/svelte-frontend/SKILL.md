@@ -26,21 +26,24 @@ frontend/
 │   ├── main.js
 │   ├── App.svelte              shell + router outlet (maps paths to feature routes)
 │   ├── features/
-│   │   ├── auth/               login route, session store
-│   │   ├── settings/           settings pages (Data Sources, TMDB account, Jellyfin, restore)
+│   │   ├── auth/               session store, login/setup, Account, Users, Devices and the
+│   │   │                       device pairing approval page (DevicePairPage), components/AuthShell
+│   │   ├── settings/           settings pages (Data Sources, TMDB account, Jellyfin, Restore,
+│   │   │                       Ticket Box restore)
 │   │   ├── video/              movies & TV, one directory per feature:
 │   │   │   ├── common/         api.js (every /video endpoint), format.js, posterPlaceholder.js,
 │   │   │   │                   ratingColor.js, detail-page.css, components/ used by 2+ features
-│   │   │   │                   (BrandIcon, ChoiceDialog, CreditCard, DetailHero, RatingBar,
-│   │   │   │                   WatchLogDialog)
-│   │   │   ├── upnext/ upcoming/ history/ lists/ search/ trending/ details/ people/
+│   │   │   │                   (BrandIcon, ChoiceDialog, CreditCard, DetailHero, ImdbScore,
+│   │   │   │                   RatingBar, WatchLogDialog)
+│   │   │   ├── upnext/ upcoming/ history/ lists/ search/ trending/ details/ people/ stats/
 │   │   │   │                   each: its page(s) plus the components and helpers only it uses
-│   │   └── games/              (M4)
+│   │   └── games/              (M4 — not created yet)
 │   ├── lib/
 │   │   ├── api/client.js       the fetch wrapper — the ONLY place fetch() appears;
 │   │   │                       features build their calls on top of it
-│   │   ├── components/         reusable cross-feature UI only
-│   │   └── images.js           the single asset-URL helper
+│   │   ├── images.js           the single asset-URL helper (posterSrcset / backdropSrcset)
+│   │   ├── time.js             every instant's formatting, in the user's zone (D-038)
+│   │   └── brandMarks.js       provider brand-mark path data (TMDB, IMDb, Jellyfin, GitHub)
 │   └── app.css
 └── public/                     manifest.json, icons, service worker
 ```

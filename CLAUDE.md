@@ -123,8 +123,8 @@ gitignored `androidApp/local.properties`; **the server never hands its TMDB key 
 runs **standalone** or **linked**, where the server is the source of truth: writes go to the local
 database plus an outbox of TMDB-addressed commands, and each time the app comes on screen it
 pushes the outbox, then replaces its user state with the server's full snapshot — it never
-merges, and nothing on the wire is a local id. **The app ships without Google services** (it is
-distributed outside the Play Store) — never add a dependency that needs them; adding any Gradle
+merges, and nothing on the wire is a local id. **The app ships without Google services** (besides Google Play it
+is distributed as a plain APK, for phones without them) — never add a dependency that needs them; adding any Gradle
 dependency requires asking first, like a Go module or an npm package. **No background work,
 notifications or widgets; no games; no Jellyfin or matching screens.** **The Up Next / status /
 aired / upcoming / stats rules — and the backup, restore, TMDB-sync and sync-configuration
@@ -133,8 +133,9 @@ formats — exist in Go and Kotlin**, held together by shared JSON fixtures in
 and the other side. Everything else: the `android-and-sync` skill.
 
 - Media components live under `server/features/`: `features/video` (movies + shows together) and
-  `features/games`. `server/auth` is also a feature (same layering) but stays **top-level** — it
-  is cross-cutting. Shared infrastructure: `server/{config,httpx,db,provider,assets,web}`.
+  `features/games` (M4 — not created yet). `server/auth` is also a feature (same layering) but
+  stays **top-level** — it is cross-cutting. Shared infrastructure:
+  `server/{config,httpx,db,provider,assets,web,tz}`.
   Components depend on shared packages, **never on each other**. (Full tree and contracts: the
   `go-backend` skill.)
 - **A component is split into one Go package per feature** (D-037): `features/video/upnext`,

@@ -214,8 +214,8 @@ dropped, plus every unwatched watchlisted movie, for the next two weeks, month, 
 rows live and `domain/Upcoming.kt` decides the rest — `upcomingEntries` is the server's selection
 and order, `buildUpcomingCards` the web's fold of a season released in one day into one card —
 held to the server by `fixtures/video-rules/upcoming.json` (`UpcomingFixturesTest` here,
-`upcoming_fixtures_test.go` there). One poster grid, each poster wearing its date ("Today" and
-"Tomorrow" in the theme's colour), no day headings; a card opens the episode, the season (a
+`upcoming_fixtures_test.go` there). One poster grid, each poster wearing its kind bottom-left and its date bottom-right ("Today" and
+"Tomorrow" in the theme's colour) in one row where a long kind ellipsizes, no day headings; a card opens the episode, the season (a
 folded run) or the movie. On a phone the filters sit behind the top bar's toggle; from 840dp they
 stay on screen in one row.
 
@@ -250,8 +250,8 @@ token. Where the browser cannot hand the app its code, the same screen takes an 
 created on the server's Devices page ("Enter an access code by hand instead"): it is tried
 against the server and kept only once accepted. The app follows no redirect from the server — an
 address that redirects (http to https, say) is reported as such, and the address the browser ends
-up at is the one to pair with. The app scans nothing and depends on no Google service: it is distributed outside the Play
-Store.
+up at is the one to pair with. The app scans nothing and depends on no Google service: besides Google Play it is
+distributed as a plain APK, for phones without them.
 
 Once linked, every change made on the phone is also queued for the server, in the same
 transaction as the change itself, and sent in order when the app comes on screen and a few

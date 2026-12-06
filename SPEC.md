@@ -2679,8 +2679,8 @@ defaulting to `RO`; changing it costs each tracked title one refetch on its next
   address and the secret once, as text, and the app's Server screen takes the two typed or pasted
   — it tries the token against the configuration read and keeps it only once the server accepts
   it. The secret exists in the browser only while that panel
-  is open — never in storage, a URL or a log. **The app ships without Google services** — it is
-  distributed outside the Play Store — which is why it scans nothing: a QR scanner would have
+  is open — never in storage, a URL or a log. **The app ships without Google services** — besides Google Play
+  it is distributed as a plain APK, for phones without them — which is why it scans nothing: a QR scanner would have
   been the app's one library for a one-time step. This pulls **API tokens
   forward from M5** ([D-007](#d-007--oidc-and-api-tokens-ship-in-m5-but-the-schema-makes-room-in-migration-1)
   made room for them in the first migration).
@@ -3367,7 +3367,7 @@ server's clock — the two databases then hold different rows and a delete by in
 certificate on a home network, the common case. **Rejected:** pairing by scanning a QR code
 shown on the Devices page — the code was built first, but scanning needs a library, the free
 ones are either in maintenance mode or native, and the one Android ships with needs Google
-services, which an app distributed outside the Play Store cannot assume. **Rejected:** a
+services, which an app also distributed as a plain APK cannot assume. **Rejected:** a
 `sofalog://` link carrying the token itself — it is delivered to whichever app registered the
 scheme. **Rejected:** a short code typed into the app — it needs a public route that can be
 guessed at, and so a rate limit, where the browser hand-off's code is 256 random bits.

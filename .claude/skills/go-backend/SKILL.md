@@ -26,8 +26,10 @@ server/db               Open SQLite/Postgres, pragmas, InTx, ReadTx, migration r
 server/migrations       Append-only numbered SQL files, embedded and applied at startup.
 server/provider         Shared TMDB / Steam clients (see providers-and-assets).
 server/assets           Download queue, path builders, cache pruning, deletion sweep.
+server/tz               The one rule for naming a time zone (D-038); embeds time/tzdata.
 server/auth             FEATURE, kept top-level: users, argon2id, sessions, login handlers,
-                        session middleware.
+                        OIDC, API tokens and browser device pairing (D-040), the session /
+                        token middleware.
 server/features/video   COMPONENT: movies + shows. video.go is wiring only (builds common.Core and
                         every feature, registers routes, runs the background loops).
   common/               What 2+ features share: Core (deps + shared catalog operations as
@@ -36,7 +38,7 @@ server/features/video   COMPONENT: movies + shows. video.go is wiring only (buil
   discover/ media/ restore/ tmdbaccount/ refresh/ stats/ imdb/ devicesync/
                         One package per feature; each imports common, never a sibling.
   videotest/            Test-only support (DB, seeds, provider stubs); imported from _test.go only.
-server/features/games   COMPONENT (M4) — same shape.
+server/features/games   COMPONENT (M4, not created yet) — same shape.
 server/web              Serves the embedded SPA + the SPA fallback route.
 ```
 
