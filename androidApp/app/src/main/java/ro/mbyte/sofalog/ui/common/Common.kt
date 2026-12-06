@@ -185,6 +185,8 @@ fun PosterBadge(text: String, background: Color, content: Color, shape: Shape, m
         style = MaterialTheme.typography.labelSmall,
         color = content,
         fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier.clip(shape).background(background).padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }

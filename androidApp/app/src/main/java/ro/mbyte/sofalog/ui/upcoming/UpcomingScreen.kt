@@ -229,9 +229,8 @@ private fun UpcomingPoster(card: UpcomingCard, onClick: () -> Unit) {
     Column(Modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.clip(PosterShape)) {
             Poster(card.posterPath, card.title, Modifier.fillMaxWidth())
-            // The kind first, then the markers, stacked into the top-left corner as on Up Next.
+            // The markers, stacked into the top-left corner as on Up Next.
             Column(Modifier.align(Alignment.TopStart)) {
-                PosterTab(card.chip, NeutralBadge, last = card.markers.isEmpty())
                 card.markers.forEachIndexed { index, marker ->
                     val background = when (marker) {
                         EpisodeMarker.MID_SEASON_FINALE, EpisodeMarker.SEASON_FINALE -> FinaleBadge
@@ -240,14 +239,29 @@ private fun UpcomingPoster(card: UpcomingCard, onClick: () -> Unit) {
                     PosterTab(marker.label, background, last = index == card.markers.lastIndex)
                 }
             }
-            // The date, where the History card keeps its score; today and tomorrow in the theme's colour.
-            PosterBadge(
-                card.dateLabel,
-                if (card.soon) MaterialTheme.colorScheme.primary else NeutralBadge,
-                if (card.soon) MaterialTheme.colorScheme.onPrimary else OnBadge,
-                RoundedCornerShape(topStart = 6.dp),
-                Modifier.align(Alignment.BottomEnd),
-            )
+            // The kind bottom-left, as on the Search and Discover cards, and the date bottom-right where the
+            // History card keeps its score (today and tomorrow in the theme's colour). One row, so a long
+            // kind ("12 episodes") ellipsizes against the date instead of sliding under it.
+            Row(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                PosterBadge(
+                    card.chip,
+                    NeutralBadge,
+                    OnBadge,
+                    RoundedCornerShape(topEnd = 6.dp),
+                    Modifier.weight(1f, fill = false),
+                )
+                PosterBadge(
+                    card.dateLabel,
+                    if (card.soon) MaterialTheme.colorScheme.primary else NeutralBadge,
+                    if (card.soon) MaterialTheme.colorScheme.onPrimary else OnBadge,
+                    RoundedCornerShape(topStart = 6.dp),
+                    Modifier,
+                )
+            }
         }
         Text(
             card.title,
