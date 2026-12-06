@@ -26,6 +26,8 @@ type userRow struct {
 	// Timezone is the account's chosen IANA zone (D-038); NULL follows the
 	// server default.
 	Timezone sql.NullString
+	// Clock24h is the display preference for times of day; default on.
+	Clock24h bool
 }
 
 // createFirstAdmin inserts the first user, as admin, only while the users
@@ -64,13 +66,13 @@ RETURNING id`
 }
 
 func getUserByID(ctx context.Context, d *db.DB, id int64) (userRow, error) {
-	const q = `SELECT id, email, display_name, password_hash, is_admin, match_watchlist, timezone FROM users WHERE id = ?`
+	const q = `SELECT id, email, display_name, password_hash, is_admin, match_watchlist, timezone, clock_24h FROM users WHERE id = ?`
 	return scanUserRow(d.ReadRow(ctx, q, id))
 }
 
 func scanUserRow(row *sql.Row) (userRow, error) {
 	var u userRow
-	err := row.Scan(&u.ID, &u.Email, &u.DisplayName, &u.PasswordHash, &u.IsAdmin, &u.MatchWatchlist, &u.Timezone)
+	err := row.Scan(&u.ID, &u.Email, &u.DisplayName, &u.PasswordHash, &u.IsAdmin, &u.MatchWatchlist, &u.Timezone, &u.Clock24h)
 	if errors.Is(err, sql.ErrNoRows) {
 		return userRow{}, fmt.Errorf("%w: no such user", httpx.ErrNotFound)
 	}
@@ -136,7 +138,7 @@ func deleteUserRow(ctx context.Context, tx db.Tx, userID int64) error {
 // getUserByEmail finds an account by email for OIDC linking. Only ever called
 // with a verified address (see linkOrProvision).
 func getUserByEmail(ctx context.Context, d *db.DB, email string) (userRow, error) {
-	const q = `SELECT id, email, display_name, password_hash, is_admin, match_watchlist, timezone FROM users WHERE email = ?`
+	const q = `SELECT id, email, display_name, password_hash, is_admin, match_watchlist, timezone, clock_24h FROM users WHERE email = ?`
 	return scanUserRow(d.ReadRow(ctx, q, email))
 }
 
@@ -174,6 +176,14 @@ func setUserAdmin(ctx context.Context, tx db.Tx, userID int64, isAdmin bool) err
 // NULL DEFAULT 0 column: there is no row to create and nothing to validate.
 func setMatchWatchlist(ctx context.Context, tx db.Tx, userID int64, on bool) error {
 	const q = `UPDATE users SET match_watchlist = ? WHERE id = ?`
+	_, err := tx.Exec(ctx, q, on, userID)
+	return err
+}
+
+// setClock24h stores the 24-hour clock preference. Like setMatchWatchlist, a
+// plain UPDATE on a NOT NULL column with nothing to validate.
+func setClock24h(ctx context.Context, tx db.Tx, userID int64, on bool) error {
+	const q = `UPDATE users SET clock_24h = ? WHERE id = ?`
 	_, err := tx.Exec(ctx, q, on, userID)
 	return err
 }

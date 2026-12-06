@@ -100,6 +100,10 @@ type User struct {
 	// fallback on its own.
 	Timezone          *string `json:"timezone"`
 	EffectiveTimezone string  `json:"effective_timezone"`
+	// Clock24h is whether this account reads times of day on a 24-hour clock
+	// (the default) or a 12-hour one. A display preference the SPA applies
+	// to every time it renders; it never touches what is stored.
+	Clock24h bool `json:"clock_24h"`
 }
 
 // UserListEntry is one row of the admin user list. Deliberately separate from
@@ -215,7 +219,7 @@ func (s *Service) Setup(ctx context.Context, email, displayName, password, ip, u
 	if err != nil {
 		return User{}, Session{}, err
 	}
-	return s.present(User{ID: userID, Email: email, DisplayName: displayName, IsAdmin: true}), sess, nil
+	return s.present(User{ID: userID, Email: email, DisplayName: displayName, IsAdmin: true, Clock24h: true}), sess, nil
 }
 
 // Login verifies the password and starts a session. Every failure shape —
@@ -339,7 +343,7 @@ func (s *Service) CreateUser(ctx context.Context, actorID int64, email, displayN
 	if err != nil {
 		return User{}, err
 	}
-	return s.present(User{ID: userID, Email: email, DisplayName: displayName, IsAdmin: false}), nil
+	return s.present(User{ID: userID, Email: email, DisplayName: displayName, IsAdmin: false, Clock24h: true}), nil
 }
 
 // SetEmail changes an account's login identifier. An admin may change anyone
@@ -423,6 +427,7 @@ func userFromRow(row userRow) User {
 		IsAdmin:        row.IsAdmin,
 		MatchWatchlist: row.MatchWatchlist,
 		Timezone:       nullableString(row.Timezone),
+		Clock24h:       row.Clock24h,
 	}
 }
 
@@ -455,6 +460,21 @@ func (s *Service) SetTimezone(ctx context.Context, actorID, targetID int64, zone
 	}
 	return s.db.InTx(ctx, func(tx db.Tx) error {
 		return setTimezone(ctx, tx, targetID, zone)
+	})
+}
+
+// SetClock24h sets whether this account reads times on a 24-hour clock.
+// SELF ONLY like the time zone: a personal display preference, not something
+// to manage on someone's behalf.
+func (s *Service) SetClock24h(ctx context.Context, actorID, targetID int64, on bool) error {
+	if actorID != targetID {
+		return fmt.Errorf("%w: only the account owner can change this setting", httpx.ErrForbidden)
+	}
+	if _, err := getUserByID(ctx, s.db, actorID); err != nil {
+		return err
+	}
+	return s.db.InTx(ctx, func(tx db.Tx) error {
+		return setClock24h(ctx, tx, targetID, on)
 	})
 }
 

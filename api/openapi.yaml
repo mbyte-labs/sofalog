@@ -606,6 +606,49 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/ValidationError"
+  /auth/users/{id}/clock-24h:
+    put:
+      operationId: putAuthUserClock24h
+      security:
+        - sessionCookie: []
+      summary: Choose a 24-hour or 12-hour clock
+      description: >
+        Sets whether this account reads times of day on a 24-hour clock
+        ("21:05", the default) or a 12-hour one ("9:05 PM"). A display
+        preference only: clients apply it to every time they render, and
+        nothing stored changes.
+
+
+        SELF ONLY, like the time zone. Acting on another account is a 403
+        whoever you are. Idempotent.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clock_24h]
+              properties:
+                clock_24h:
+                  type: boolean
+      responses:
+        "204":
+          description: The preference was updated.
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /auth/tokens:
     get:
       operationId: getAuthTokens
@@ -7386,7 +7429,7 @@ components:
         A user account as the API returns it. Never carries the password
         hash.
       type: object
-      required: [id, email, display_name, is_admin, match_watchlist, timezone, effective_timezone]
+      required: [id, email, display_name, is_admin, match_watchlist, timezone, effective_timezone, clock_24h]
       properties:
         id:
           type: integer
@@ -7425,6 +7468,12 @@ components:
             where this user's day ends server-side (what has aired, the
             calendar's first day) and the zone clients render instants in —
             resolved by the server so a client never computes the fallback.
+        clock_24h:
+          type: boolean
+          description: >
+            Whether this account reads times of day on a 24-hour clock (the
+            default) or a 12-hour one, set through
+            `PUT /auth/users/{id}/clock-24h`. Display only.
     SessionStatus:
       description: >
         The /auth/session probe result. `user` is present exactly when

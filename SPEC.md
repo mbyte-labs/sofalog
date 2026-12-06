@@ -229,7 +229,10 @@ convention and `/verify` greps rather than by package boundaries (D-014):
 - Schema: `users.email` is `NOT NULL UNIQUE` (the identifier), `users.display_name` is nullable and
   **not** unique, `users.password_hash` is **nullable** (an OIDC-only user has no local password),
   `users.match_watchlist` is the [D-028](#d-028--matching-watchlists-is-opt-in-and-only-ever-shows-the-overlap-with-your-own-list) consent flag (`NOT NULL DEFAULT 0`, written only by its
-  own account — never by an admin), plus an
+  own account — never by an admin), `users.clock_24h` (`NOT NULL DEFAULT 1`, migration 0005) is
+  the account's own 24-hour vs 12-hour clock preference — display only, self-set through
+  `PUT /auth/users/{id}/clock-24h`, carried on the session probe and applied by the SPA's
+  `src/lib/time.js` to every time of day it renders — plus an
   `oauth_identities` table (`provider`, `provider_user_id`, `user_id`) and an `api_tokens` table.
   All three exist from the **first migration** — see
   [D-007](#d-007--oidc-and-api-tokens-ship-in-m5-but-the-schema-makes-room-in-migration-1), which is
@@ -2534,7 +2537,8 @@ So each user has one zone, and it decides both sides:
   user's day from it, and turns the watch dialog's date + time fields into an instant in that zone
   (a time a spring-forward skips lands after the jump; one a fall-back repeats takes its first
   occurrence). Plain dates are formatted anchored at UTC midnight with a UTC formatter, so no zone
-  can move them.
+  can move them. Every format there that shows an hour also follows the account's
+  `clock_24h` preference (24-hour by default) unless the caller pins an hour cycle itself.
 - The zone database is embedded (`time/tzdata`, imported by the shared `tz` package), so a name
   never depends on the host shipping zoneinfo.
 

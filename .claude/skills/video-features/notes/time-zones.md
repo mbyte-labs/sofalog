@@ -26,3 +26,10 @@ display and the server's "today"**. Five rules hold it:
   `new Date(y, m, d, …)` on an instant — they read the device's zone. Plain `YYYY-MM-DD` dates are
   formatted anchored at UTC midnight with a UTC formatter (`formatDay`), so no zone moves them. The
   Account page's "Time zone" card saves on change like the matching switch.
+- **12/24-hour clock**: `users.clock_24h` (`NOT NULL DEFAULT 1`, migration 0005), self-only
+  `PUT /auth/users/{id}/clock-24h`, `clock_24h` on the session probe. `zonedFormat` adds
+  `hourCycle: 'h23' | 'h12'` (from `userClock24h()`) to any options that show an hour (`hour` or
+  `timeStyle`) and keys its cache on it — so a caller never sets `hour12` itself (it overrides
+  `hourCycle`); only a caller that reads numbers (`zonedParts`) pins `hourCycle`. The switch sits
+  in the Account page's "Time zone" card. `<input type="time">` in the watch dialog follows the
+  browser's locale, not this preference. The Android app does not read it.

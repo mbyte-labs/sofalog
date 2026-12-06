@@ -18,6 +18,8 @@
  *   (D-038); null follows the server default
  * @property {string} effective_timezone the zone in force — the choice, else
  *   the server's DEFAULT_TIMEZONE. Everything the SPA renders uses this one.
+ * @property {boolean} clock_24h whether times of day read on a 24-hour clock
+ *   (default) or a 12-hour one; self-set only, applied by lib/time.js
  */
 
 /**

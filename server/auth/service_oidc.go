@@ -260,7 +260,7 @@ func (s *Service) resolveIdentity(ctx context.Context, subject string, claims ma
 		if err := linkOIDCIdentity(ctx, tx, id, subject, now); err != nil {
 			return err
 		}
-		created = User{ID: id, Email: email, DisplayName: displayNameFromClaims(claims), IsAdmin: isAdmin}
+		created = User{ID: id, Email: email, DisplayName: displayNameFromClaims(claims), IsAdmin: isAdmin, Clock24h: true}
 		return nil
 	})
 	return created, err
@@ -305,7 +305,7 @@ func (s *Service) finishLogin(ctx context.Context, row userRow, isAdmin bool, li
 		return User{}, err
 	}
 	return User{ID: row.ID, Email: email, DisplayName: row.DisplayName.String, IsAdmin: isAdmin, MatchWatchlist: row.MatchWatchlist,
-		Timezone: nullableString(row.Timezone)}, nil
+		Timezone: nullableString(row.Timezone), Clock24h: row.Clock24h}, nil
 }
 
 // claimGrantsAdmin reads the configured group/role claim. It accepts both a

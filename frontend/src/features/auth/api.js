@@ -226,6 +226,17 @@ export function setTimezone(id, timezone) {
 }
 
 /**
+ * Choose a 24-hour (true) or 12-hour (false) clock for every time shown.
+ * Self only, like the time zone.
+ * @param {number} id
+ * @param {boolean} on
+ * @returns {Promise<null>}
+ */
+export function setClock24h(id, on) {
+  return api.put(`/auth/users/${id}/clock-24h`, { clock_24h: on })
+}
+
+/**
  * The label to render for an account. Falls back to the email's local part,
  * so a user who has not set a name still shows as something recognisable
  * rather than blank. One definition, used by the sidebar and the user list —

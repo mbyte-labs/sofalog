@@ -47,6 +47,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/auth/users/{id}/display-name", h.putUserDisplayName)
 	mux.HandleFunc("PUT /api/v1/auth/users/{id}/match-watchlist", h.putUserMatchWatchlist)
 	mux.HandleFunc("PUT /api/v1/auth/users/{id}/timezone", h.putUserTimezone)
+	mux.HandleFunc("PUT /api/v1/auth/users/{id}/clock-24h", h.putUserClock24h)
 	mux.HandleFunc("POST /api/v1/auth/tokens", h.postToken)
 	mux.HandleFunc("GET /api/v1/auth/tokens", h.getTokens)
 	mux.HandleFunc("DELETE /api/v1/auth/tokens/{id}", h.deleteToken)
@@ -323,6 +324,32 @@ func (h *Handler) putUserTimezone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.SetTimezone(r.Context(), httpx.UserIDFrom(r.Context()), id, req.Timezone); err != nil {
+		httpx.WriteServiceError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// putUserClock24h sets whether the account reads times on a 24-hour clock.
+// Self only, like the time zone.
+func (h *Handler) putUserClock24h(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_id", err.Error())
+		return
+	}
+	var req struct {
+		Clock24h *bool `json:"clock_24h"`
+	}
+	if err := httpx.DecodeJSON(r, &req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_body", err.Error())
+		return
+	}
+	if req.Clock24h == nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_body", "clock_24h is required")
+		return
+	}
+	if err := h.svc.SetClock24h(r.Context(), httpx.UserIDFrom(r.Context()), id, *req.Clock24h); err != nil {
 		httpx.WriteServiceError(w, r, err)
 		return
 	}

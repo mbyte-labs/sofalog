@@ -88,7 +88,7 @@ WHERE id = ? AND user_id = ? AND revoked_at IS NULL`
 // of the predicate: a revoked row is indistinguishable from a missing one.
 func getAPITokenUser(ctx context.Context, d *db.DB, tokenHash string) (User, int64, sql.NullString, error) {
 	const q = `
-SELECT u.id, u.email, u.display_name, u.is_admin, u.match_watchlist, u.timezone, t.id, t.last_used_at
+SELECT u.id, u.email, u.display_name, u.is_admin, u.match_watchlist, u.timezone, u.clock_24h, t.id, t.last_used_at
 FROM api_tokens t
 JOIN users u ON u.id = t.user_id
 WHERE t.token_hash = ? AND t.revoked_at IS NULL`
@@ -96,7 +96,7 @@ WHERE t.token_hash = ? AND t.revoked_at IS NULL`
 	var tokenID int64
 	var displayName, timezone, lastUsedAt sql.NullString
 	err := d.ReadRow(ctx, q, tokenHash).Scan(&u.ID, &u.Email, &displayName, &u.IsAdmin,
-		&u.MatchWatchlist, &timezone, &tokenID, &lastUsedAt)
+		&u.MatchWatchlist, &timezone, &u.Clock24h, &tokenID, &lastUsedAt)
 	u.DisplayName = displayName.String
 	u.Timezone = nullableString(timezone)
 	if errors.Is(err, sql.ErrNoRows) {

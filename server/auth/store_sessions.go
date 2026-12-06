@@ -23,14 +23,14 @@ VALUES (?, ?, ?, ?, ?, ?)`
 // RFC3339 UTC strings compare chronologically as strings.
 func getSessionUser(ctx context.Context, d *db.DB, token, now string) (User, string, error) {
 	const q = `
-SELECT u.id, u.email, u.display_name, u.is_admin, u.match_watchlist, u.timezone, s.expires_at
+SELECT u.id, u.email, u.display_name, u.is_admin, u.match_watchlist, u.timezone, u.clock_24h, s.expires_at
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token = ? AND s.expires_at > ?`
 	var u User
 	var expiresAt string
 	var displayName, timezone sql.NullString
-	err := d.ReadRow(ctx, q, token, now).Scan(&u.ID, &u.Email, &displayName, &u.IsAdmin, &u.MatchWatchlist, &timezone, &expiresAt)
+	err := d.ReadRow(ctx, q, token, now).Scan(&u.ID, &u.Email, &displayName, &u.IsAdmin, &u.MatchWatchlist, &timezone, &u.Clock24h, &expiresAt)
 	u.DisplayName = displayName.String
 	u.Timezone = nullableString(timezone)
 	if errors.Is(err, sql.ErrNoRows) {

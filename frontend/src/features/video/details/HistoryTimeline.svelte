@@ -190,8 +190,8 @@
 
   // watched_at is an instant, and only this timeline renders one, so the
   // formatter stays here — the day-only formatters live in ../format.js.
-  // Hence "15 Aug 2026, 21:05". hour12 false keeps the chip the same width
-  // whatever the browser's locale would have chosen.
+  // Hence "15 Aug 2026, 21:05" — or "9:05 pm" on the 12-hour clock, which
+  // zonedFormat applies from the account's preference.
   /** @type {Intl.DateTimeFormatOptions} */
   const watchedAtOptions = {
     year: 'numeric',
@@ -199,7 +199,6 @@
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
   }
 
   /** @param {string} ts RFC3339 UTC instant */

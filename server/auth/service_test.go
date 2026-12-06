@@ -39,6 +39,10 @@ func TestSetup(t *testing.T) {
 	if !user.IsAdmin {
 		t.Error("first user is not admin")
 	}
+	// The returned user must match the row, which takes migration 0005's default.
+	if !user.Clock24h {
+		t.Error("setup returned clock_24h false; a new row defaults to true")
+	}
 	if sess.Token == "" {
 		t.Error("no session token")
 	}
@@ -242,6 +246,9 @@ func TestCreateUser(t *testing.T) {
 	}
 	if user.Email != "newuser@example.test" || user.IsAdmin {
 		t.Errorf("created user = %+v, want a non-admin newuser", user)
+	}
+	if !user.Clock24h {
+		t.Error("created user has clock_24h false; a new row defaults to true")
 	}
 
 	if _, err := svc.CreateUser(ctx, memberID, "another@example.test", "", "hunter2hunter2"); !errors.Is(err, httpx.ErrForbidden) {
@@ -749,5 +756,44 @@ func TestSetTimezone(t *testing.T) {
 	}
 	if u := probe(); u.Timezone != nil || u.EffectiveTimezone != "Europe/Bucharest" {
 		t.Errorf("after clear = %v / %q, want nil / the server default", u.Timezone, u.EffectiveTimezone)
+	}
+}
+
+func TestSetClock24h(t *testing.T) {
+	t.Parallel()
+	svc, database := testService(t)
+	ctx := context.Background()
+	adminID := seedUserWithPassword(t, database, "admin@example.test", "hunter2hunter2", true)
+	memberID := seedUserWithPassword(t, database, "member@example.test", "hunter2hunter2", false)
+	token := mintSession(t, database, memberID)
+
+	probe := func() bool {
+		t.Helper()
+		status, err := svc.Status(ctx, token)
+		if err != nil || status.User == nil {
+			t.Fatalf("probe: %+v, %v", status, err)
+		}
+		return status.User.Clock24h
+	}
+
+	// Default on: every account starts on the 24-hour clock.
+	if !probe() {
+		t.Error("default = 12h, want 24h")
+	}
+	if err := svc.SetClock24h(ctx, memberID, memberID, false); err != nil {
+		t.Fatalf("set off: %v", err)
+	}
+	if probe() {
+		t.Error("after off = 24h, want 12h")
+	}
+	// SELF ONLY, like the time zone.
+	if err := svc.SetClock24h(ctx, adminID, memberID, true); !errors.Is(err, httpx.ErrForbidden) {
+		t.Errorf("admin on another = %v, want ErrForbidden", err)
+	}
+	if err := svc.SetClock24h(ctx, memberID, memberID, true); err != nil {
+		t.Fatalf("set on: %v", err)
+	}
+	if !probe() {
+		t.Error("after on = 12h, want 24h")
 	}
 }

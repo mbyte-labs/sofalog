@@ -16,23 +16,42 @@ export function userZone() {
   return session.user?.effective_timezone
 }
 
+/**
+ * Whether times of day read on a 24-hour clock — the account's preference,
+ * on by default and before sign-in.
+ * @returns {boolean}
+ */
+export function userClock24h() {
+  return session.user?.clock_24h ?? true
+}
+
 /** @type {Map<string, Intl.DateTimeFormat>} */
 const formats = new Map()
 
 /**
  * An Intl.DateTimeFormat in the user's zone, cached per (locale, zone,
- * options) — so a zone change on the Account page takes effect on the next
- * render without a reload, and repeated renders build nothing.
+ * clock, options) — so a zone or clock change on the Account page takes
+ * effect on the next render without a reload, and repeated renders build
+ * nothing.
+ *
+ * Any format that shows an hour (`hour` or `timeStyle`) follows the user's
+ * 12/24-hour preference, unless the caller pins an `hourCycle` or `hour12`
+ * itself (as zonedParts does, which reads numbers, not text). hourCycle h23,
+ * not hour12: false — the latter renders midnight as "24" in some engines.
  *
  * @param {string | undefined} locale undefined = the browser's locale
  * @param {Intl.DateTimeFormatOptions} options
  */
 export function zonedFormat(locale, options) {
   const zone = userZone()
-  const key = `${locale ?? ''}|${zone ?? ''}|${JSON.stringify(options)}`
+  const showsHour = options.hour !== undefined || options.timeStyle !== undefined
+  const pinned = options.hourCycle !== undefined || options.hour12 !== undefined
+  /** @type {Intl.DateTimeFormatOptions} */
+  const clock = showsHour && !pinned ? { hourCycle: userClock24h() ? 'h23' : 'h12' } : {}
+  const key = `${locale ?? ''}|${zone ?? ''}|${clock.hourCycle ?? ''}|${JSON.stringify(options)}`
   let f = formats.get(key)
   if (!f) {
-    f = new Intl.DateTimeFormat(locale, { ...options, timeZone: zone })
+    f = new Intl.DateTimeFormat(locale, { ...options, ...clock, timeZone: zone })
     formats.set(key, f)
   }
   return f
@@ -52,8 +71,8 @@ export function formatInstant(ts, options = { dateStyle: 'medium', timeStyle: 's
 }
 
 /**
- * The wall-clock fields of an instant in the user's zone. hourCycle h23, not
- * hour12: false — the latter renders midnight as "24" in some engines.
+ * The wall-clock fields of an instant in the user's zone. Pins hourCycle h23
+ * so the numbers never follow the display preference.
  *
  * @param {Date} d
  */

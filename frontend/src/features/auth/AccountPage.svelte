@@ -5,6 +5,7 @@
     readableMessage,
     setDisplayName,
     setEmail,
+    setClock24h,
     setMatchWatchlist,
     setPassword,
     setTimezone,
@@ -146,6 +147,30 @@
     const select = /** @type {HTMLSelectElement} */ (e.currentTarget)
     const ok = await saveZone(select.value || null)
     if (!ok) select.value = session.user?.timezone ?? ''
+  }
+
+  // The clock switch saves on change, exactly like the matching switch: the
+  // box is not bound, and a failure puts it back.
+  let clockBusy = $state(false)
+  let clockError = $state('')
+
+  /** @param {Event} e */
+  async function toggleClock(e) {
+    const input = /** @type {HTMLInputElement} */ (e.currentTarget)
+    const id = session.user?.id
+    if (id === undefined) return
+    const on = input.checked
+    clockBusy = true
+    clockError = ''
+    try {
+      await setClock24h(id, on)
+      await refreshSession()
+    } catch (err) {
+      input.checked = !on
+      clockError = messageFor(err, 'Could not change the setting')
+    } finally {
+      clockBusy = false
+    }
   }
 
   let currentPassword = $state('')
@@ -302,7 +327,8 @@
   <p class="blurb">
     Where your day ends: which episodes count as aired, what the calendar calls "Today", and the
     zone every date and time is shown in. Everything is stored in UTC, so changing this moves
-    nothing you have logged — only how it reads.
+    nothing you have logged — only how it reads. Times show on a 24-hour clock ("21:05") unless you
+    turn it off for a 12-hour one ("9:05 PM").
   </p>
   <div class="card">
     <label>
@@ -331,6 +357,18 @@
     {/if}
     {#if zoneError}
       <p class="status error">{zoneError}</p>
+    {/if}
+    <label class="check">
+      <input
+        type="checkbox"
+        checked={session.user?.clock_24h ?? true}
+        disabled={clockBusy}
+        onchange={toggleClock}
+      />
+      <span>Use 24-hour time</span>
+    </label>
+    {#if clockError}
+      <p class="status error">{clockError}</p>
     {/if}
   </div>
 </section>
