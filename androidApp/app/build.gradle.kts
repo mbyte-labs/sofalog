@@ -40,8 +40,8 @@ android {
         applicationId = "ro.sofalog"
         minSdk = 31
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.0.1"
+        versionCode = 4
+        versionName = "1.1.0"
 
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbApiKey\"")
 
