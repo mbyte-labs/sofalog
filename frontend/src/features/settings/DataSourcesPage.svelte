@@ -220,11 +220,7 @@
   <p class="footnote">
     What the app keeps on your device, what this server stores about you and which of these services
     it talks to is written up in the
-    <a
-      href="https://mbyte-labs.github.io/sofalog/privacy/"
-      target="_blank"
-      rel="noreferrer noopener"
-    >
+    <a href="https://sofalog.mbyte.ro/privacy/" target="_blank" rel="noreferrer noopener">
       privacy policy
     </a>.
   </p>

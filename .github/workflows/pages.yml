@@ -1,5 +1,5 @@
 # Publishes the landing page in site/ to GitHub Pages at
-# https://mbyte-labs.github.io/sofalog/. site/assemble.sh is the one definition
+# https://sofalog.mbyte.ro/. site/assemble.sh is the one definition
 # of what is deployed; this workflow only runs it and hands the result to Pages.
 #
 # Runs on a push to main that touches the page or anything it copies in, or by

@@ -3,7 +3,7 @@
 **A tracker for the movies, shows and games you watch and play — as a self-hosted, multi-user
 server and as a standalone Android app.**
 
-**Website:** <https://mbyte-labs.github.io/sofalog/>
+**Website:** <https://sofalog.mbyte.ro/>
 
 sofalog is two applications:
 

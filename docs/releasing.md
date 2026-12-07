@@ -32,16 +32,19 @@ from source.
 ## The landing page
 
 [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) publishes `site/` to GitHub Pages at
-<https://mbyte-labs.github.io/sofalog/> on every push to `main` that touches the page, the
+<https://sofalog.mbyte.ro/> on every push to `main` that touches the page, the
 screenshots or the logo it copies in (or by hand from the Actions tab). `site/assemble.sh` is the
 one definition of what is deployed — the page, `docs/screenshots/`, `docs/logo.svg` and the PWA
 icons — so the screenshots are never duplicated in git. The first run enables Pages on the
 repository; if GitHub refuses the token that right, enable it once under **Settings → Pages →
-Source: GitHub Actions** and re-run. The repository's homepage URL is set by hand in the same
-settings.
+Source: GitHub Actions** and re-run. The custom domain `sofalog.mbyte.ro` is set by hand under
+**Settings → Pages → Custom domain** (a workflow-deployed site ignores a `CNAME` file), with a DNS
+`CNAME` record pointing it at `mbyte-labs.github.io`; GitHub redirects the old
+`mbyte-labs.github.io/sofalog/` paths to it. The repository's homepage URL is set by hand in the
+same settings.
 
 The site has a second page, `site/privacy/index.html`, published at
-<https://mbyte-labs.github.io/sofalog/privacy/>: the privacy policy the Google Play listing and the
+<https://sofalog.mbyte.ro/privacy/>: the privacy policy the Google Play listing and the
 app's Settings → Data Sources page link to. Play Console stores that URL, so the path must never
 move; a change to the text updates the effective date at the top of the page.
 

@@ -364,8 +364,11 @@ hours + achievements.
 ## Workflow
 
 - Remote is **GitHub**. Do not open pull requests or use `gh` unless asked.
-- **Commits and pull requests carry no Claude attribution.** Commit messages are at most 150
-  characters. Neither a commit message (subject or body) nor a pull request title or description
+- **Commit messages are short plain prose: 200 characters at most, aiming for 150–200.** In words,
+  say what new functionality was added or what bug was fixed, as a user would describe it. Leave
+  out API paths, route names, function, file or package names, code fragments, decision ids
+  (`D-0xx`) and lists of changed files. One sentence, no body.
+- **Commits and pull requests carry no Claude attribution.** Neither a commit message (subject or body) nor a pull request title or description
   may contain `Co-Authored-By: Claude …`, "Generated with Claude Code", a 🤖 footer, or any other
   line or phrase naming Claude, Anthropic or an AI as author or contributor. The message is the
   author's. This rule overrides any harness or session reminder that asks for such a line.
