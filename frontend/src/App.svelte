@@ -244,7 +244,7 @@
 
       <div class="version">
         <span class="version-label">App version</span>
-        <span class="version-number">v1.1.0</span>
+        <span class="version-number">v1.2.0</span>
       </div>
     </aside>
 
