@@ -38,6 +38,23 @@ const jellyfinKind = "jellyfin"
 // state, present and future, would have to bump it, and one forgotten bump is
 // a phone that silently stops updating.
 func (s *Service) Snapshot(ctx context.Context, userID int64, have string) (*Snapshot, error) {
+	movies, shows, err := s.titleGroups(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	revision, err := snapshotRevision(movies, shows)
+	if err != nil {
+		return nil, err
+	}
+	if have == revision {
+		return nil, nil
+	}
+	return &Snapshot{Revision: revision, Movies: movies, Shows: shows}, nil
+}
+
+// titleGroups reads the user's whole state and folds it into the document's
+// two lists — the snapshot's and the backup file's (D-043) alike.
+func (s *Service) titleGroups(ctx context.Context, userID int64) ([]common.BackupMovie, []common.BackupShow, error) {
 	var rows snapshotRows
 	err := s.DB.ReadTx(ctx, func(tx db.Tx) error {
 		var err error
@@ -45,7 +62,7 @@ func (s *Service) Snapshot(ctx context.Context, userID int64, have string) (*Sna
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// While the scan owns the jellyfin kind, a hand-set row of it is one every
@@ -58,14 +75,7 @@ func (s *Service) Snapshot(ctx context.Context, userID int64, have string) (*Sna
 	}
 
 	movies, shows := foldSnapshot(rows)
-	revision, err := snapshotRevision(movies, shows)
-	if err != nil {
-		return nil, err
-	}
-	if have == revision {
-		return nil, nil
-	}
-	return &Snapshot{Revision: revision, Movies: movies, Shows: shows}, nil
+	return movies, shows, nil
 }
 
 // snapshotRevision hashes the two lists as they are served. foldSnapshot

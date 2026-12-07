@@ -67,6 +67,8 @@ every page, each one carries the menu button in its top bar; going back is the s
   sent as picked to the server's importer, after the queued changes, the page follows the job (it
   runs on the server, so the app may be left) and the phone takes the result with a pull. The TMDB
   question is not asked; the server sends under its own switches.
+  A file downloaded from the web app (Settings → Backup & restore, D-043) is the same document
+  and restores here the same way; this app's file restores on the web too.
   *Create backup* writes that file: one JSON document (`sofalog-backup-YYYY-MM-DD.json`,
   `"format": "sofalog-backup"`, version 1) with the watch history, ratings, watchlist, favorites,
   dropped shows and copies, grouped per title and TMDB-addressed. **Save to device** writes it

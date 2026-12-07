@@ -1,22 +1,44 @@
 <script>
-  // Chooser between backup formats. Static — the work happens on the per-format
-  // page it links to. The Ticket Box mark is a flat SVG in public/icons, served
-  // from this app like the logo: naming the source app must not mean fetching
-  // anything from it.
+  // Backup & restore: the backup file's download (D-043), then the chooser
+  // between backup formats. Static — the download is a plain navigation the
+  // server answers with the file, and each restore happens on the per-format
+  // page it links to. The Ticket Box mark is a flat SVG in public/icons,
+  // served from this app like the logo: naming the source app must not mean
+  // fetching anything from it.
   import { route } from '@mateothegreat/svelte5-router'
+  import { backupDownloadUrl } from './api.js'
 </script>
 
 <section>
   <div class="page-head">
-    <h1>Restore backup</h1>
+    <h1>Backup &amp; restore</h1>
   </div>
 
-  <p class="intro">
-    Bring your watch history, ratings, watchlist and favorites back from a file. Pick the app the
-    backup came from.
-  </p>
+  <h2>Create a backup</h2>
+  <div class="backup">
+    <p>
+      Download your watch history, ratings, watchlist, favorites, dropped shows and owned copies as
+      one file. It restores here or in the Android app.
+    </p>
+    <a class="cta" href={backupDownloadUrl()} download>Download backup</a>
+  </div>
+
+  <h2>Restore a backup</h2>
+  <p class="intro">Bring your library back from a file. Pick the app the backup came from.</p>
 
   <ul class="sources">
+    <li>
+      <a href="/settings/restore/sofalog" use:route class="card">
+        <img class="mark" src="./icons/logo-mark.svg" alt="" />
+        <span class="text">
+          <span class="title">Sofalog backup</span>
+          <span class="blurb">
+            A backup downloaded here or created in the Android app: watch history, ratings,
+            watchlist, favorites, dropped shows and owned copies.
+          </span>
+        </span>
+      </a>
+    </li>
     <li>
       <a href="/settings/restore/ticket-box" use:route class="card">
         <img class="mark" src="./icons/ticket-box.svg" alt="" />
@@ -50,6 +72,50 @@
 <style>
   .page-head {
     margin-bottom: 1rem;
+  }
+
+  h2 {
+    margin: 0 0 0.6rem;
+  }
+
+  .backup {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+    max-width: 40rem;
+    margin-bottom: 2rem;
+    padding: 0.9rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+
+  .backup p {
+    flex: 1 1 18rem;
+    margin: 0;
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+
+  /* The settings pages' primary button, as a link: the download is a
+     navigation the server answers with the file. */
+  a.cta {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.55rem 1rem;
+    border-radius: var(--radius-md);
+    background: var(--cta);
+    color: #fff;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background var(--ease-lift);
+  }
+
+  a.cta:hover {
+    background: var(--cta-strong);
   }
 
   .intro {

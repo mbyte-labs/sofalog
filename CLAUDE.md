@@ -20,7 +20,7 @@ editing it:
 - **`video-features`** ([index](.claude/skills/video-features/SKILL.md)) — every shipped video
   feature: watches and bulk marks, Up Next, copies and Jellyfin, streaming, drop, restore, season
   progress, similar, refresh, upcoming, time zones, people, matching, the TMDB account, lists and
-  favorites, trending and discover, stats, IMDb.
+  favorites, trending and discover, stats, IMDb, the web's backup file (D-043).
 - **`android-and-sync`** ([index](.claude/skills/android-and-sync/SKILL.md)) — the Android app and
   both halves of the linked-device protocol (D-040): tokens, pairing, snapshot, command batch,
   configuration read, backup importer.

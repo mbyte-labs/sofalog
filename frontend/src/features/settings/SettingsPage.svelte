@@ -15,8 +15,9 @@
     },
     {
       href: '/settings/restore',
-      title: 'Restore backup',
-      blurb: 'Bring your watch history, ratings and watchlist back from a Ticket Box export.',
+      title: 'Backup & restore',
+      blurb:
+        'Download a backup of your library, or bring one back — from sofalog, the Android app or a Ticket Box export.',
     },
     {
       href: '/settings/tmdb',

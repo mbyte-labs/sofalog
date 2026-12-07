@@ -43,7 +43,9 @@ are the cases **both** test suites run, so a rule changed on one side fails the 
   that remain, each with the number of entries it carries. `copy_kinds` is the kinds both sides
   know; each runner also asserts it is its own list. Cases stay clear of what the two JSON
   decoders judge differently — a `null` where a list belongs is a refused file in Kotlin and an
-  empty list in Go.
+  empty list in Go. One `files` case is the shape the server's own download writes
+  (`GET /video/backup`, D-043: no `appVersion`, every list named), so the app's strict reader is
+  held to accept the web's file.
 
 - `sync-commands.json` — the command batch's wire shape (D-040): the commands a linked app
   queues and `POST /video/sync/commands` reads. Each case is one `command` as sent, with

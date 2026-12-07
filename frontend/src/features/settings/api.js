@@ -1,8 +1,10 @@
 // Settings feature API calls, built on the shared /api/v1 client — this module
-// never touches fetch. Two things live here: the Ticket Box restore (one POST
-// that starts a background import, one GET that reads its progress; the job
-// is per user and lives in server memory only, so a restart forgets it — and
-// re-running the import is safe, because it replaces per item) and the TMDB
+// never touches fetch. Two things live here: the two file restores — a Ticket
+// Box dump and sofalog's own backup file (D-043), each one POST that starts a
+// background import and one GET that reads its progress; the job is per user
+// and lives in server memory only, so a restart forgets it — and re-running
+// the import is safe, because it replaces per item — plus the backup file's
+// download, and the TMDB
 // account link (D-029): its status, its removal, and the navigation URL that
 // starts it.
 
@@ -28,7 +30,8 @@ import { api } from '../../lib/api/client.js'
  * likely cause — see {@link skipReasonExplanation}.
  *
  * @typedef {Object} RestoreSkip
- * @property {'history' | 'rating' | 'watchlist' | 'favorite'} kind
+ * @property {'history' | 'rating' | 'watchlist' | 'favorite' | 'copy' | 'dropped' | 'title'} kind
+ *   `copy`, `dropped` and `title` come from a sofalog backup only
  * @property {string} type movie | show | season | episode
  * @property {number | null} tmdb_id
  * @property {number | null} show_tmdb_id
@@ -55,6 +58,8 @@ import { api } from '../../lib/api/client.js'
  * @property {number} ratings_upserted
  * @property {number} watchlist_inserted
  * @property {number} favorites_inserted
+ * @property {number} copies_inserted always 0 for a Ticket Box dump
+ * @property {number} shows_dropped always 0 for a Ticket Box dump
  * @property {number} skipped_total
  * @property {Record<string, number>} skipped_by_reason
  * @property {RestoreSkip[]} skipped
@@ -62,7 +67,7 @@ import { api } from '../../lib/api/client.js'
 
 /**
  * @typedef {Object} RestoreJob
- * @property {'ticket_box'} kind
+ * @property {'ticket_box' | 'sofalog_backup'} kind
  * @property {'running' | 'done' | 'failed'} state
  * @property {string} started_at RFC3339
  * @property {string | null} finished_at RFC3339, null while running
@@ -99,6 +104,43 @@ export function getTicketBoxRestore() {
 }
 
 /**
+ * Start restoring a sofalog backup file — one this app downloaded, or the
+ * Android app's (D-043). The body is the file verbatim; the server reads it
+ * strictly. Every title the file names is made to match it, every other
+ * title is left alone.
+ *
+ * Errors: `conflict` (409) when either restore is already running for this
+ * user; `validation` (422) when the file is not a version-1 sofalog backup;
+ * `invalid_body` (400) when it is not a JSON object at all.
+ *
+ * @param {unknown} backup the parsed JSON object
+ * @returns {Promise<RestoreJob>} 202, the job as just started
+ */
+export function startBackupImport(backup) {
+  return api.post('/video/sync/backup', backup)
+}
+
+/**
+ * The caller's current or most recent backup-file restore; `not_found` (404)
+ * means none since the server started.
+ *
+ * @returns {Promise<RestoreJob>}
+ */
+export function getBackupImport() {
+  return api.get('/video/sync/backup')
+}
+
+/**
+ * Where the backup file downloads from (D-043). A browser NAVIGATION, not a
+ * fetch: the server answers with `Content-Disposition: attachment` and the
+ * file's name, so the browser saves it. Built against the document base so a
+ * sub-path deployment resolves.
+ */
+export function backupDownloadUrl() {
+  return new URL('api/v1/video/backup', document.baseURI).toString()
+}
+
+/**
  * The backend builds validation messages by wrapping its ErrValidation
  * sentinel, so they reach the client as "invalid input: <the useful part>".
  * The prefix is server-side vocabulary — strip it and keep the actionable
@@ -128,6 +170,10 @@ const SKIP_REASON_LABELS = {
   show_unavailable: 'Show could not be fetched',
   provider_unavailable: 'TMDB was unreachable',
   episode_not_found: "Episode not in TMDB's listing",
+  unknown_copy_kind: 'Unknown copy format',
+  season_not_found: "Season not in TMDB's listing",
+  not_listed_yet: 'Not on TMDB yet',
+  copy_kind_managed: 'Jellyfin copies come from the scan',
 }
 
 /**
@@ -145,12 +191,12 @@ const RERUN = "Run the import again later — it replaces rather than duplicates
 /** @type {Record<string, string>} */
 const SKIP_REASON_EXPLANATIONS = {
   missing_tmdb_id:
-    "Ticket Box didn't know this item's TMDB id when it exported, so there is nothing to look it up by.",
+    'The file gives no TMDB id for this item, so there is nothing to look it up by. Ticket Box exports one only when it knew it.',
   unknown_type: "The file names a kind of item sofalog doesn't track.",
   missing_position: 'Episodes are matched by season and episode number, and the file left one out.',
   invalid_timestamp: "The date isn't in a format sofalog can read.",
   future_timestamp:
-    'A viewing cannot be in the future — check the clock of the device Ticket Box ran on.',
+    'A viewing cannot be in the future — check the clock of the device the file was made on.',
   invalid_watch_type: 'Only watch, check-in and scrobble are known.',
   rating_out_of_range: 'Ratings are whole numbers from 1 to 10.',
   season_rating_unsupported: "Rate the season's episodes, or the show, instead.",
@@ -162,6 +208,11 @@ const SKIP_REASON_EXPLANATIONS = {
   movie_unavailable: `TMDB didn't answer when asked for it. ${RERUN}`,
   show_unavailable: `TMDB didn't answer when asked for it. ${RERUN}`,
   provider_unavailable: `TMDB failed three times in a row, so the import stopped asking. ${RERUN}`,
+  unknown_copy_kind: "The file names a format sofalog doesn't know.",
+  season_not_found: 'TMDB lists no such season for this show.',
+  not_listed_yet: `The entry is less than a day old and TMDB doesn't list it yet. ${RERUN}`,
+  copy_kind_managed:
+    "While a Jellyfin server is configured, the scan decides what is on it; the file's Jellyfin copies are left out.",
 }
 
 /**

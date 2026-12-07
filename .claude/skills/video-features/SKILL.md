@@ -1,6 +1,6 @@
 ---
 name: video-features
-description: Use before changing, reviewing or planning any shipped sofalog video feature, on the server (server/features/video/*) or in the SPA (frontend/src/features/video, features/settings) — watch marking and dated logging, bulk marks, watch deletion, Up Next, owned copies, the Jellyfin scan, where-to-watch providers, show/season/episode details, drop / un-drop, Ticket Box restore, season progress, similar titles, the scheduled TMDB refresh and status sweep, the upcoming calendar, time zones, the person page, matching watchlists, the TMDB account link and outbox, favorites, the Lists hub and dropped list, the watchlist page, Trending / Discover, statistics, and IMDb scores. Holds the per-feature implementation notes: function and file names, edge cases, and the rules each feature was built on.
+description: Use before changing, reviewing or planning any shipped sofalog video feature, on the server (server/features/video/*) or in the SPA (frontend/src/features/video, features/settings) — watch marking and dated logging, bulk marks, watch deletion, Up Next, owned copies, the Jellyfin scan, where-to-watch providers, show/season/episode details, drop / un-drop, Ticket Box restore, the web's backup file download and restore, season progress, similar titles, the scheduled TMDB refresh and status sweep, the upcoming calendar, time zones, the person page, matching watchlists, the TMDB account link and outbox, favorites, the Lists hub and dropped list, the watchlist page, Trending / Discover, statistics, and IMDb scores. Holds the per-feature implementation notes: function and file names, edge cases, and the rules each feature was built on.
 ---
 
 # sofalog video features — implementation notes
@@ -22,7 +22,7 @@ rule changed. Do not grow CLAUDE.md with feature history: at most a one-line inv
 | Owned copies, Jellyfin library scan | [notes/copies-and-jellyfin.md](notes/copies-and-jellyfin.md) | D-021, D-033 | `copies`, `jellyfin`, `common/service_jellyfin.go`; `WatchNowSection`, `JellyfinPage.svelte` |
 | Where to watch (streaming providers), the `ShowDetails` one-gate rule | [notes/streaming-and-show-details.md](notes/streaming-and-show-details.md) | D-022, D-015 | `details`, `seasonRenderState` |
 | Drop / un-drop a show | [notes/drop.md](notes/drop.md) | D-010 | `common/status.go`, `DroppedNotice.svelte` |
-| Ticket Box restore | [notes/ticket-box-restore.md](notes/ticket-box-restore.md) | D-023 | `restore`; `RestorePage`, `TicketBoxRestorePage` |
+| Ticket Box restore; the Backup & restore page (the backup file's download and restore on the web) | [notes/ticket-box-restore.md](notes/ticket-box-restore.md) | D-023, D-043 | `restore`, `devicesync` (`GET /video/backup`); `RestorePage`, `RestoreFilePage` |
 | Per-season progress, episode-rating average | [notes/season-progress.md](notes/season-progress.md) | D-020 | `common/store_shows.go`, `EpisodeAverage.svelte` |
 | Similar titles | [notes/similar.md](notes/similar.md) | D-024 | `common/service_similar.go`, `SimilarRow.svelte` |
 | Scheduled TMDB refresh, status sweep | [notes/refresh.md](notes/refresh.md) | D-006, D-025 | `refresh` |

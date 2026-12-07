@@ -4,7 +4,9 @@
   import { formatInstant } from '../../lib/time.js'
   import { GITHUB_PATH, TMDB_PATH } from '../../lib/brandMarks.js'
   import {
+    getBackupImport,
     getTicketBoxRestore,
+    startBackupImport,
     startTicketBoxRestore,
     readableMessage,
     skipReasonLabel,
@@ -17,10 +19,98 @@
   /**
    * The parsed file, as far as the client looks at it. Everything else in it
    * is the server's to validate — the body goes up verbatim.
-   * @typedef {{ schemaVersion: 5, exportedAt?: unknown, history?: unknown, ratings?: unknown, watchlist?: unknown, favorites?: unknown }} Dump
+   * @typedef {Record<string, any>} Dump
    */
 
+  // One page restores both kinds of file: a Ticket Box dump (D-023) and
+  // sofalog's own backup file (D-043). They share the whole flow — pick,
+  // preview, confirm, poll, report — and differ in the routes, the client's
+  // pre-check, the preview's counts and the explanation before the pick.
+  /** @type {{ source: 'ticket-box' | 'sofalog' }} */
+  let { source } = $props()
+
   const TICKET_BOX_URL = 'https://github.com/mbyte-labs/ticket-box'
+
+  /** @param {unknown} value */
+  const count = (value) => (Array.isArray(value) ? value.length : 0)
+  /** @param {unknown} value */
+  const list = (value) => (Array.isArray(value) ? value : [])
+  /** @param {any[]} items @param {(item: any) => boolean} test */
+  const countWhere = (items, test) => items.filter((x) => x && test(x)).length
+
+  /**
+   * The sofalog backup's counts, the Android app's own summary: titles,
+   * watches, ratings, both lists, drops and copies.
+   * @param {Dump} f
+   */
+  function backupRows(f) {
+    const movies = list(f.movies)
+    const shows = list(f.shows)
+    const episodes = shows.flatMap((s) => list(s?.episodes))
+    const titles = [...movies, ...shows]
+    return [
+      { label: 'Movies', value: movies.length },
+      { label: 'Shows', value: shows.length },
+      {
+        label: 'Watches',
+        value: [...movies, ...episodes].reduce((n, x) => n + count(x?.watches), 0),
+      },
+      { label: 'Ratings', value: countWhere([...titles, ...episodes], (x) => x.rating != null) },
+      { label: 'Watchlist', value: countWhere(titles, (x) => x.watchlistAt != null) },
+      { label: 'Favorites', value: countWhere(titles, (x) => x.favoriteAt != null) },
+      { label: 'Dropped', value: countWhere(shows, (x) => x.droppedAt != null) },
+      {
+        label: 'Copies',
+        value:
+          movies.reduce((n, m) => n + count(m?.copies), 0) +
+          shows.reduce((n, s) => n + count(s?.seasonCopies), 0),
+      },
+    ]
+  }
+
+  const SOURCES = {
+    'ticket-box': {
+      title: 'Restore a Ticket Box dump',
+      get: getTicketBoxRestore,
+      start: startTicketBoxRestore,
+      pick: 'Choose a Ticket Box export…',
+      /** @param {Dump} f */
+      check: (f) =>
+        f.schemaVersion === 5
+          ? null
+          : `This file is Ticket Box schema version ${f.schemaVersion ?? 'unknown'}; sofalog imports version 5 only. Update Ticket Box and export again.`,
+      /** @param {Dump} f */
+      rows: (f) => [
+        { label: 'Watches', value: count(f.history) },
+        { label: 'Ratings', value: count(f.ratings) },
+        { label: 'Watchlist', value: count(f.watchlist) },
+        { label: 'Favorites', value: count(f.favorites) },
+      ],
+      confirm: 'Replace matching history with this file?',
+    },
+    sofalog: {
+      title: 'Restore a sofalog backup',
+      get: getBackupImport,
+      start: startBackupImport,
+      pick: 'Choose a sofalog backup…',
+      // The app's own refusals (domain/Backup.kt), in its words. The server
+      // reads the file strictly and says what else is wrong with it.
+      /** @param {Dump} f */
+      check: (f) => {
+        if (f.format !== 'sofalog-backup')
+          return "That isn't a sofalog backup. A Ticket Box export is restored from its own page."
+        const v = f.schemaVersion
+        if (v === 1) return null
+        return typeof v === 'number' && v > 1
+          ? `This backup was written by a newer sofalog (format version ${v}). Update the server, then restore it.`
+          : `This backup's format version (${v ?? 'unknown'}) isn't one sofalog can read.`
+      },
+      rows: backupRows,
+      confirm: 'Make every title in this file match it?',
+    },
+  }
+
+  const src = $derived(SOURCES[source])
 
   // Files larger than this are refused before being read: the server caps the
   // body at the same size, and a real dump is a few hundred KB at most.
@@ -52,7 +142,7 @@
     const id = ++seq
     view = { state: 'probing' }
     try {
-      const job = await getTicketBoxRestore()
+      const job = await src.get()
       if (id === seq) view = { state: 'job', job, lost: false }
     } catch (err) {
       if (id !== seq) return
@@ -77,7 +167,7 @@
     const id = seq
     const timer = setInterval(async () => {
       try {
-        const job = await getTicketBoxRestore()
+        const job = await src.get()
         if (id === seq) view = { state: 'job', job, lost: false }
       } catch (err) {
         if (id !== seq) return
@@ -128,12 +218,8 @@
     }
 
     const isObject = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-    if (!isObject || parsed.schemaVersion !== 5) {
-      const v = isObject ? parsed.schemaVersion : undefined
-      return refuse(
-        `This file is Ticket Box schema version ${v ?? 'unknown'}; sofalog imports version 5 only. Update Ticket Box and export again.`,
-      )
-    }
+    const problem = src.check(isObject ? parsed : {})
+    if (problem) return refuse(problem)
 
     if (id === seq)
       view = {
@@ -152,7 +238,7 @@
     const id = ++seq
     view = { state: 'starting', dump, fileName }
     try {
-      const job = await startTicketBoxRestore(dump)
+      const job = await src.start(dump)
       if (id === seq) view = { state: 'job', job, lost: false }
     } catch (err) {
       if (id !== seq) return
@@ -160,7 +246,7 @@
       let conflict = false
       if (err instanceof ApiError) {
         if (err.code === 'conflict') {
-          notice = 'An import is already running.'
+          notice = 'An import is already running — a Ticket Box dump or a sofalog backup.'
           conflict = true
         } else if (err.code === 'validation') {
           notice = readableMessage(err.message)
@@ -182,9 +268,6 @@
     ++seq
     view = { state: 'pick', notice: '' }
   }
-
-  /** @param {unknown} value */
-  const count = (value) => (Array.isArray(value) ? value.length : 0)
 
   /** @param {unknown} value */
   function formatExportedAt(value) {
@@ -212,6 +295,9 @@
     rating: 'Rating',
     watchlist: 'Watchlist',
     favorite: 'Favorite',
+    copy: 'Copy',
+    dropped: 'Dropped',
+    title: 'Title',
   }
 
   /**
@@ -264,6 +350,13 @@
       { label: 'Ratings set', value: r.ratings_upserted, tone: 'ok' },
       { label: 'Watchlist entries added', value: r.watchlist_inserted, tone: 'ok' },
       { label: 'Favorites added', value: r.favorites_inserted, tone: 'ok' },
+      // A Ticket Box dump carries neither, so its report never shows them.
+      ...(job.kind === 'sofalog_backup'
+        ? [
+            { label: 'Copies added', value: r.copies_inserted, tone: 'ok' },
+            { label: 'Shows dropped', value: r.shows_dropped, tone: 'ok' },
+          ]
+        : []),
       { label: 'Skipped', value: r.skipped_total, tone: 'err' },
       {
         label: 'Movies added to the library',
@@ -283,7 +376,7 @@
 
 <section>
   <div class="page-head">
-    <h1>Restore a Ticket Box dump</h1>
+    <h1>{src.title}</h1>
   </div>
 
   {#if view.state === 'probing'}
@@ -304,41 +397,63 @@
     </svg>
 
     <div class="about">
-      <div class="panel story">
-        <div class="marks" aria-hidden="true">
-          <span class="disc"><img src="./icons/ticket-box.svg" alt="" /></span>
-          <span class="arrow">›</span>
-          <span class="disc"><img class="sofa" src="./icons/logo-mark.svg" alt="" /></span>
+      {#if source === 'sofalog'}
+        <div class="panel story">
+          <div class="marks" aria-hidden="true">
+            <span class="disc"><img class="sofa" src="./icons/logo-mark.svg" alt="" /></span>
+          </div>
+          <h2>Your sofalog backup</h2>
+          <p>
+            A backup file made by sofalog — downloaded from Backup &amp; restore here, or created in
+            the Android app. A file from either one restores on the other.
+          </p>
         </div>
-        <h2>From Ticket Box to Sofalog</h2>
-        <p>
-          Ticket Box was where this started: the first app I built to keep track of what I watch. I
-          have since moved on to Sofalog, and this is the app I work on now. If you used Ticket Box,
-          you do not have to start over — export a backup there and bring your watch history,
-          ratings, watchlist and favorites with you.
-        </p>
-      </div>
 
-      <a class="panel link" href={TICKET_BOX_URL} target="_blank" rel="noreferrer noopener">
-        <svg class="github" viewBox="0 0 24 24" aria-hidden="true">
-          <path d={GITHUB_PATH} />
-        </svg>
-        <span class="text">
-          <span class="title">Ticket Box on GitHub</span>
-          <span class="blurb">The source code of the app this backup comes from.</span>
-        </span>
-        <span class="chevron" aria-hidden="true">›</span>
-      </a>
+        <div class="panel">
+          <h3>What gets restored</h3>
+          <p>
+            Watch history, ratings, watchlist, favorites, dropped shows and owned copies. Every
+            movie and show in the file is made to match it — including removing what the file
+            doesn't have for that title. Movies and shows that aren't in the file are not touched.
+          </p>
+        </div>
+      {:else}
+        <div class="panel story">
+          <div class="marks" aria-hidden="true">
+            <span class="disc"><img src="./icons/ticket-box.svg" alt="" /></span>
+            <span class="arrow">›</span>
+            <span class="disc"><img class="sofa" src="./icons/logo-mark.svg" alt="" /></span>
+          </div>
+          <h2>From Ticket Box to Sofalog</h2>
+          <p>
+            Ticket Box was where this started: the first app I built to keep track of what I watch.
+            I have since moved on to Sofalog, and this is the app I work on now. If you used Ticket
+            Box, you do not have to start over — export a backup there and bring your watch history,
+            ratings, watchlist and favorites with you.
+          </p>
+        </div>
 
-      <div class="panel">
-        <h3>What gets imported</h3>
-        <p>
-          Watch history, ratings, watchlist and favorites from the file are imported into your
-          library. For every movie or show that has watches in the file, your existing sofalog
-          watches for it are replaced by the file's. Ratings, watchlist entries and favorites are
-          added or updated. Nothing else is touched.
-        </p>
-      </div>
+        <a class="panel link" href={TICKET_BOX_URL} target="_blank" rel="noreferrer noopener">
+          <svg class="github" viewBox="0 0 24 24" aria-hidden="true">
+            <path d={GITHUB_PATH} />
+          </svg>
+          <span class="text">
+            <span class="title">Ticket Box on GitHub</span>
+            <span class="blurb">The source code of the app this backup comes from.</span>
+          </span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </a>
+
+        <div class="panel">
+          <h3>What gets imported</h3>
+          <p>
+            Watch history, ratings, watchlist and favorites from the file are imported into your
+            library. For every movie or show that has watches in the file, your existing sofalog
+            watches for it are replaced by the file's. Ratings, watchlist entries and favorites are
+            added or updated. Nothing else is touched.
+          </p>
+        </div>
+      {/if}
 
       <div class="panel provider">
         <svg class="tmdb" viewBox="0 0 24 24" role="img" aria-label="TMDB">
@@ -362,7 +477,7 @@
            is what looks like the button. -->
       <label class="file-button">
         <input type="file" accept="application/json,.json" class="sr-only" onchange={onPick} />
-        Choose a Ticket Box export…
+        {src.pick}
       </label>
       {#if view.notice}
         <p class="status error" role="alert">{view.notice}</p>
@@ -378,29 +493,19 @@
             <dt>Exported</dt>
             <dd>{formatExportedAt(view.dump.exportedAt)}</dd>
           </div>
-          <div>
-            <dt>Watches</dt>
-            <dd>{count(view.dump.history)}</dd>
-          </div>
-          <div>
-            <dt>Ratings</dt>
-            <dd>{count(view.dump.ratings)}</dd>
-          </div>
-          <div>
-            <dt>Watchlist</dt>
-            <dd>{count(view.dump.watchlist)}</dd>
-          </div>
-          <div>
-            <dt>Favorites</dt>
-            <dd>{count(view.dump.favorites)}</dd>
-          </div>
+          {#each src.rows(view.dump) as row (row.label)}
+            <div>
+              <dt>{row.label}</dt>
+              <dd>{row.value}</dd>
+            </div>
+          {/each}
         </dl>
 
         <div class="actions">
           {#if view.state === 'starting'}
             <button type="button" class="cta" disabled>Starting…</button>
           {:else if view.confirming}
-            <span class="confirm-text">Replace matching history with this file?</span>
+            <span class="confirm-text">{src.confirm}</span>
             <button type="button" class="cta" onclick={submit}>Yes, import</button>
             <button type="button" class="ghost" onclick={() => setConfirming(false)}>
               Cancel

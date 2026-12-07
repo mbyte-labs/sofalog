@@ -28,6 +28,67 @@
       }
     },
     {
+      "name": "the web's download (D-043) is a backup: no appVersion, every list named",
+      "file": {
+        "format": "sofalog-backup",
+        "schemaVersion": 1,
+        "exportedAt": "2026-08-19T11:00:00Z",
+        "movies": [
+          {
+            "tmdbId": 603,
+            "title": "The Matrix",
+            "watches": [
+              "2024-01-02T20:00:00Z"
+            ],
+            "rating": {
+              "value": 9,
+              "at": "2024-01-02T21:00:00Z"
+            },
+            "watchlistAt": "2024-01-01T10:00:00Z",
+            "copies": [
+              {
+                "kind": "bluray",
+                "addedAt": "2024-01-01T10:00:00Z"
+              }
+            ]
+          }
+        ],
+        "shows": [
+          {
+            "tmdbId": 1396,
+            "title": "Breaking Bad",
+            "favoriteAt": "2024-03-01T10:00:00Z",
+            "droppedAt": "2024-05-01T10:00:00Z",
+            "episodes": [
+              {
+                "tmdbId": 62085,
+                "season": 1,
+                "episode": 1,
+                "watches": [
+                  "2024-02-01T20:00:00Z"
+                ]
+              },
+              {
+                "season": 0,
+                "episode": 1,
+                "rating": {
+                  "value": 7,
+                  "at": "2024-03-01T21:00:00Z"
+                }
+              }
+            ],
+            "seasonCopies": [
+              {
+                "season": 1,
+                "kind": "dvd",
+                "addedAt": "2024-01-01T10:00:00Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "a JSON null where a value is optional reads as absent",
       "file": {
         "format": "sofalog-backup",

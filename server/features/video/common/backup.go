@@ -11,6 +11,14 @@ package common
 // instant is RFC3339 UTC, as stored. Title is there for a human reader and for
 // a report; nothing ever resolves by it.
 
+// BackupFormat and BackupSchemaVersion are the file's envelope: what the
+// server's download writes (devicesync, D-043) and what the importer reads
+// (restore). The Kotlin twins are BACKUP_FORMAT and BACKUP_SCHEMA_VERSION.
+const (
+	BackupFormat        = "sofalog-backup"
+	BackupSchemaVersion = 1
+)
+
 // BackupRating is a rating and the instant it was last set.
 type BackupRating struct {
 	Value int    `json:"value"`

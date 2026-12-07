@@ -45,7 +45,22 @@ hold it:
   committed groups stay; re-running is the recovery. No cancel route.
 - **`httpx.DecodeJSONLimit` exists for this one body** (32 MiB, `restoreMaxBodyBytes` in the
   handler); every other route keeps `DecodeJSON`'s 1 MiB.
-- **The SPA side is `features/settings`**: `RestorePage.svelte` (the chooser — Ticket Box, and a
-  disabled "Sofalog dump" card) and `TicketBoxRestorePage.svelte` (file input, client-side
-  `schemaVersion` pre-check, two-step confirm, 2 s polling, report). No provider disclaimer there;
-  it links to Data Sources.
+- **The SPA side is `features/settings`**: `RestorePage.svelte` (Settings → **Backup & restore**:
+  the backup file's download, then the chooser — Sofalog backup, Ticket Box, and a disabled
+  "Sofalog dump" card, which is the M5 export archive) and `RestoreFilePage.svelte` (file input,
+  client-side pre-check, two-step confirm, 2 s polling, report). No provider disclaimer there; it
+  links to Data Sources.
+- **One page restores both files** (D-043): `RestoreFilePage` takes a `source` route prop
+  (`ticket-box` | `sofalog`, set in `App.svelte`), and its `SOURCES` table is the whole
+  difference — routes (`/video/restore/ticket-box` vs `/video/sync/backup`), the pre-check (the
+  Kotlin reader's refusal sentences for a sofalog file), the preview's counts (the app's
+  `BackupSummary`), the confirm sentence and the explanation panels. The report shows `Copies
+  added` / `Shows dropped` only for a `sofalog_backup` job. Keep the two flows in one component:
+  a fix to polling, the stale-response `seq` guard or the skip table belongs to both.
+- **The backup file's download is `GET /video/backup`** (`devicesync`'s `BackupFile`): the
+  snapshot's `titleGroups` under the `common.BackupFormat` envelope, `Content-Disposition:
+  attachment` named for the user's day (`ClockFor`). The SPA reaches it by a plain `<a download>`
+  to `backupDownloadUrl()` — a navigation, not a fetch. No `revision`, no `appVersion`: the
+  Android reader is strict and would refuse either. `restore`'s
+  `TestBackupFileRestoresIntoAnotherAccount` restores one user's download into another and
+  compares the two downloads; the importer itself is in the `android-and-sync` skill.

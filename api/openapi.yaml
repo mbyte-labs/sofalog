@@ -2793,6 +2793,38 @@ paths:
         "422":
           $ref: "#/components/responses/ValidationError"
 
+  /video/backup:
+    get:
+      operationId: getBackupFile
+      summary: Download the user's sofalog backup file
+      description: >
+        The user's video state as a sofalog backup file (D-043) — the very
+        document the Android app writes (D-040): `GET /video/sync/snapshot`'s
+        `movies` and `shows` under the file's envelope, with no `revision`
+        and no `appVersion`. A file from either side restores on the other:
+        the app restores it on the device, and `POST /video/sync/backup` —
+        the web's Restore page — restores the app's here. Served with
+        `Content-Disposition: attachment`, named for the user's own day
+        (`sofalog-backup-YYYY-MM-DD.json`, D-038). Holds no secret, no
+        setting and nothing of the TMDB link; while the Jellyfin library
+        scan owns the `jellyfin` copy kind that kind is left out, as in the
+        snapshot. A pure local read — never a provider call, never a 503.
+        Answers a session as well as an API token.
+      responses:
+        "200":
+          description: The backup file.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="sofalog-backup-YYYY-MM-DD.json"`'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupFile"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /video/sync/snapshot:
     get:
       operationId: getSyncSnapshot
@@ -3027,13 +3059,15 @@ paths:
   /video/sync/backup:
     post:
       operationId: startBackupImport
-      summary: Import the Android app's own backup file, for a linked device
+      summary: Import a sofalog backup file — the Android app's or the web's
       description: >
-        Takes the Android app's backup file — `"format": "sofalog-backup"`,
+        Takes a sofalog backup file — `"format": "sofalog-backup"`,
         `schemaVersion` 1, the document `GET /video/sync/snapshot` serves under
-        an envelope — and makes the caller's state match it, **title by
-        title** (D-040). It is what a device sends when it links and chooses to
-        upload what it holds, and how a linked device restores a backup. It is
+        an envelope; the Android app's, or the web's own download
+        `GET /video/backup` (D-043) — and makes the caller's state match it,
+        **title by title** (D-040). It is what a device sends when it links
+        and chooses to upload what it holds, how a linked device restores a
+        backup, and what the web's Restore page sends (D-043). It is
         a file and not a run of commands because a dated watch always inserts:
         a library both sides already hold would come out doubled, where a file
         that wins per title converges.
@@ -7894,9 +7928,37 @@ components:
         message:
           type: string
           description: Present for `refused` — human-readable, for the app to show.
+    BackupFile:
+      description: >
+        A sofalog backup file as `GET /video/backup` writes it (D-043): the
+        title groups of `VideoSnapshot` under the envelope of
+        `SofalogBackup`, every field named. `exportedAt` is the server's
+        instant of writing; `appVersion` is never written by the server.
+      type: object
+      required: [format, schemaVersion, exportedAt, movies, shows]
+      properties:
+        format:
+          type: string
+          enum: [sofalog-backup]
+        schemaVersion:
+          type: integer
+          enum: [1]
+        exportedAt:
+          type: string
+          format: date-time
+        movies:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupMovie"
+        shows:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupShow"
+
     SofalogBackup:
       description: >
-        The Android app's backup file (D-040): the title groups of
+        A sofalog backup file — the Android app's (D-040) or the web's
+        download (`BackupFile`, D-043): the title groups of
         `VideoSnapshot` under an envelope that says what the file is. The
         decode is strict — a field version 1 does not define is a 422 naming
         it — but lenient about what a title holds: `movies` and `shows` may

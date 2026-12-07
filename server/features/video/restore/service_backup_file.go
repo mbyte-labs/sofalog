@@ -20,11 +20,11 @@ import (
 // change the fixture and the Kotlin side.
 
 const (
-	sofalogBackupFormat = "sofalog-backup"
+	sofalogBackupFormat = common.BackupFormat
 )
 
 const (
-	sofalogBackupVersion = 1
+	sofalogBackupVersion = common.BackupSchemaVersion
 )
 
 // The reasons a file is refused before anything is read out of it. They are

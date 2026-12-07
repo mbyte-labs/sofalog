@@ -21,7 +21,7 @@
   import SettingsPage from './features/settings/SettingsPage.svelte'
   import DataSourcesPage from './features/settings/DataSourcesPage.svelte'
   import RestorePage from './features/settings/RestorePage.svelte'
-  import TicketBoxRestorePage from './features/settings/TicketBoxRestorePage.svelte'
+  import RestoreFilePage from './features/settings/RestoreFilePage.svelte'
   import TMDBAccountPage from './features/settings/TMDBAccountPage.svelte'
   import JellyfinPage from './features/settings/JellyfinPage.svelte'
   import LoginPage from './features/auth/LoginPage.svelte'
@@ -71,9 +71,16 @@
     { path: 'video/person-details', component: PersonDetailsPage },
     { path: 'games', component: ComingSoon, props: { title: 'Games' } },
     { path: 'settings', component: SettingsPage },
-    // The chooser before its one format page — same prefix-before-path rule.
+    // Backup & restore before its two format pages — same prefix-before-path
+    // rule. One page restores both formats; `source` picks which.
     { path: 'settings/restore', component: RestorePage },
-    { path: 'settings/restore/ticket-box', component: TicketBoxRestorePage },
+    {
+      path: 'settings/restore/ticket-box',
+      component: RestoreFilePage,
+      props: { source: 'ticket-box' },
+    },
+    // The sofalog backup file, the Android app's and this app's own (D-043).
+    { path: 'settings/restore/sofalog', component: RestoreFilePage, props: { source: 'sofalog' } },
     { path: 'settings/data-sources', component: DataSourcesPage },
     // The TMDB link callback lands here with ?tmdb_link=<code> (D-029).
     { path: 'settings/tmdb', component: TMDBAccountPage },

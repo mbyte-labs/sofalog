@@ -47,6 +47,13 @@ things hold it:
   the other runs for that user. `runPlan` is the loop both share; `groupWriters` is the one
   place they differ.
 
+**The web restores through this importer too** (D-043): the SPA's Restore page posts a picked
+file here with a session, and `GET /video/backup` (`devicesync`, beside the snapshot it reuses)
+writes the same file for download — so a phone's file restores on the server without linking,
+and the web's on a phone. `common.BackupFormat` / `BackupSchemaVersion` are the envelope's one
+definition for the writer and this reader. The SPA side is in the `video-features` skill's
+`ticket-box-restore` notes.
+
 The store primitives the importer shares moved to `common` and are exported there:
 `DeleteVideoRating`, `DeleteWatchlist`, `DeleteFavorite`, `InsertCopy`, `DeleteCopy`,
 `DeleteWatchByID`, and the `CopyKinds` list. **Phases 2 and 3 are complete** — the device's

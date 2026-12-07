@@ -321,11 +321,14 @@ func TestBackupImportOfTheServersOwnSnapshotChangesNothing(t *testing.T) {
 	if err != nil || snapshot == nil {
 		t.Fatalf("Snapshot = %v, %v", snapshot, err)
 	}
-	file, err := json.Marshal(map[string]any{
-		"format": "sofalog-backup", "schemaVersion": 1, "movies": snapshot.Movies, "shows": snapshot.Shows,
-	})
+	// The file the web's Settings page downloads (D-043).
+	backup, _, err := sync.BackupFile(context.Background(), alice)
 	if err != nil {
-		t.Fatalf("encoding the snapshot as a file: %v", err)
+		t.Fatalf("BackupFile: %v", err)
+	}
+	file, err := json.Marshal(backup)
+	if err != nil {
+		t.Fatalf("encoding the backup file: %v", err)
 	}
 	state := allState(t, svc.DB)
 
@@ -339,6 +342,43 @@ func TestBackupImportOfTheServersOwnSnapshotChangesNothing(t *testing.T) {
 	again, err := sync.Snapshot(context.Background(), alice, snapshot.Revision)
 	if err != nil || again != nil {
 		t.Errorf("the revision moved: %v, %v", again, err)
+	}
+}
+
+// One account's downloaded file restored into another (D-043) gives the second
+// account the same state: its own download then holds the same title groups.
+func TestBackupFileRestoresIntoAnotherAccount(t *testing.T) {
+	t.Parallel()
+	svc, alice := restoreService(t, &videotest.ProviderStub{})
+	seedMatrix(t, svc)
+	seedBreakingBad(t, svc)
+	runImport(t, svc, alice, richFile())
+	bob := videotest.SeedUser(t, svc.DB, "bob")
+
+	sync := devicesync.NewService(svc.Core, devicesync.Writers{}, nil)
+	download := func(userID int64) devicesync.BackupFile {
+		t.Helper()
+		file, _, err := sync.BackupFile(context.Background(), userID)
+		if err != nil {
+			t.Fatalf("BackupFile: %v", err)
+		}
+		return file
+	}
+	aliceFile := download(alice)
+	raw, err := json.Marshal(aliceFile)
+	if err != nil {
+		t.Fatalf("encoding: %v", err)
+	}
+
+	job := runImport(t, svc, bob, raw)
+	if job.Report.SkippedTotal != 0 {
+		t.Errorf("report = %+v, want nothing skipped", job.Report)
+	}
+	want, _ := json.Marshal(struct{ M, S any }{aliceFile.Movies, aliceFile.Shows})
+	bobFile := download(bob)
+	got, _ := json.Marshal(struct{ M, S any }{bobFile.Movies, bobFile.Shows})
+	if string(got) != string(want) {
+		t.Errorf("bob's state after the restore\n got %s\nwant %s", got, want)
 	}
 }
 

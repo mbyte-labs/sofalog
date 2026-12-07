@@ -20,7 +20,7 @@ update its notes file in the same commit — and `SPEC.md` if a rule changed.
 | Server: `episodes.tmdb_id`, API tokens, the Devices page, browser pairing, the token self-revoke | [notes/server-tokens-and-pairing.md](notes/server-tokens-and-pairing.md) |
 | Server: the snapshot and the command batch (`devicesync`) | [notes/server-snapshot-and-batch.md](notes/server-snapshot-and-batch.md) |
 | Server: the configuration read | [notes/server-config.md](notes/server-config.md) |
-| Server: the backup-file importer (`restore`) | [notes/server-backup-importer.md](notes/server-backup-importer.md) |
+| Server: the backup-file importer (`restore`), and the web's download of the same file (D-043) | [notes/server-backup-importer.md](notes/server-backup-importer.md) |
 
 What is and is not built on the device is also listed in `androidApp/README.md`. The web video
 features the app mirrors are in the `video-features` skill.
