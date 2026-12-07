@@ -34,7 +34,9 @@ val hasReleaseKeystore: Boolean = releaseStoreFile.isNotEmpty()
 android {
     namespace = "ro.mbyte.sofalog"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 1
+        }
     }
 
     defaultConfig {
