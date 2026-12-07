@@ -1,6 +1,7 @@
 package ro.mbyte.sofalog.ui.details.parts
 
 import androidx.compose.foundation.BorderStroke
+import ro.mbyte.sofalog.domain.EpisodeMarker
 import ro.mbyte.sofalog.domain.ImdbSlot
 import ro.mbyte.sofalog.domain.UserZone
 import androidx.compose.foundation.Image
@@ -105,6 +106,9 @@ import ro.mbyte.sofalog.ui.common.RatingBar
 import ro.mbyte.sofalog.ui.common.formatDay
 import ro.mbyte.sofalog.ui.common.formatWatchDay
 import ro.mbyte.sofalog.ui.common.formatWatchInstant
+import ro.mbyte.sofalog.ui.theme.FinaleBadge
+import ro.mbyte.sofalog.ui.theme.OnBadge
+import ro.mbyte.sofalog.ui.theme.SeasonPremiereBadge
 import ro.mbyte.sofalog.ui.theme.WatchlistItemColor
 import java.time.Instant
 import java.time.LocalDate
@@ -193,6 +197,8 @@ fun DetailHero(
     portrait: Boolean = false,
     /** Makes the poster a button — the person page opens the portrait full screen. */
     onPoster: (() -> Unit)? = null,
+    /** An episode's premiere or finale, drawn under the facts in the season grid's badge colours. */
+    marker: EpisodeMarker? = null,
 ) {
     val hue = remember(title) { hueFor(title) }
     // How much of the poster lies over the band; the rest hangs below it, beside the title.
@@ -210,6 +216,7 @@ fun DetailHero(
                     verticalArrangement = Arrangement.spacedBy(if (wide) 10.dp else 4.dp),
                 ) {
                     HeroTitle(title, facts, byline, wide, overline, onOverline, overline2, onOverline2)
+                    marker?.let { MarkerBadge(it) }
                 }
                 HeroChips(genres)
                 HeroDescription(tagline, overview, noOverview, clamp = !wide, if (wide) Modifier.widthIn(max = 640.dp) else Modifier)
@@ -342,6 +349,23 @@ private fun HeroTitle(
     } else if (facts.isNotEmpty()) {
         HeroFacts(facts.joinToString("  ·  "))
     }
+}
+
+/** The season grid's premiere / finale tab, off the still and onto its own line under the facts. */
+@Composable
+private fun MarkerBadge(marker: EpisodeMarker) {
+    Text(
+        marker.label,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = OnBadge,
+        maxLines = 1,
+        modifier = Modifier
+            .padding(top = 4.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (marker == EpisodeMarker.SEASON_PREMIERE) SeasonPremiereBadge else FinaleBadge)
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+    )
 }
 
 @Composable

@@ -296,7 +296,6 @@ fun EpisodeScreen(
                                 code,
                                 formatDay(episode.airDate),
                                 episode.runtime?.takeIf { it > 0 }?.let(::formatRuntime),
-                                episodeMarker(episode.episodeType, episode.episodeNumber)?.label,
                             ),
                             byline = null,
                             genres = null,
@@ -311,6 +310,7 @@ fun EpisodeScreen(
                             overline2 = seasonName,
                             onOverline2 = onOpenSeason,
                             poster = false,
+                            marker = episodeMarker(episode.episodeType, episode.episodeNumber),
                         )
                     }
                     if (bundle.status == ShowStatus.DROPPED) {
