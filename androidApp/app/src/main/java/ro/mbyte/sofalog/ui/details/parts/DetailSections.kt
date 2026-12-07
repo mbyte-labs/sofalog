@@ -105,6 +105,7 @@ import ro.mbyte.sofalog.ui.common.RatingBar
 import ro.mbyte.sofalog.ui.common.formatDay
 import ro.mbyte.sofalog.ui.common.formatWatchDay
 import ro.mbyte.sofalog.ui.common.formatWatchInstant
+import ro.mbyte.sofalog.ui.theme.WatchlistItemColor
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -1119,7 +1120,8 @@ private fun HistoryActions(
             on = DetailIcons.Bookmark,
             off = DetailIcons.BookmarkOutline,
             label = if (watchlisted) "Remove from watchlist" else "Add to watchlist",
-            tint = MaterialTheme.colorScheme.primary,
+            // The web's bookmark toggle wears --cta, like the top bar's watchlist badge.
+            tint = WatchlistItemColor,
         ) {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onWatchlist(it)
@@ -1154,9 +1156,10 @@ private fun Toggle(
         enabled = enabled,
         modifier = Modifier.size(52.dp),
         colors = IconButtonDefaults.outlinedIconToggleButtonColors(checkedContainerColor = tint.copy(alpha = 0.18f)),
-        border = BorderStroke(1.5.dp, tint.copy(alpha = if (enabled) 1f else 0.4f)),
+        // The web dims a disabled toggle to 0.55 opacity (a write in flight).
+        border = BorderStroke(1.5.dp, tint.copy(alpha = if (enabled) 1f else 0.55f)),
     ) {
-        Icon(if (checked) on else off, contentDescription = label, tint = if (enabled) tint else tint.copy(alpha = 0.4f))
+        Icon(if (checked) on else off, contentDescription = label, tint = if (enabled) tint else tint.copy(alpha = 0.55f))
     }
 }
 
