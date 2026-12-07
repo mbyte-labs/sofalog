@@ -270,8 +270,9 @@
                   <button class="ghost" onclick={() => openName(user)}>Rename</button>
                   <button class="ghost" onclick={() => openEmail(user)}>Set email</button>
                   {#if session.auth.local}
-                    <button class="ghost" onclick={() => openPassword(user.id)}>Set password</button
-                    >
+                    <button class="ghost" onclick={() => openPassword(user.id)}>
+                      Set password
+                    </button>
                   {/if}
                   <button
                     class="ghost danger-text"
@@ -279,8 +280,10 @@
                       closeRow()
                       notice = ''
                       confirmingDelete = user.id
-                    }}>Delete</button
+                    }}
                   >
+                    Delete
+                  </button>
                 {/if}
               </div>
             </div>

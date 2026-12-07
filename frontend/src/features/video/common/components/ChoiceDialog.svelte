@@ -156,8 +156,10 @@
             class="cd-confirm"
             class:secondary={action.secondary}
             href={action.href}
-            use:routeAction>{action.label}</a
+            use:routeAction
           >
+            {action.label}
+          </a>
         {:else}
           <button
             type="button"

@@ -1085,8 +1085,9 @@
                 >
                   <span class="season-poster">
                     <span class="more-count">+{hiddenSeasons}</span>
-                    <span class="more-label">more {hiddenSeasons === 1 ? 'season' : 'seasons'}</span
-                    >
+                    <span class="more-label">
+                      more {hiddenSeasons === 1 ? 'season' : 'seasons'}
+                    </span>
                   </span>
                 </button>
               {/if}

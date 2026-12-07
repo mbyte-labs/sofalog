@@ -152,9 +152,9 @@
                 <dt>Movies</dt>
                 <dd>
                   {last.matched_movies}
-                  <span class="sub"
-                    >of {last.jellyfin_movies} on the server are in your library</span
-                  >
+                  <span class="sub">
+                    of {last.jellyfin_movies} on the server are in your library
+                  </span>
                 </dd>
               </div>
               <div>

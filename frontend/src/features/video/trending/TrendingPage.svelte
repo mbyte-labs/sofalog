@@ -206,19 +206,19 @@
     <h1>Trending</h1>
     <div class="controls">
       <div class="segmented" role="group" aria-label="Which list">
-        <button aria-pressed={list === 'trending'} onclick={() => (list = 'trending')}
-          >Trending</button
-        >
-        <button aria-pressed={list === 'discover'} onclick={() => (list = 'discover')}
-          >Discover</button
-        >
+        <button aria-pressed={list === 'trending'} onclick={() => (list = 'trending')}>
+          Trending
+        </button>
+        <button aria-pressed={list === 'discover'} onclick={() => (list = 'discover')}>
+          Discover
+        </button>
       </div>
       {#if list === 'trending'}
         <div class="segmented" role="group" aria-label="Time window">
           <button aria-pressed={window_ === 'day'} onclick={() => (window_ = 'day')}>Today</button>
-          <button aria-pressed={window_ === 'week'} onclick={() => (window_ = 'week')}
-            >This week</button
-          >
+          <button aria-pressed={window_ === 'week'} onclick={() => (window_ = 'week')}>
+            This week
+          </button>
         </div>
       {/if}
       <label class="field">

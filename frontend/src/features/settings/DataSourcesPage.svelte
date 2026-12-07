@@ -223,8 +223,10 @@
     <a
       href="https://mbyte-labs.github.io/sofalog/privacy/"
       target="_blank"
-      rel="noreferrer noopener">privacy policy</a
-    >.
+      rel="noreferrer noopener"
+    >
+      privacy policy
+    </a>.
   </p>
 </section>
 

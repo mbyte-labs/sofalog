@@ -322,20 +322,26 @@
                   type="button"
                   aria-pressed={choice.action === 'pull'}
                   disabled={view.setupBusy}
-                  onclick={() => pickAction(section.key, 'pull')}>Pull from TMDB</button
+                  onclick={() => pickAction(section.key, 'pull')}
                 >
+                  Pull from TMDB
+                </button>
                 <button
                   type="button"
                   aria-pressed={choice.action === 'push'}
                   disabled={view.setupBusy}
-                  onclick={() => pickAction(section.key, 'push')}>Push to TMDB</button
+                  onclick={() => pickAction(section.key, 'push')}
                 >
+                  Push to TMDB
+                </button>
                 <button
                   type="button"
                   aria-pressed={choice.action === 'skip'}
                   disabled={view.setupBusy}
-                  onclick={() => pickAction(section.key, 'skip')}>Skip</button
+                  onclick={() => pickAction(section.key, 'skip')}
                 >
+                  Skip
+                </button>
               </div>
               <p class="choice-hint">
                 {#if choice.action === 'pull'}

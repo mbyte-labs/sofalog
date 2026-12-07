@@ -41,16 +41,14 @@
         <span class="movies" style="width: {(headline.movie_minutes / total) * 100}%"></span>
       </div>
       <p class="split-legend">
-        <span
-          ><i class="swatch tv"></i>TV · {compactNumber(
-            Math.floor(headline.episode_minutes / 60),
-          )}h</span
-        >
-        <span
-          ><i class="swatch movies"></i>Movies · {compactNumber(
+        <span>
+          <i class="swatch tv"></i>TV · {compactNumber(Math.floor(headline.episode_minutes / 60))}h
+        </span>
+        <span>
+          <i class="swatch movies"></i>Movies · {compactNumber(
             Math.floor(headline.movie_minutes / 60),
-          )}h</span
-        >
+          )}h
+        </span>
       </p>
     </div>
   {/if}

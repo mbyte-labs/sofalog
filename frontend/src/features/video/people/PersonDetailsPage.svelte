@@ -257,8 +257,9 @@
                 {#if person.also_known_as.length > 0}
                   <div class="fact">
                     <span class="fact-label">Also known as</span>
-                    <span class="fact-value aka">{person.also_known_as.slice(0, 4).join(', ')}</span
-                    >
+                    <span class="fact-value aka">
+                      {person.also_known_as.slice(0, 4).join(', ')}
+                    </span>
                   </div>
                 {/if}
               </div>

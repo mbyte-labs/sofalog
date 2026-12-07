@@ -303,9 +303,9 @@
               <!-- The scan's tile says where its answer comes from; on the
                    show page the coverage caption already fills the slot. An
                    incomplete season says so instead. -->
-              <span class="own-count"
-                >{s.owned && isIncomplete(src.id) ? 'incomplete' : 'synced'}</span
-              >
+              <span class="own-count">
+                {s.owned && isIncomplete(src.id) ? 'incomplete' : 'synced'}
+              </span>
             {/if}
           </button>
         {/each}

@@ -334,11 +334,9 @@
     <label>
       <span>Time zone</span>
       <select value={session.user?.timezone ?? ''} disabled={zoneBusy} onchange={changeZone}>
-        <option value=""
-          >Server default{session.user?.timezone
-            ? ''
-            : ` (${session.user?.effective_timezone})`}</option
-        >
+        <option value="">
+          Server default{session.user?.timezone ? '' : ` (${session.user?.effective_timezone})`}
+        </option>
         {#each zoneOptions as zone (zone)}
           <option value={zone}>{zone.replaceAll('_', ' ')}</option>
         {/each}
@@ -351,8 +349,10 @@
           type="button"
           class="link"
           disabled={zoneBusy || !zoneOptions.includes(deviceZone)}
-          onclick={() => saveZone(deviceZone)}>Use it</button
+          onclick={() => saveZone(deviceZone)}
         >
+          Use it
+        </button>
       </p>
     {/if}
     {#if zoneError}

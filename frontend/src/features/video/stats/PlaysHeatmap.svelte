@@ -121,8 +121,9 @@
 </p>
 
 <div class="hm-footer">
-  <span>{plural(grid.totalPlays, 'play', 'plays')} on {plural(grid.activeDays, 'day', 'days')}</span
-  >
+  <span>
+    {plural(grid.totalPlays, 'play', 'plays')} on {plural(grid.activeDays, 'day', 'days')}
+  </span>
   <span class="hm-legend" aria-hidden="true">
     Less
     <span class="hm-cell s0"></span>
