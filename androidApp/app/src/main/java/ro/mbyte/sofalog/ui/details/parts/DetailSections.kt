@@ -349,7 +349,7 @@ private fun Overline(text: String, onClick: (() -> Unit)?, modifier: Modifier = 
     Text(
         text,
         style = MaterialTheme.typography.titleSmall.copy(shadow = HeroShadow),
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
