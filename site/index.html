@@ -6,7 +6,7 @@
     <title>sofalog — a self-hosted media tracker and an Android app</title>
     <meta
       name="description"
-      content="sofalog tracks the movies, shows and games you watch and play. Two applications: a self-hosted, multi-user server with a web app, and a standalone Android app. Your library is stored where you are — text and artwork."
+      content="sofalog tracks the movies, shows and games you watch and play. Two applications: a self-hosted, multi-user server with a web app, and an Android app that works on its own or linked to your server. Your library is stored where you are — text and artwork."
     />
     <meta name="theme-color" content="#1f1e1d" />
     <meta name="color-scheme" content="dark" />
@@ -28,7 +28,7 @@
     />
     <meta
       property="og:description"
-      content="Two applications for tracking what you watch: a self-hosted, multi-user server with a web app, and a standalone Android app. Your library stays with you."
+      content="Two applications for tracking what you watch: a self-hosted, multi-user server with a web app, and an Android app that works on its own or linked to your server. Your library stays with you."
     />
     <meta property="og:url" content="https://sofalog.mbyte.ro/" />
     <meta
@@ -132,8 +132,9 @@
           <p class="lede">
             sofalog tracks the movies, shows and games you watch and play, and
             it comes as two applications: a self-hosted, multi-user server with
-            a web app, and a standalone Android app. Metadata comes from TMDB
-            (and Steam for games), but your library — the text
+            a web app, and an Android app that works on its own or linked to
+            that server. Metadata comes from TMDB (and Steam for games), but
+            your library — the text
             <em>and</em> the artwork — is stored where you are, so it keeps
             working even when the provider doesn't.
           </p>
@@ -164,7 +165,7 @@
       <section class="band" id="apps" aria-labelledby="apps-h">
         <div class="wrap">
           <p class="kicker">Two applications</p>
-          <h2 id="apps-h">Run one, or both</h2>
+          <h2 id="apps-h">Run one, or both — apart or linked</h2>
           <div class="cards two">
             <article class="card">
               <h3>The self-hosted server</h3>
@@ -182,10 +183,11 @@
             <article class="card">
               <h3>The Android app</h3>
               <p>
-                For one person and one phone, with no server to run. The library
+                For one person and one phone, with no server needed. The library
                 lives in the app's own database, the app talks to TMDB itself,
-                and a backup file you write when you like is the safety net.
-                Movies and TV only.
+                and a backup file you write when you like is the safety net. If
+                you do run a server, the app can link to it and keep the two in
+                step. Movies and TV only.
               </p>
               <p class="card-links">
                 <a
@@ -199,12 +201,15 @@
             </article>
           </div>
           <p class="apps-note">
-            <strong>The two are not connected today.</strong> Each keeps its own
-            library and nothing syncs between them, so deploy what fits: the
-            server for everyone at home, the app for yourself, or both side by
-            side. The plan is for the Android app to keep working on its own
-            <em>and</em>, in a future release, to link to your server as a
-            client.
+            <strong>Separate by default, linked if you choose.</strong> Each
+            application is complete without the other, so deploy what fits: the
+            server for everyone at home, the app for yourself, or both. With
+            both, pair the app to your account from <em>Settings → Server</em>:
+            you approve it in the browser, and from then on what you mark on the
+            phone is sent to the server and the server's library is what the
+            phone shows. The app still reads its own database, so it keeps
+            working when the server is out of reach and sends what it queued
+            once it is back. Unlink at any time and the app carries on alone.
           </p>
         </div>
       </section>
@@ -438,11 +443,12 @@
           <div class="feature-copy">
             <h3>Or a native Android app</h3>
             <p>
-              The same tracking without a server: Up Next, Upcoming, lists,
-              stats, Discover and the detail pages, all read from a database on
-              the phone. It can restore a Ticket Box export, mirror ratings,
-              watchlist and favorites to your TMDB account, and write its whole
-              library to a backup file.
+              The same tracking with or without a server: Up Next, Upcoming,
+              lists, stats, Discover and the detail pages, all read from a
+              database on the phone. It can restore a Ticket Box export, mirror
+              ratings, watchlist and favorites to your TMDB account, and write
+              its whole library to a backup file. Linked to your server, it
+              becomes that account's client and stays usable offline.
             </p>
           </div>
           <a class="shot shot-phone" href="screenshots/android-up-next.jpg">
@@ -463,9 +469,9 @@
           <p class="kicker">Also in the box</p>
           <h2 id="more-h">The rest of it</h2>
           <p class="section-note">
-            What else the server does. Jellyfin, sign-in, scheduled refresh and
-            the single binary are the server's alone; the others are in the
-            Android app too.
+            What else the server does. Jellyfin, sign-in, scheduled refresh,
+            devices and the single binary are the server's alone; the others are
+            in the Android app too.
           </p>
           <div class="cards four">
             <article class="card">
@@ -513,6 +519,30 @@
                 Every cast photo opens a person page with their filmography
                 marked against your library, and each movie and show carries a
                 rail of similar titles.
+              </p>
+            </article>
+            <article class="card">
+              <h3>IMDb scores</h3>
+              <p>
+                With a free OMDb key, movie, show and episode pages show IMDb's
+                score and vote count beside TMDB's — fetched only when a page is
+                opened, never in a list.
+              </p>
+            </article>
+            <article class="card">
+              <h3>One backup file</h3>
+              <p>
+                Download your history, ratings, lists and copies as a single
+                file. It is the same file the Android app writes, and either one
+                restores on the other.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Devices</h3>
+              <p>
+                The Android app pairs with your account through the browser, or
+                with an access code typed by hand. Every paired device is listed
+                under Settings and can be revoked.
               </p>
             </article>
             <article class="card">
@@ -628,10 +658,9 @@ cp env.example .env</code></pre>
             Movies and TV are usable today, on the server and in the Android
             app. On the server, games — your Steam library, hours played and
             achievements — are the current milestone, and an export archive
-            follows. The two applications are separate for now; linking the
-            Android app to your own server, so it can also run as its client, is
-            planned. The whole plan, and the reasoning behind each decision, is
-            in
+            follows. The Android app runs on its own or linked to your server as
+            its client; games stay on the server. The whole plan, and the
+            reasoning behind each decision, is in
             <a
               href="https://github.com/mbyte-labs/sofalog/blob/main/SPEC.md#8-milestones"
               >SPEC.md</a

@@ -1,6 +1,6 @@
 <svg width="680" viewBox="0 0 680 690" xmlns="http://www.w3.org/2000/svg" role="img">
   <title>sofalog runtime architecture</title>
-  <desc>A browser running the Svelte SPA, and an Android app linked by an API token, talk to a reverse proxy, which forwards plain HTTP to the single sofalog Go binary. The binary serves the embedded SPA and the JSON API, and holds the provider client and the background jobs, the only code allowed to call TMDB, OMDb, Jellyfin and Steam. All state lives in a data volume holding the SQLite database, permanent assets and a prunable cache.</desc>
+  <desc>A browser running the Svelte SPA, and an Android app that keeps its own database and, when linked, holds an API token, talk to a reverse proxy, which forwards plain HTTP to the single sofalog Go binary. The binary serves the embedded SPA and the JSON API, and holds the provider client and the background jobs, the only server code allowed to call TMDB, OMDb, Jellyfin and Steam. The Android app calls TMDB itself, linked or not; that path is not drawn. All state lives in a data volume holding the SQLite database, permanent assets and a prunable cache.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>

@@ -26,7 +26,13 @@ What the picture encodes:
   `omdb-key` once its user chose the server's OMDb key), and replaces its user state with the
   server's snapshot (`snapshot`). Beside them it sends a Ticket Box restore to
   `/api/v1/video/restore/ticket-box` and flips the TMDB link's sync switches through
-  `/api/v1/video/tmdb/link/sync`. It never merges. Both sides of this are built.
+  `/api/v1/video/tmdb/link/sync`, and unlinking revokes the app's own token through
+  `DELETE /api/v1/token`. It never merges. Both sides of this are built. The picture draws only
+  the linked app's path to the server: linked or not, the app still fetches metadata and artwork
+  from TMDB directly, and the server never hands it its TMDB key.
+- **One backup file, either way round** (D-043). The file the Android app writes is the file the
+  SPA downloads from `/api/v1/video/backup` and restores under Settings; one made on either side
+  restores on the other, through the same server-side importer the linked app's upload uses.
 - **Provider calls happen only at the call sites [SPEC.md §5](../SPEC.md) lists**, all through
   `server/provider` and the throttled download queue: search, tracking, the details views of
   untracked or stale items, the scheduled refresh, and the few live pages. Rendering a tracked
@@ -57,7 +63,7 @@ file-naming convention checked by `/verify` greps, not compiler-enforced package
   encodes the result. All domain logic lives in `service*.go`; all SQL lives in `store*.go`, where
   every personal-state query filters on the authenticated user's id.
 - A feature package imports its component's `common` package and the shared infrastructure
-  (`config`, `httpx`, `db`, `provider`, `assets`, `web`) — never a sibling feature, and never
+  (`config`, `httpx`, `db`, `provider`, `assets`, `web`, `tz`) — never a sibling feature, and never
   another component. What two features need lives in `common`: for video, the `Core` struct every
   feature's `Service` embeds, the catalog stores and the status single-writer. The component's
   own package (`video.go`) is wiring only.
@@ -65,7 +71,8 @@ file-naming convention checked by `/verify` greps, not compiler-enforced package
   batch replays the web's own write functions. It declares small interfaces over `common` types
   and the wiring hands the services in, so the no-sibling rule still holds.
 - The frontend mirrors the layout: `frontend/src/features/<component>/<feature>/` holds each feature's routes,
-  components and stores, with only the fetch client and image helper shared in `src/lib/`. The
+  components and stores, with only the fetch client and the image and time helpers shared in
+  `src/lib/`. `features/settings` holds the pages that belong to no one component. The
   bundled SPA is the reference client of `/api/v1` — screens never get data the public API cannot
   express.
 

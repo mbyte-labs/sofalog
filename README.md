@@ -1,7 +1,7 @@
 # <img src="docs/logo.svg" alt="" width="36" align="top"> sofalog 
 
 **A tracker for the movies, shows and games you watch and play — as a self-hosted, multi-user
-server and as a standalone Android app.**
+server and as an Android app that works on its own or linked to that server.**
 
 **Website:** <https://sofalog.mbyte.ro/>
 
@@ -13,11 +13,11 @@ sofalog is two applications:
 - **The Android app** — for one person and one phone, with no server to run: the library lives in
   the app's own database and the app talks to TMDB itself. See [Android app](#android-app).
 
-**The released app is not connected to a server yet.** Each keeps its own library, so deploy
-what fits: the server, the app, or both side by side. The Android app keeps working standalone
-*and*, in a future release, links to your server as a client. Both halves of that are built — the
-server's pairing tokens and sync routes, and the app's pairing, push, snapshot pull and server
-restores — and are not yet in a released app.
+**Separate by default, linked if you choose.** Each is complete without the other, so deploy
+what fits: the server, the app, or both. With both, the Android app pairs with your account
+through the browser and becomes its client — what you mark on the phone is sent to the server, and
+the server's library is what the phone shows — while still reading its own database, so it keeps
+working offline. Unlinked, it carries on alone.
 
 In both, metadata comes from [TMDB](https://www.themoviedb.org/) (and Steam for games, on the
 server), but your library — the text *and* the artwork — is stored where you are, so it keeps
@@ -25,8 +25,7 @@ working even when the provider doesn't. On the server, nothing is shared between
 user opts in.
 
 > Status: work in progress. Movies and TV are usable today, on the server and in the Android app
-> (1.0.1, standalone). Games (Steam) are the server's current milestone; linking the Android app to
-> a server is built on both sides — pairing and syncing — and not yet released. See [SPEC.md §8](SPEC.md#8-milestones) for the plan.
+> (standalone, or linked to a server). Games (Steam) are the server's current milestone. See [SPEC.md §8](SPEC.md#8-milestones) for the plan.
 
 ## What it does
 
@@ -129,12 +128,12 @@ also restore a Ticket Box export and mirror ratings, watchlist and favorites to 
 
 Get it from [Google Play](https://play.google.com/store/apps/details?id=ro.sofalog) or as a signed
 APK from the [GitHub releases](https://github.com/mbyte-labs/sofalog/releases) (tags
-`android-v*`); both are signed with the same key, so an install can move between the two.
+`android-v*`). Google Play re-signs what it delivers with its own key, so a Play install and a
+GitHub install cannot update each other: switching means uninstalling, so write a backup file first.
 
-The released app does not talk to a sofalog server yet. Linking — the app as a client of your own
-server, while still usable on its own ([SPEC.md](SPEC.md), D-040) — is built on both sides and not
-yet released: the server issues pairing tokens and serves the sync routes, and the app pairs with it,
-pushes its writes, pulls the server's snapshot and sends restores to the server. Building it and everything else
+It can also be linked to a sofalog server, as a client of your own account while still usable
+on its own ([SPEC.md](SPEC.md), D-040): pair it under *Settings → Server*, and it pushes its
+writes, pulls the server's snapshot and sends restores to the server. Building it and everything else
 about it: [`androidApp/README.md`](androidApp/README.md).
 
 ## Development

@@ -42,7 +42,7 @@
         <p class="kicker">Privacy policy</p>
         <h1>What sofalog does with your data</h1>
         <p class="meta">
-          Effective 2 December 2026 · applies to the sofalog web app and the
+          Effective 7 December 2026 · applies to the sofalog web app and the
           server it runs on · the Android app has
           <a href="../privacy-policy-android/">its own policy</a>
         </p>
@@ -76,6 +76,13 @@
           <li>
             Your phone never talks to TMDB, OMDb, YouTube, Jellyfin or Steam
             directly. The server does, and only for the purposes listed below.
+          </li>
+          <li>
+            The Android app is a different application: it keeps its own copy of
+            your library and contacts TMDB itself, and can be linked to your
+            account on the server. Its
+            <a href="../privacy-policy-android/">own policy</a> covers the
+            phone's side; this one covers what the server holds.
           </li>
         </ul>
 
@@ -122,11 +129,13 @@
           <li>
             <strong>Devices you pair</strong>: when you allow a device on the
             pairing page, or create an access code by hand under Settings →
-            Devices, the server stores the device's name, when it was paired
-            and when it was last used, and a hash of its access token, never
-            the token itself. For a paired
-            device it also keeps, for 90 days, the ids of the changes that
-            device sent, so that none is applied twice.
+            Devices, the server stores the device's name, when it was paired and
+            when it was last used, and a hash of its access token, never the
+            token itself. For a paired device it also keeps, for 90 days, the
+            ids of the changes that device sent, so that none is applied twice.
+            A paired device, such as the Android app, acts as you: it can send
+            its library and every change made on it to your account, and read
+            your library back.
           </li>
           <li>
             <strong>Request logs</strong>: like most servers, sofalog writes one
@@ -138,8 +147,10 @@
             <strong>Your library</strong>: every movie and episode you mark
             watched, with the date and time you gave it; your ratings; your
             watchlist, favorites and dropped shows; the formats and services you
-            say you own an item on; your time zone; and whether you opted into
-            matching watchlists.
+            say you own an item on; your time zone and 12- or 24-hour clock
+            preference; and whether you opted into matching watchlists. This
+            includes whatever a device you paired sent, and any backup or Ticket
+            Box file you restored.
           </li>
           <li>
             <strong>A TMDB link, if you make one</strong>: the session id TMDB
@@ -208,7 +219,9 @@
             and episode pages. The server sends it the IMDb id of the title you
             are viewing, and for an episode its season and episode numbers, with
             the administrator's key. Nothing about you or your library is sent,
-            and the answer is kept on the server for everyone.
+            and the answer is kept on the server for everyone. An Android app
+            you paired can ask the server for that key, only when you choose
+            that in the app, and then contacts OMDb itself.
           </li>
           <li>
             <strong>YouTube</strong> supplies the thumbnail images of trailers.
@@ -245,6 +258,17 @@
           <li>
             You can remove any single watch entry, rating, list entry or owned
             copy from its page.
+          </li>
+          <li>
+            You can download your library as a backup file under Settings. The
+            file holds your watch history, ratings, watchlist, favorites,
+            dropped shows and owned copies; it goes only where you put it, and
+            whoever holds the file can read it.
+          </li>
+          <li>
+            Revoking a paired device stops it reaching the server at once. What
+            it already sent stays in your library, and the copy on the device
+            stays on the device.
           </li>
           <li>
             Logging out deletes that session on the server. Uninstalling the app

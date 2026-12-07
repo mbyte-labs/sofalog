@@ -6,7 +6,7 @@
     <title>Privacy policy for the Android app — sofalog</title>
     <meta
       name="description"
-      content="What the sofalog app for Android stores on your device, which outside services it contacts, and how to delete your data."
+      content="What the sofalog app for Android stores on your device, which outside services it contacts, what it sends to a sofalog server you link it to, and how to delete your data."
     />
     <meta name="theme-color" content="#1f1e1d" />
     <meta name="color-scheme" content="dark" />
@@ -42,16 +42,18 @@
         <p class="kicker">Privacy policy · Android app</p>
         <h1>What the sofalog app does with your data</h1>
         <p class="meta">
-          Effective 24 November 2026 · applies to the sofalog app for Android
+          Effective 7 December 2026 · applies to the sofalog app for Android
         </p>
 
         <p class="lede">
           sofalog is a tracker for the movies and shows you watch. The Android
-          app keeps your library <em>on your phone</em>. There is no sofalog
-          account, and the developer of sofalog runs no server for the app and
-          never receives, sees or stores anything you do in it. This page
-          describes where your data is instead: your device, and the few outside
-          services the app contacts to show you titles and artwork.
+          app keeps your library <em>on your phone</em>. It needs no account,
+          and the developer of sofalog runs no server for the app and never
+          receives, sees or stores anything you do in it. This page describes
+          where your data is instead: your device, the few outside services the
+          app contacts to show you titles and artwork, and, only if you link the
+          app to one, a sofalog server that you or someone in your household
+          runs.
         </p>
 
         <h2>In short</h2>
@@ -67,13 +69,18 @@
           </li>
           <li>
             The app contacts TMDB for information and artwork about movies and
-            shows, and YouTube for trailer thumbnails. Neither is sent your
-            library.
+            shows, YouTube for trailer thumbnails and, only if you save an OMDb
+            key, OMDb for IMDb scores. None of them is sent your library.
           </li>
           <li>
-            Your ratings, watchlist and favorites leave the device only if you
-            link your own TMDB account and choose to sync them. Your watch
-            history is never sent anywhere.
+            Your ratings, watchlist and favorites go to TMDB only if you link
+            your own TMDB account and choose to sync them. Your watch history is
+            never sent to TMDB.
+          </li>
+          <li>
+            Your library, watch history included, leaves the device in one other
+            case: when you link the app to a sofalog server. That server is run
+            by you or by someone you know, never by the developer.
           </li>
         </ul>
 
@@ -99,6 +106,17 @@
             <strong>A TMDB link, if you make one</strong>: see the TMDB account
             section below.
           </li>
+          <li>
+            <strong>An OMDb key, if you save one</strong>, stored encrypted,
+            together with the IMDb scores the app fetched with it, which are
+            kept for a day.
+          </li>
+          <li>
+            <strong>A server link, if you make one</strong>: the server's
+            address, the name you gave this device, and the access token the
+            server issued, stored encrypted; plus the changes still waiting to
+            be sent. See the sofalog server section below.
+          </li>
         </ul>
         <p>
           The only device permission the app uses is network access. It reads no
@@ -114,9 +132,10 @@
           your Google account, and in a direct transfer to a new phone. That
           copy is made and held by Google under your Google account and Google's
           privacy policy; the developer of sofalog has no access to it. The
-          secret that links a TMDB account is kept out of both. You can turn
-          this off, or delete the backup, in your phone's and your Google
-          account's backup settings.
+          secret that links a TMDB account, a saved OMDb key and a server's
+          address and access token are kept out of both. You can turn this off,
+          or delete the backup, in your phone's and your Google account's backup
+          settings.
         </p>
 
         <h2>Backup files you create</h2>
@@ -124,10 +143,12 @@
           Under Settings you can save your library to a backup file, or share
           that file with another app. The file holds your watch history,
           ratings, watchlist, favorites, dropped shows and owned copies, and
-          never your settings or a TMDB link. It goes only where you put it, and
-          whoever holds the file can read it. Restoring reads the one file you
-          pick, either a sofalog backup or a Ticket Box export, and nothing else
-          on the device.
+          never your settings, a TMDB link, an OMDb key or a server link. It
+          goes only where you put it, and whoever holds the file can read it.
+          Restoring reads the one file you pick, either a sofalog backup or a
+          Ticket Box export, and nothing else on the device. While the app is
+          linked to a sofalog server, the file you pick is sent to that server
+          and restored there.
         </p>
 
         <h2>Outside services the app contacts</h2>
@@ -135,7 +156,8 @@
           The app connects to the services below directly from your phone. Like
           any internet connection, each one sees your IP address and basic
           technical details of the request. None of them receives your library
-          or your watch history.
+          or your watch history. A sofalog server you link the app to is not one
+          of these; it has its own section below.
         </p>
         <ul>
           <li>
@@ -154,13 +176,23 @@
             No video plays inside the app; tapping a trailer opens YouTube,
             outside the app.
           </li>
+          <li>
+            <strong>OMDb</strong> (omdbapi.com), only if you save an OMDb key
+            under Settings → IMDb ratings, provides the IMDb score and vote
+            count shown on movie, show and episode pages. When you open such a
+            page the app sends OMDb the IMDb id of that title, and for an
+            episode its season and episode numbers, with the key you saved.
+            Without a key OMDb is never contacted, and removing the key also
+            removes the scores the app had fetched.
+          </li>
         </ul>
         <p>
           What these services keep about a request is governed by their own
           privacy policies:
-          <a href="https://www.themoviedb.org/privacy-policy">TMDB</a> and
+          <a href="https://www.themoviedb.org/privacy-policy">TMDB</a>,
           <a href="https://policies.google.com/privacy">Google</a>, for YouTube
-          and for Android's backup.
+          and for Android's backup, and
+          <a href="https://www.omdbapi.com/">OMDb</a>.
         </p>
 
         <h2>Your own TMDB account, only if you link it</h2>
@@ -181,11 +213,72 @@
             for it, it also reads those same lists from the account once, to
             import them.
           </li>
-          <li>Your watch history is never sent.</li>
+          <li>Your watch history is never sent to TMDB.</li>
           <li>
             Unlinking deletes the link from the device, ends the session at TMDB
             and stops all of this. What was already written to your TMDB account
             stays there, under TMDB's own privacy policy.
+          </li>
+          <li>
+            While the app is linked to a sofalog server, the app itself sends
+            nothing to your TMDB account. The server does, if you linked a TMDB
+            account there.
+          </li>
+        </ul>
+
+        <h2>A sofalog server, only if you link the app to one</h2>
+        <p>
+          Linking is optional and off until you start it under Settings →
+          Server. The server is one that you, or someone in your household,
+          runs; the developer of sofalog runs none and takes no part in the
+          connection. You type the server's address, the app opens that server's
+          own page in your browser, and you sign in there and allow the device,
+          or you type an access code created on the server. The app never sees
+          your password for the server. Once linked:
+        </p>
+        <ul>
+          <li>
+            The app stores the server's address, the name you gave this device
+            and the access token the server issued, encrypted and excluded from
+            every backup.
+          </li>
+          <li>
+            If the phone already holds a library, you choose what happens to it:
+            send it to the server, or replace it with the library the server
+            holds for your account. Sending it uploads your watch history,
+            ratings, watchlist, favorites, dropped shows and owned copies.
+          </li>
+          <li>
+            From then on every change you make in the app, such as a watch, a
+            rating, a list entry, a copy or a dropped show, is sent to the
+            server with the time you made it, and the app copies the server's
+            library for your account back to the phone. A backup or Ticket Box
+            file you restore is sent to the server as well.
+          </li>
+          <li>
+            The app reads from the server the settings it needs: your time zone
+            and "where to watch" country there, the state of a TMDB account
+            linked to the server and, only if you accept the offer, the server's
+            OMDb key, which is then saved as the phone's own. Changing one of
+            the TMDB "keep in sync" switches in the app changes it on the
+            server.
+          </li>
+          <li>
+            The server receives each of these requests, so it sees the phone's
+            IP address and when the device was last used. What it stores, who
+            can see it and how to delete it there is described in the
+            <a href="../privacy/">privacy policy for the web app</a>; the
+            server's administrator is the person to ask about it.
+          </li>
+          <li>
+            The app keeps contacting TMDB, YouTube and OMDb directly, as
+            described above. Nothing about them goes through the server.
+          </li>
+          <li>
+            Unlinking, under Settings → Server or Settings → Log out, revokes
+            the access token on the server and deletes the link from the phone.
+            The phone keeps its copy of the library, and what was sent to the
+            server stays there until it is deleted on the server.
           </li>
         </ul>
 
@@ -193,12 +286,22 @@
         <p>
           Links to a title's page on TMDB or IMDb, to a trailer on YouTube and
           to the project on GitHub open in your browser or in that service's own
-          app. From there on, that service's privacy policy applies.
+          app. From there on, that service's privacy policy applies. The page
+          where you allow the app on a sofalog server also opens in your
+          browser, on that server.
         </p>
 
         <h2>Who can see your data</h2>
         <ul>
           <li><strong>You</strong>, on your device.</li>
+          <li>
+            <strong
+              >The administrator of a sofalog server, only if you link the app
+              to one.</strong
+            >
+            They operate that server and hold what the app sent to it, as the
+            web app's policy describes.
+          </li>
           <li>
             <strong>The developer of sofalog: nothing.</strong> There is no
             telemetry and no call home of any kind.
@@ -213,7 +316,8 @@
         <h2>Keeping and deleting your data</h2>
         <p>
           Your data stays on the device until you remove it. There is no copy
-          for the developer to delete.
+          for the developer to delete, and a copy exists elsewhere only where
+          this page says you put one.
         </p>
         <ul>
           <li>
@@ -224,6 +328,14 @@
             Settings → Delete data removes either your whole library, or
             everything the app keeps: library, settings, TMDB link and
             downloaded images.
+          </li>
+          <li>
+            While the app is linked to a sofalog server, deleting on the phone
+            deletes nothing on the server, and the next sync copies the server's
+            library back. A single entry you remove from its page is removed on
+            the server too. To delete the server's copy, remove the entries in
+            the app or the web app, or ask the server's administrator to delete
+            your account.
           </li>
           <li>
             Clearing the app's storage in Android's settings, or uninstalling
@@ -242,24 +354,20 @@
 
         <h2>Security</h2>
         <p>
-          Every connection the app makes is encrypted in transit (HTTPS). Your
-          library sits in the app's private storage, which Android keeps other
-          apps out of, and the TMDB session id is stored encrypted.
+          Every connection the app makes to TMDB, YouTube and OMDb is encrypted
+          in transit (HTTPS). So is the connection to a sofalog server, unless
+          the address you link to begins with <code>http://</code>: the app then
+          tells you, before pairing, that your library and the access token will
+          cross the network unencrypted, and asks you to confirm. Your library
+          sits in the app's private storage, which Android keeps other apps out
+          of, and the TMDB session id, the OMDb key and the server's access
+          token are stored encrypted.
         </p>
 
         <h2>Children</h2>
         <p>
           sofalog is not directed at children under 13, and the developer does
           not knowingly collect information from anyone.
-        </p>
-
-        <h2>Connecting to a sofalog server</h2>
-        <p>
-          A later version is planned to let you connect the app to a sofalog
-          server that you, or someone in your household, runs. The app cannot do
-          this today. This policy will be updated before that feature is
-          released; what such a server holds is described in the
-          <a href="../privacy/">privacy policy for the web app</a>.
         </p>
 
         <h2>Changes to this policy</h2>
