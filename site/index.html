@@ -205,7 +205,7 @@
                 and TV today, games next.
               </p>
               <p class="card-links">
-                <a href="#run">Run it with Docker</a>
+                <a href="#run">Run it with Docker Compose</a>
               </p>
             </article>
             <article class="card">
@@ -610,20 +610,37 @@
       <section class="run" id="run" aria-labelledby="run-h">
         <div class="wrap narrow">
           <p class="kicker">Run the server</p>
-          <h2 id="run-h">Up in three commands</h2>
+          <h2 id="run-h">One compose file</h2>
           <p>
             You need Docker with the Compose plugin and a free
             <a href="https://www.themoviedb.org/settings/api">TMDB API key</a>.
-            Without a key the app runs, but you cannot add titles.
+            Without a key the app runs, but you cannot add titles. In an empty
+            directory, save this as <code>compose.yaml</code>:
           </p>
-          <pre><code>git clone https://github.com/mbyte-labs/sofalog.git &amp;&amp; cd sofalog
-cp env.example .env</code></pre>
+          <pre><code>services:
+  sofalog:
+    image: ghcr.io/mbyte-labs/sofalog:latest
+    restart: unless-stopped
+    user: '10001:10001'
+    environment:
+      # The address people will reach the app at.
+      BASE_URL: https://media.example.com
+      # Set ONE of the two TMDB keys.
+      TMDB_API_KEY_V3: your-tmdb-key
+      TMDB_WATCH_REGION: RO
+      DEFAULT_TIMEZONE: UTC
+    volumes:
+      - ./data:/data
+    ports:
+      - '9871:8080'</code></pre>
           <p>
-            Open <code>.env</code> and set <code>BASE_URL</code> to the address
-            people will reach the app at, and <strong>one</strong> of
-            <code>TMDB_API_KEY_V3</code> / <code>TMDB_API_KEY_V4</code>. Then:
+            Set <code>BASE_URL</code> and <strong>one</strong> of
+            <code>TMDB_API_KEY_V3</code> / <code>TMDB_API_KEY_V4</code>, then
+            create the data directory, owned by the user the container runs as,
+            and start it:
           </p>
-          <pre><code>docker compose up -d</code></pre>
+          <pre><code>mkdir -p data &amp;&amp; sudo chown 10001:10001 data
+docker compose up -d</code></pre>
           <p>
             Browse to <code>http://localhost:9871</code>. The first visit is the
             setup page, which creates the admin account; everyone else is added
@@ -631,6 +648,13 @@ cp env.example .env</code></pre>
             <code>./data</code> next to the compose file — back that directory
             up and you have backed up the app. Upgrading is
             <code>docker compose pull &amp;&amp; docker compose up -d</code>.
+            The repository's
+            <a
+              href="https://github.com/mbyte-labs/sofalog/blob/main/docker-compose.yml"
+              >docker-compose.yml</a
+            >
+            lists every variable with a comment, if you would rather start from
+            that.
           </p>
 
           <h3>The variables most installs set</h3>

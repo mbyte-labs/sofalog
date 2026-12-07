@@ -364,7 +364,7 @@ hours + achievements.
 ## Workflow
 
 - Remote is **GitHub**. Do not open pull requests or use `gh` unless asked.
-- **Commit messages are short plain prose: 200 characters at most, aiming for 150–200.** In words,
+- **Commit messages are short plain prose: 150 characters at most.** In words,
   say what new functionality was added or what bug was fixed, as a user would describe it. Leave
   out API paths, route names, function, file or package names, code fragments, decision ids
   (`D-0xx`) and lists of changed files. One sentence, no body.
