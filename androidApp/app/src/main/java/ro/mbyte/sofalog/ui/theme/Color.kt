@@ -2,9 +2,36 @@ package ro.mbyte.sofalog.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+/*
+ * The palette, mirrored from the web app's design tokens in frontend/src/app.css (`:root`). The two
+ * clients share one look, so a change to a token there changes the matching value here. Theme.kt
+ * maps these onto Material 3's colour roles; the app never takes its colours from the wallpaper.
+ */
+
+/** --bg: the page behind everything (also the window background in res/values/colors.xml). */
+val Bg = Color(0xFF1F1E1D)
+
+/** --surface: cards, sheets, the navigation bar. */
+val SurfaceColor = Color(0xFF262624)
+
+/** --border: dividers and quiet outlines. */
+val Border = Color(0xFF3B3A37)
+
+/** --text and --text-dim. */
+val TextColor = Color(0xFFE8E6E3)
+val TextDim = Color(0xFFA5A199)
+
+/** --accent, its lightened text variant --accent-soft and its darker --accent-strong. */
+val Accent = Color(0xFF0EA5E9)
+val AccentSoft = Color(0xFF7DD0F5)
+val AccentStrong = Color(0xFF0284C7)
+
+/** --err. */
+val Err = Color(0xFFE07A7A)
+
+/** --cta and --cta-strong: the watchlist colour and the web's dialog/settings primary button. */
+val Cta = Color(0xFF7C5CFF)
+val CtaStrong = Color(0xFF6B4CE6)
 
 /*
  * Up Next poster tabs. Every tab carries the same white text. The Airs amber is a shade deeper
@@ -19,7 +46,7 @@ val OnBadge = Color.White
 val UserRatingBadge = Color(0xFFE8435A)
 
 /** The watched item colour — the web's --accent. Backs the top bar's white ✓ on a watched title. */
-val WatchedItemColor = Color(0xFF0EA5E9)
+val WatchedItemColor = Accent
 
 /**
  * A show started but not finished: its watched tab in yellow — the Airs amber, deep enough for the
@@ -28,7 +55,7 @@ val WatchedItemColor = Color(0xFF0EA5E9)
 val StartedItemColor = AirsBadge
 
 /** The top bar's watchlist mark — the web's --cta. */
-val WatchlistItemColor = Color(0xFF7C5CFF)
+val WatchlistItemColor = Cta
 
 /**
  * The quiet badge background: a search poster's kind label, score and dropped tab, and the top

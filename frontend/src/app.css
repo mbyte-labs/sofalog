@@ -2,6 +2,8 @@
   --space-page: 1.5rem;
   --poster-min: 185px;
 
+  /* The palette below is mirrored by the Android app's fixed theme
+     (androidApp/…/ui/theme/Color.kt); change a colour in both places. */
   --bg: #1f1e1d;
   --surface: #262624;
   --border: #3b3a37;

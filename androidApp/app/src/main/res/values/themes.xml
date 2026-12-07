@@ -3,6 +3,6 @@
 
     <!-- Dark only: the window behind Compose (and the launch screen) never flashes white. -->
     <style name="Theme.Sofalog" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowBackground">@color/sofalog_bg</item>
     </style>
 </resources>

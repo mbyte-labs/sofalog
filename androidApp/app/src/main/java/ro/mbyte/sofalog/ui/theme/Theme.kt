@@ -2,35 +2,69 @@ package ro.mbyte.sofalog.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+/*
+ * The container shades are the web's tint tokens (--accent-tint-strong, and the same 24 % rule for
+ * --cta and --err) composited over --surface, because a Material role must be opaque. The surface
+ * ladder steps around --surface in the same warm grey.
+ */
+private val AccentContainer = Color(0xFF204453)
+private val CtaContainer = Color(0xFF3B3359)
+private val CtaSoft = Color(0xFFBBABFF)
+private val ErrContainer = Color(0xFF533A39)
+
+private val SofalogColorScheme = darkColorScheme(
+    primary = Accent,
+    onPrimary = Color.White,
+    primaryContainer = AccentContainer,
+    onPrimaryContainer = AccentSoft,
+    inversePrimary = AccentStrong,
+    secondary = AccentSoft,
+    onSecondary = Bg,
+    secondaryContainer = AccentContainer,
+    onSecondaryContainer = AccentSoft,
+    tertiary = Cta,
+    onTertiary = Color.White,
+    tertiaryContainer = CtaContainer,
+    onTertiaryContainer = CtaSoft,
+    error = Err,
+    onError = Bg,
+    errorContainer = ErrContainer,
+    onErrorContainer = TextColor,
+    background = Bg,
+    onBackground = TextColor,
+    surface = Bg,
+    onSurface = TextColor,
+    surfaceVariant = Color(0xFF302F2D),
+    onSurfaceVariant = TextDim,
+    // Elevated surfaces keep the warm grey instead of being tinted with the accent.
+    surfaceTint = Bg,
+    inverseSurface = TextColor,
+    inverseOnSurface = Bg,
+    outline = Color(0xFF5F5C57),
+    outlineVariant = Border,
+    scrim = Color.Black,
+    surfaceBright = Border,
+    surfaceDim = Bg,
+    surfaceContainerLowest = Color(0xFF1A1918),
+    surfaceContainerLow = Color(0xFF232221),
+    surfaceContainer = SurfaceColor,
+    surfaceContainerHigh = Color(0xFF2E2D2B),
+    surfaceContainerHighest = Color(0xFF353432),
 )
 
 /**
- * The app is dark-only: the system's light/dark setting is deliberately ignored. The dark variant of
- * the wallpaper's dynamic palette is used (every supported device, Android 12+, has one), unless
- * [dynamicColor] is off, which falls back to [DarkColorScheme].
+ * The app is dark-only, with one fixed palette that matches the web app (Color.kt mirrors
+ * frontend/src/app.css): the system's light/dark setting and the wallpaper's dynamic colours are
+ * deliberately ignored, so every phone, with or without Material You, looks the same.
  * The window theme (`Theme.Sofalog`) and the system-bar style in `MainActivity` are dark to match.
  */
 @Composable
-fun SofalogTheme(
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val colorScheme = if (dynamicColor) {
-        dynamicDarkColorScheme(LocalContext.current)
-    } else {
-        DarkColorScheme
-    }
-
+fun SofalogTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = SofalogColorScheme,
         typography = Typography,
         content = content
     )
