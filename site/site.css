@@ -383,6 +383,15 @@ td {
   background: var(--surface);
 }
 
+/* GitHub and Google Play marks beside the links that lead there. */
+.link-icon {
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.45em;
+  vertical-align: -0.18em;
+  flex: none;
+}
+
 /* ---------- footer ---------- */
 footer {
   padding-block: 2rem 2.5rem;
