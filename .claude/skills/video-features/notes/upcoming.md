@@ -28,8 +28,10 @@ SPEC §6 used to say "followed shows" alone. Six rules hold it:
   the server's date order and collapses a same-show, same-season, same-day run (a whole season
   dropped in one day) into one card linking the season page; single episodes link by
   `season_id` + `number`, movies by id. The card is `UpcomingCard.svelte` — the app's poster card
-  in the `--poster-min` grid, kind and markers stacked top-left like Up Next's badges, and **the
-  date bottom-right** where the History card keeps its score ("Today"/"Tomorrow" in the accent).
+  in the `--poster-min` grid, markers stacked top-left like Up Next's badges, the **kind
+  bottom-left** (as on the Android card) and **the date bottom-right** where the History card keeps
+  its score ("Today"/"Tomorrow" in the accent) — kind and date share one bottom row, so a long kind
+  ellipsizes against the date.
   There are **no day headings**: one grid, every poster wearing its date. The page is
   `UpcomingPage.svelte` (nav "Upcoming", route `video/upcoming`).
 - **Never a provider call site**: a pure local read, so it cannot 503. `/verify`'s SQL-location

@@ -9,8 +9,9 @@
 import { daysFromToday, formatCalendarDay } from '../common/format.js'
 
 /**
- * One card of the grid — the app's poster card, with the kind and the markers
- * stacked in the poster's top-left corner and the date in its bottom-right.
+ * One card of the grid — the app's poster card, with the markers stacked in
+ * the poster's top-left corner, the kind bottom-left and the date
+ * bottom-right, kind and date sharing one bottom row.
  *
  * @typedef {Object} UpcomingCardModel
  * @property {string} key list key, unique across the grid

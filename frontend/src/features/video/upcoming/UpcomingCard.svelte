@@ -6,9 +6,10 @@
   // The page builds the display model (it owns the grouping and the collapse
   // of a same-show run, see upcoming.js), so this component only renders it.
   // Same poster card as Up Next, Watchlist and History — one poster size
-  // across every video grid — with the kind and the markers stacked in the
-  // top-left corner the way the Up Next card stacks its badges, and the date
-  // in the bottom-right, where the History card keeps its score.
+  // across every video grid — with the markers stacked in the top-left
+  // corner the way the Up Next card stacks its badges, the kind in the
+  // bottom-left as on the Android app's card, and the date in the
+  // bottom-right, where the History card keeps its score.
 
   /** @type {{ card: import('./upcoming.js').UpcomingCardModel }} */
   let { card } = $props()
@@ -36,15 +37,21 @@
         <span>{initialsFor(card.artKey)}</span>
       </div>
     {/if}
-    <div class="corner">
-      <span class="marker kind">{card.chip}</span>
-      {#each card.markers as marker (marker)}
-        <span class="marker {marker}">{MARKER_LABELS[marker]}</span>
-      {/each}
+    {#if card.markers.length}
+      <div class="corner">
+        {#each card.markers as marker (marker)}
+          <span class="marker {marker}">{MARKER_LABELS[marker]}</span>
+        {/each}
+      </div>
+    {/if}
+    <!-- One row along the bottom edge, so a long kind ("12 episodes")
+         ellipsizes against the date instead of sliding under it. The date
+         lives where the History card keeps its score: the grid is one run in
+         date order, with no day bars. -->
+    <div class="bottom">
+      <span class="kind" title={card.chip}>{card.chip}</span>
+      <span class="date" class:soon={card.soon}>{card.dateLabel}</span>
     </div>
-    <!-- The date lives on the poster, where the History card keeps its
-         score: the grid is one run in date order, with no day bars. -->
-    <span class="date" class:soon={card.soon}>{card.dateLabel}</span>
   </div>
 
   <div class="meta">
@@ -189,13 +196,6 @@
     border-radius: 0 0 0.4rem 0;
   }
 
-  /* The kind chip is a neutral grey so the coloured markers below it keep
-     their meaning. */
-  .marker.kind {
-    background: rgb(70 70 80 / 0.85);
-    color: #fff;
-  }
-
   .marker.season_finale {
     background: var(--badge-finale);
     color: var(--badge-text);
@@ -211,10 +211,35 @@
     color: var(--badge-text);
   }
 
-  .date {
+  .bottom {
     position: absolute;
     right: 0;
     bottom: 0;
+    left: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 0.25rem;
+  }
+
+  /* The kind chip is a neutral grey so the coloured markers keep their
+     meaning. */
+  .kind {
+    min-width: 0;
+    padding: 0.25rem 0.55rem;
+    border-radius: 0 0.4rem 0 0;
+    background: rgb(70 70 80 / 0.85);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .date {
+    flex-shrink: 0;
     padding: 0.25rem 0.55rem;
     border-radius: 0.4rem 0 0 0;
     background: rgb(0 0 0 / 0.45);
