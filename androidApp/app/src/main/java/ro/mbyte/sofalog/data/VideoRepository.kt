@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import ro.mbyte.sofalog.data.db.LibraryMarkRow
+import ro.mbyte.sofalog.data.db.ForYouSeedRow
 import ro.mbyte.sofalog.data.db.AppDatabase
 import ro.mbyte.sofalog.data.db.CopyEntity
 import ro.mbyte.sofalog.data.db.FavoriteEntity
@@ -123,6 +124,10 @@ import ro.mbyte.sofalog.domain.showSnapshotIncomplete
 import ro.mbyte.sofalog.domain.showProgress
 import ro.mbyte.sofalog.domain.storedInstant
 import ro.mbyte.sofalog.domain.EpisodeMarker
+import ro.mbyte.sofalog.domain.ForYouList
+import ro.mbyte.sofalog.domain.ForYouSeed
+import ro.mbyte.sofalog.domain.forYouRecommendations
+import ro.mbyte.sofalog.domain.rankForYou
 import ro.mbyte.sofalog.domain.LibraryMark
 import ro.mbyte.sofalog.domain.LibraryMarks
 import ro.mbyte.sofalog.domain.PersonDetails
@@ -654,6 +659,33 @@ class VideoRepository(
     fun observeAllLibraryMarks(): Flow<LibraryMarks> = combine(dao.observeAllMovieMarks(), dao.observeAllShowMarks()) { movies, shows ->
         LibraryMarks(movies.associate { it.tmdbId to it.toMark() }, shows.associate { it.tmdbId to it.toMark() })
     }
+
+    // ------------------------------------------------------------------ for you (D-046)
+
+    /**
+     * The Discover page's "For you" list: every touched title's stored recommendations ranked by
+     * [rankForYou]. A local read, never a TMDB call; live, so a mark anywhere re-ranks it.
+     */
+    fun observeForYou(): Flow<ForYouList> =
+        combine(dao.observeForYouMovieSeeds(), dao.observeForYouShowSeeds()) { movies, shows ->
+            val seeds = movies.map { it.toForYouSeed(movie = true) } + shows.map { it.toForYouSeed(movie = false) }
+            ForYouList(movies.size, shows.size, rankForYou(seeds, Instant.parse(clock.read().now)))
+        }.flowOn(Dispatchers.Default)
+
+    private fun ForYouSeedRow.toForYouSeed(movie: Boolean) = ForYouSeed(
+        movie = movie,
+        tmdbId = tmdbId,
+        title = title,
+        recommendations = forYouRecommendations(metadataJson, movie),
+        rating = rating,
+        ratedAt = ratedAt,
+        // A movie: any watch. A show: a non-dropped state row IS "an episode watched" (D-010).
+        inHistory = if (movie) lastWatch != null else status != null && status != "dropped",
+        lastWatch = lastWatch,
+        dropped = status == "dropped",
+        favoritedAt = favoritedAt,
+        watchlistAt = watchlistAt,
+    )
 
     // ------------------------------------------------------------------ people (D-027)
 

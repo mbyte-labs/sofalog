@@ -199,7 +199,7 @@
         <p class="status">Nothing watched or rated in {period}</p>
         <p class="empty-sub">Pick another year, or go back to All time.</p>
       {/if}
-      <a class="empty-action" href="/video/trending" use:route>Trending shows</a>
+      <a class="empty-action" href="/video/trending" use:route>Discover shows</a>
     </div>
   {:else if stats}
     <HeadlineGrid headline={stats.headline} label={periodLabel} />

@@ -213,7 +213,7 @@
           <a href="/video/history" use:route={activeExact} onclick={closeMenu}>History</a>
           <!-- Prefix matching: Lists stays highlighted on each list's page. -->
           <a href="/video/lists" use:route={activePrefix} onclick={closeMenu}>Lists</a>
-          <a href="/video/trending" use:route={activeExact} onclick={closeMenu}>Trending</a>
+          <a href="/video/trending" use:route={activeExact} onclick={closeMenu}>Discover</a>
           <a href="/video/stats" use:route={activeExact} onclick={closeMenu}>Stats</a>
           <a href="/video/search" use:route={activeExact} onclick={closeMenu}>Search</a>
         </div>

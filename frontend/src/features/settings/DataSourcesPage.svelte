@@ -61,10 +61,12 @@
     <ul>
       <li>Search results when you look for a movie or a show to track.</li>
       <li>
-        The Trending page &mdash; TMDB's trending list, and its Discover list with the filters and
-        sort orders TMDB offers, fetched live each time you open the page and never saved. Which of
-        those titles you already track is worked out here, from your own library. Filtering by
-        streaming service is the one request that tells TMDB which country this server is set to.
+        The Discover page &mdash; TMDB's trending list, and its popular list with the filters and
+        sort orders TMDB offers, fetched live each time you open the page and never saved. Its For
+        you tab asks TMDB nothing: it ranks the recommendations already saved with the titles you
+        track. Which of those titles you already track is worked out here, from your own library.
+        Filtering by streaming service is the one request that tells TMDB which country this server
+        is set to.
       </li>
       <li>Titles, release dates and first-air dates.</li>
       <li>Plot overviews.</li>

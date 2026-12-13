@@ -235,6 +235,25 @@ data class LibraryMarkRow(
 )
 
 /**
+ * One movie or show the user has touched, as the "For you" ranking reads it (D-046): its stored
+ * body, which carries TMDB's recommendations, and the facts its weight is made of. Every instant
+ * is the stored text, null when the row does not exist.
+ */
+data class ForYouSeedRow(
+    @ColumnInfo(name = "tmdb_id") val tmdbId: Long,
+    val title: String,
+    @ColumnInfo(name = "metadata_json") val metadataJson: String,
+    /** A movie's latest watch; a show's latest episode watch. */
+    @ColumnInfo(name = "last_watch") val lastWatch: String?,
+    /** A show's stored status; always null for a movie. */
+    val status: String?,
+    val rating: Int?,
+    @ColumnInfo(name = "rated_at") val ratedAt: String?,
+    @ColumnInfo(name = "favorited_at") val favoritedAt: String?,
+    @ColumnInfo(name = "watchlist_at") val watchlistAt: String?,
+)
+
+/**
  * One watch as the Stats fold reads it (D-039): the log row with its movie's or its episode's
  * facts carried along. [present] is false when the target row is gone.
  */
@@ -343,8 +362,48 @@ private const val SHOW_MARKS =
         "WHERE st.show_id = sh.id AND st.status = 'watched') AS finished " +
         "FROM shows sh"
 
+/*
+ * The "For you" seeds (D-046): every movie with a watch, rating, favorite or watchlist row, and
+ * every show with a state row (dropped included), show rating, favorite or watchlist row. The
+ * rating, favorite, watchlist and state tables hold one row per target, so they join; the watch
+ * log fans out (a rewatch is a new row), so it is only ever asked through a subquery.
+ */
+private const val FOR_YOU_MOVIE_SEEDS =
+    "SELECT m.tmdb_id AS tmdb_id, m.title AS title, m.metadata_json AS metadata_json, " +
+        "(SELECT MAX(w.watched_at) FROM user_watch_history w " +
+        "WHERE w.target_type = 'movie' AND w.target_id = m.id) AS last_watch, " +
+        "NULL AS status, r.rating AS rating, r.updated_at AS rated_at, " +
+        "f.added_at AS favorited_at, wl.added_at AS watchlist_at " +
+        "FROM movies m " +
+        "LEFT JOIN user_video_ratings r ON r.target_type = 'movie' AND r.target_id = m.id " +
+        "LEFT JOIN user_video_favorites f ON f.target_type = 'movie' AND f.target_id = m.id " +
+        "LEFT JOIN user_video_watchlist wl ON wl.target_type = 'movie' AND wl.target_id = m.id " +
+        "WHERE r.rating IS NOT NULL OR f.added_at IS NOT NULL OR wl.added_at IS NOT NULL " +
+        "OR EXISTS(SELECT 1 FROM user_watch_history w WHERE w.target_type = 'movie' AND w.target_id = m.id)"
+
+private const val FOR_YOU_SHOW_SEEDS =
+    "SELECT sh.tmdb_id AS tmdb_id, sh.title AS title, sh.metadata_json AS metadata_json, " +
+        "(SELECT MAX(w.watched_at) FROM user_watch_history w JOIN episodes e ON e.id = w.target_id " +
+        "WHERE w.target_type = 'episode' AND e.show_id = sh.id) AS last_watch, " +
+        "st.status AS status, r.rating AS rating, r.updated_at AS rated_at, " +
+        "f.added_at AS favorited_at, wl.added_at AS watchlist_at " +
+        "FROM shows sh " +
+        "LEFT JOIN user_show_states st ON st.show_id = sh.id " +
+        "LEFT JOIN user_video_ratings r ON r.target_type = 'show' AND r.target_id = sh.id " +
+        "LEFT JOIN user_video_favorites f ON f.target_type = 'show' AND f.target_id = sh.id " +
+        "LEFT JOIN user_video_watchlist wl ON wl.target_type = 'show' AND wl.target_id = sh.id " +
+        "WHERE st.status IS NOT NULL OR r.rating IS NOT NULL " +
+        "OR f.added_at IS NOT NULL OR wl.added_at IS NOT NULL"
+
 @Dao
 interface VideoDao {
+    // ---- the "For you" seeds (D-046), live so the tab follows every mark.
+    @Query(FOR_YOU_MOVIE_SEEDS)
+    fun observeForYouMovieSeeds(): Flow<List<ForYouSeedRow>>
+
+    @Query(FOR_YOU_SHOW_SEEDS)
+    fun observeForYouShowSeeds(): Flow<List<ForYouSeedRow>>
+
     // ---- movies
     @Query("SELECT * FROM movies WHERE tmdb_id = :tmdbId")
     suspend fun movieByTmdbId(tmdbId: Long): MovieEntity?

@@ -1,6 +1,6 @@
 ---
 name: video-features
-description: Use before changing, reviewing or planning any shipped sofalog video feature, on the server (server/features/video/*) or in the SPA (frontend/src/features/video, features/settings) — watch marking and dated logging, bulk marks, watch deletion, Up Next, owned copies, the Jellyfin scan, where-to-watch providers, show/season/episode details, drop / un-drop, Ticket Box restore, the Trakt export restore, the web's backup file download and restore, delete data, season progress, similar titles, the scheduled TMDB refresh and status sweep, the upcoming calendar, time zones, the person page, matching watchlists, the TMDB account link and outbox, favorites, the Lists hub and dropped list, the watchlist page, Trending / Discover, statistics, and IMDb scores. Holds the per-feature implementation notes: function and file names, edge cases, and the rules each feature was built on.
+description: Use before changing, reviewing or planning any shipped sofalog video feature, on the server (server/features/video/*) or in the SPA (frontend/src/features/video, features/settings) — watch marking and dated logging, bulk marks, watch deletion, Up Next, owned copies, the Jellyfin scan, where-to-watch providers, show/season/episode details, drop / un-drop, Ticket Box restore, the Trakt export restore, the web's backup file download and restore, delete data, season progress, similar titles, the scheduled TMDB refresh and status sweep, the upcoming calendar, time zones, the person page, matching watchlists, the TMDB account link and outbox, favorites, the Lists hub and dropped list, the watchlist page, Trending / Discover, For you, statistics, and IMDb scores. Holds the per-feature implementation notes: function and file names, edge cases, and the rules each feature was built on.
 ---
 
 # sofalog video features — implementation notes
@@ -33,6 +33,7 @@ rule changed. Do not grow CLAUDE.md with feature history: at most a one-line inv
 | TMDB account link, outbox worker, setup pull / push | [notes/tmdb-account.md](notes/tmdb-account.md) | D-029, D-036 | `tmdbaccount`, `common/store_tmdb_sync.go`; `TMDBAccountPage.svelte` |
 | Watchlist page, favorites, Lists hub, Dropped list | [notes/lists.md](notes/lists.md) | D-011, D-030 | `lists`; `WatchlistPage`, `FavoritesPage`, `ListsPage`, `DroppedPage` |
 | Trending and Discover | [notes/trending-discover.md](notes/trending-discover.md) | D-034 | `discover`; `TrendingPage.svelte` |
+| For you (ranked recommendations from your own titles) | [notes/for-you.md](notes/for-you.md) | D-046 | `discover` (`service_foryou.go`, `store_foryou.go`); `TrendingPage.svelte`, `CreditCard.svelte` |
 | Statistics | [notes/stats.md](notes/stats.md) | D-039 | `stats`; `StatsPage.svelte` |
 | IMDb scores (web) | [notes/imdb.md](notes/imdb.md) | D-042 | `imdb`; `ImdbScore.svelte` |
 | Delete data (the library, or everything) | [notes/delete-data.md](notes/delete-data.md) | D-044 | `erase`, `common/store_library.go`; `DeleteDataPage.svelte` |

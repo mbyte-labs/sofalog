@@ -31,7 +31,11 @@ position; specials never. Removing the key empties the cache. The pure rules are
 with a different key model (D-042, below in "Local-first"). **The Discover page is built** (`ui/discover/`,
 drawer entry "Discover"): D-034's subset — the weekly Trending list and the Popular list
 (`/discover/*` by popularity, filtered by a minimum TMDB score (default 5.5), original language and genres), one
-All / Movies / Shows filter over both, live on every view and never stored; the rules are
+All / Movies / Shows filter over both, live on every view and never stored — plus a third tab,
+**For you** (D-046), the opposite: ranked on the device out of the stored recommendations by
+`rankForYou` in `domain/ForYou.kt` (a port of the server's; change one, change the other and
+`fixtures/video-rules/for-you.json`), read live from Room by `VideoRepository.observeForYou`, the
+whole list at once with no Load more, `DiscoverViewModel.load` returning early for it; the rules are
 `domain/Discover.kt`, and the card is `ui/common/TitleCard.kt`, shared with Search. Its watched tab is
 "started and not dropped" for a show, read off the state row (`SHOW_MARKS` in `VideoDao.kt`: a
 non-dropped status exists exactly while the show has an episode watch, so no walk of the watch log

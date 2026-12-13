@@ -1443,6 +1443,42 @@ paths:
         "503":
           $ref: "#/components/responses/ProviderUnavailable"
 
+  /video/for-you:
+    get:
+      operationId: getForYou
+      summary: Titles recommended by the caller's own movies and shows
+      description: >
+        The Discover page's "For you" list (D-046). A local read — never a
+        provider call, never a write: the candidates are the
+        `recommendations` already stored in the snapshot of every movie and
+        show the caller has watched, rated, favorited, watchlisted or
+        dropped (D-024), each seed weighted by the caller's rating, favorite,
+        drop and how recently they touched it, and each candidate scored by
+        the sum over the seeds that recommend it, scaled by its position in
+        each list. Nothing the caller has touched is listed. Entries carry the
+        trending entry's library marks plus `because`, the caller's titles
+        that contributed most. Twenty a page; there is more while
+        `page < total_pages`. A TMDB outage does not affect it.
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [all, movie, show]
+            default: all
+        - $ref: "#/components/parameters/ListPage"
+      responses:
+        "200":
+          description: One page of entries, the highest score first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForYouPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
   /video/movies/details:
     get:
       operationId: getMovieDetails
@@ -3911,6 +3947,42 @@ components:
               description: >
                 A show the caller dropped (D-010). Always false for a movie,
                 and when `id` is null.
+    ForYouEntry:
+      description: >
+        One title of the "For you" list (D-046): a `TrendingEntry` plus the
+        titles of the caller's own that recommended it, strongest first.
+      allOf:
+        - $ref: "#/components/schemas/TrendingEntry"
+        - type: object
+          required: [because]
+          properties:
+            because:
+              type: array
+              minItems: 1
+              maxItems: 3
+              items:
+                type: string
+    ForYouPage:
+      description: >
+        One page of the "For you" list, in the trending envelope. `seeds` is
+        how many of the caller's titles the ranking started from — zero means
+        they have touched nothing yet.
+      type: object
+      required: [entries, page, total_pages, seeds]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForYouEntry"
+        page:
+          type: integer
+          minimum: 1
+        total_pages:
+          type: integer
+          minimum: 0
+        seeds:
+          type: integer
+          minimum: 0
     TrendingPage:
       description: >
         One page of a trending or discover list with TMDB's paging envelope —

@@ -5,7 +5,7 @@ milestone and are the **eighth provider call site** (D-034; the IMDb score looku
 (`window=day|week`, `type`, `page`), `GET /video/discover` (`type`, `sort`, `page` and the
 filters `vote_min`, `vote_max`, `votes_min`, `language`, `year_from`, `year_to`, repeated `genre`
 and `provider`) and `GET /video/discover/options`, behind the Trending page (`TrendingPage.svelte`,
-route `video/trending`, nav "Trending", tabs Trending / Discover). Seven rules hold it:
+route `video/trending`, nav "Discover", tabs Trending / Popular / For you — the third is D-046, in `for-you.md`). Seven rules hold it:
 
 - **Live on every view, stores nothing, 503 on any outage** — D-027's rule applied to a list. No
   table, no snapshot, no scheduler, no list cache; `discover/service_trending.go` is validate → fetch → two

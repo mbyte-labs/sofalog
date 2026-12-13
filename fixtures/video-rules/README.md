@@ -82,3 +82,9 @@ backup-restore cases: `backup_fixtures_test.go` in `video/restore`; Kotlin:
 command cases: `command_fixtures_test.go` in `video/devicesync`; Kotlin: `SyncCommandsTest`, which
 also builds each valid case through the outbox's own builders. The configuration cases: `config_fixtures_test.go` in
 `video/devicesync`; Kotlin: `ServerLinkTest`, over `parseServerConfig`.
+
+- `for-you.json` — the "For you" ranking (D-046): the seeds in (kind, TMDB id, title, the
+  user's rating and its date, dropped, watched and the last watch, favorite and watchlist dates,
+  and the stored recommendations as `{id, title, vote}` in TMDB's order), a clock, and the ranked
+  list out as `kind:tmdb_id` with its score and `because`. A recommendation's `title` is the
+  movie's `title` or the show's `name`; each runner builds the body its kind stores.

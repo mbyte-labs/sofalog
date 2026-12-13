@@ -1,4 +1,5 @@
-// Package discover implements search and the trending / discover lists (D-034).
+// Package discover implements search, the trending / discover lists (D-034)
+// and the "For you" list (D-046).
 package discover
 
 import "mbyte.ro/sofalog/features/video/common"

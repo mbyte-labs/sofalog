@@ -186,6 +186,15 @@ filter working. The rules are pure functions in `domain/Discover.kt`, covered by
 — Kotlin tests only, since the server side did not change. Not ported from the web page: the
 Today window, the other sorts, the year range, minimum votes and the streaming-service filter.
 
+**For you**, the third tab, is SPEC D-046 on the device: the titles your own movies and shows
+recommend, ranked from the recommendations already stored in each title's `metadata_json` — no
+TMDB call, so it works offline. `VideoRepository.observeForYou` reads the seeds live from Room
+(`observeForYouMovieSeeds` / `observeForYouShowSeeds`), so marking or rating anything re-ranks it,
+and `rankForYou` in `domain/ForYou.kt` ranks them — a port of the server's, held to it by
+`fixtures/video-rules/for-you.json` (`ForYouFixturesTest` here, `foryou_fixtures_test.go` there).
+The whole list shows at once (no Load more: it is local), each card saying "Like {title}"; the
+kind filter applies, the Popular filters do not.
+
 The **person page** (`ui/person/`, reached from any cast or guest-star card) is SPEC D-027 on the
 device: the portrait (a tap opens it full screen, at TMDB's `h632`), the craft, the dates and place
 of birth, the biography folded behind "Read more", links to TMDB, IMDb and the person's site, then

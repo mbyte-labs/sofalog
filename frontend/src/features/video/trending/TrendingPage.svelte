@@ -2,20 +2,21 @@
   import { tick } from 'svelte'
   import { route } from '@mateothegreat/svelte5-router'
   import CreditCard from '../common/components/CreditCard.svelte'
-  import { getTrending, getDiscover, getDiscoverOptions } from '../common/api.js'
+  import { getTrending, getDiscover, getDiscoverOptions, getForYou } from '../common/api.js'
   import { ApiError } from '../../../lib/api/client.js'
 
-  // The Trending page (D-034): TMDB's trending list and its Discover list,
-  // served live on every view and never stored — the person page's rule with
-  // no tracked half, so the whole page is discovery and TMDB being down is a
-  // 503 here and nowhere in the library. Every card is the person page's
+  // The Discover page (D-034, D-046): TMDB's trending list and its popular
+  // (discover) list, served live on every view and never stored — the person
+  // page's rule with no tracked half, so TMDB being down is a 503 on those two
+  // tabs and nowhere in the library — and "For you", ranked on the server out
+  // of the recommendations stored with the user's own titles, which asks TMDB
+  // nothing. Every card is the person page's
   // filmography card, marked against the library server-side: a title the
   // catalog holds links by its local id and wears its library marks (watched,
   // dropped, watchlist, favorites). Every parameter below is the server's to interpret; the client
   // only asks, and appends pages as TMDB hands them out.
 
-  /** @type {'trending' | 'discover'} */
-  let list = $state('trending')
+  let list = $state(/** @type {'trending' | 'discover' | 'foryou'} */ ('trending'))
   /** @type {'day' | 'week'} */
   let window_ = $state('day')
   /** @type {'all' | 'movie' | 'show'} */
@@ -57,7 +58,8 @@
 
   /**
    * @type {{ state: 'loading' }
-   *   | { state: 'loaded', entries: import('../common/api.js').TrendingEntry[], page: number, totalPages: number }
+   *   | { state: 'loaded', entries: (import('../common/api.js').TrendingEntry | import('../common/api.js').ForYouEntry)[],
+   *       page: number, totalPages: number, seeds: number | null }
    *   | { state: 'error', detail: string }}
    */
   let view = $state({ state: 'loading' })
@@ -68,8 +70,12 @@
   // load-more response for a parameter set that is no longer active.
   let seq = 0
 
-  /** @param {number} page */
+  /**
+   * @param {number} page
+   * @returns {Promise<import('../common/api.js').TrendingPage | import('../common/api.js').ForYouPage>}
+   */
   function request(page) {
+    if (list === 'foryou') return getForYou({ type, page })
     return list === 'trending'
       ? getTrending({ window: window_, type, page })
       : getDiscover({
@@ -114,6 +120,7 @@
             entries: result.entries,
             page: result.page,
             totalPages: result.total_pages,
+            seeds: 'seeds' in result ? result.seeds : null,
           }
       })
       .catch((err) => {
@@ -143,6 +150,7 @@
         ],
         page: result.page,
         totalPages: result.total_pages,
+        seeds: view.seeds,
       }
       await tick()
       window.scrollTo(0, scrollY)
@@ -193,24 +201,29 @@
   }
 
   const heading = $derived(
-    list === 'trending'
-      ? window_ === 'day'
-        ? 'Trending today'
-        : 'Trending this week'
-      : `${SORT_LABELS[sort]} on TMDB`,
+    list === 'foryou'
+      ? 'Recommended by your library'
+      : list === 'trending'
+        ? window_ === 'day'
+          ? 'Trending today'
+          : 'Trending this week'
+        : `${SORT_LABELS[sort]} on TMDB`,
   )
 </script>
 
 <section>
   <div class="page-head">
-    <h1>Trending</h1>
+    <h1>Discover</h1>
     <div class="controls">
       <div class="segmented" role="group" aria-label="Which list">
         <button aria-pressed={list === 'trending'} onclick={() => (list = 'trending')}>
           Trending
         </button>
         <button aria-pressed={list === 'discover'} onclick={() => (list = 'discover')}>
-          Discover
+          Popular
+        </button>
+        <button aria-pressed={list === 'foryou'} onclick={() => (list = 'foryou')}>
+          For you
         </button>
       </div>
       {#if list === 'trending'}
@@ -394,11 +407,19 @@
       <p class="status error">Could not load the list ({view.detail})</p>
     {/if}
   {:else if view.entries.length === 0}
-    <p class="status">
-      {list === 'discover' && activeFilters > 0
-        ? 'Nothing on TMDB matches these filters.'
-        : 'TMDB lists nothing here right now.'}
-    </p>
+    {#if list === 'foryou'}
+      <p class="status">
+        {view.seeds === 0
+          ? 'Watch, rate or watchlist a few titles and suggestions will appear here.'
+          : 'Nothing new to suggest — everything your titles recommend is already in your library.'}
+      </p>
+    {:else}
+      <p class="status">
+        {list === 'discover' && activeFilters > 0
+          ? 'Nothing on TMDB matches these filters.'
+          : 'TMDB lists nothing here right now.'}
+      </p>
+    {/if}
   {:else}
     <div class="grid">
       <!-- Keyed on the pair, never the id alone: movie 5 and show 5 both exist
@@ -418,7 +439,9 @@
 
   <!-- No provider disclaimer here: Data Sources is its one home. -->
   <p class="footnote">
-    Lists come from TMDB, fetched fresh each time you open this page and never saved.
+    {list === 'foryou'
+      ? 'Suggestions are ranked here from the recommendations saved with the titles you track — TMDB is not asked.'
+      : 'Lists come from TMDB, fetched fresh each time you open this page and never saved.'}
     <a href="/settings/data-sources" use:route>How sofalog uses TMDB →</a>
   </p>
 </section>

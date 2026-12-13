@@ -71,6 +71,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -84,6 +85,7 @@ import ro.mbyte.sofalog.data.MediaKind
 import ro.mbyte.sofalog.data.SearchHit
 import ro.mbyte.sofalog.data.VideoRepository
 import ro.mbyte.sofalog.domain.DiscoverFilters
+import ro.mbyte.sofalog.domain.ForYouPick
 import ro.mbyte.sofalog.domain.GenreOption
 import ro.mbyte.sofalog.domain.LanguageOption
 import ro.mbyte.sofalog.domain.LibraryMarks
@@ -99,7 +101,17 @@ import ro.mbyte.sofalog.ui.common.userMessage
 import kotlin.math.roundToInt
 import ro.mbyte.sofalog.ui.details.parts.DetailIcons
 
-enum class DiscoverTab { TRENDING, POPULAR }
+enum class DiscoverTab { TRENDING, POPULAR, FOR_YOU }
+
+/** The "For you" tab (D-046): ranked on the device from its own library, never fetched. */
+data class ForYouState(
+    val loading: Boolean = true,
+    /** Whether the user has touched any title of the kind shown — none asks them to first. */
+    val anySeeds: Boolean = false,
+    val hits: List<SearchHit> = emptyList(),
+    /** The "Like …" line under each card, by the hit's pair. */
+    val because: Map<Pair<MediaKind, Long>, List<String>> = emptyMap(),
+)
 
 data class DiscoverState(
     val tab: DiscoverTab = DiscoverTab.TRENDING,
@@ -123,8 +135,9 @@ data class DiscoverOptionsState(
 )
 
 /**
- * The Discover page (SPEC D-034, the device's subset): always fetched live from TMDB and never
- * stored. Only the marks on the cards come from the device.
+ * The Discover page (SPEC D-034, the device's subset): Trending and Popular are always fetched
+ * live from TMDB and never stored, and only the marks on their cards come from the device. For
+ * you (D-046) is the opposite: ranked from the device's own library and never fetched.
  */
 class DiscoverViewModel(private val repo: VideoRepository) : ViewModel() {
     val state = MutableStateFlow(DiscoverState())
@@ -134,9 +147,26 @@ class DiscoverViewModel(private val repo: VideoRepository) : ViewModel() {
     val message = MutableStateFlow<String?>(null)
     private var job: Job? = null
 
+    /** The For you list, filtered to the kind asked for; live, so a mark anywhere re-ranks it. */
+    val forYou: StateFlow<ForYouState> = combine(state.map { it.kind }.distinctUntilChanged(), repo.observeForYou()) { kind, list ->
+        val picks = list.picks.filter { kind == null || it.movie == (kind == MediaKind.MOVIE) }
+        val hits = picks.map { it.toHit() }
+        ForYouState(
+            loading = false,
+            anySeeds = when (kind) {
+                null -> list.movieSeeds + list.showSeeds > 0
+                MediaKind.MOVIE -> list.movieSeeds > 0
+                else -> list.showSeeds > 0
+            },
+            hits = hits,
+            because = picks.associate { (if (it.movie) MediaKind.MOVIE else MediaKind.SHOW) to it.rec.tmdbId to it.because },
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ForYouState())
+
     /** The library's marks for the cards on screen — the Search grid's, read from the device. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val marks: StateFlow<LibraryMarks> = state.map { it.hits }.distinctUntilChanged()
+    val marks: StateFlow<LibraryMarks> = combine(state, forYou) { s, f -> if (s.tab == DiscoverTab.FOR_YOU) f.hits else s.hits }
+        .distinctUntilChanged()
         .flatMapLatest { repo.observeLibraryMarks(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryMarks.EMPTY)
 
@@ -182,6 +212,11 @@ class DiscoverViewModel(private val repo: VideoRepository) : ViewModel() {
     /** Any change starts over at page one; the request it replaces is cancelled, never raced. */
     private fun load() {
         job?.cancel()
+        // For you is not fetched: its list is the forYou flow, which follows the kind on its own.
+        if (state.value.tab == DiscoverTab.FOR_YOU) {
+            state.update { it.copy(loading = false, loadingMore = false, error = null) }
+            return
+        }
         state.update { it.copy(loading = true, loadingMore = false, error = null) }
         val asked = state.value
         job = viewModelScope.launch {
@@ -198,7 +233,7 @@ class DiscoverViewModel(private val repo: VideoRepository) : ViewModel() {
     /** The next page, appended. A failure keeps what is shown and the button stays as the retry. */
     fun loadMore() {
         val asked = state.value
-        if (asked.loading || asked.loadingMore || !discoverHasMore(asked.page, asked.totalPages)) return
+        if (asked.tab == DiscoverTab.FOR_YOU || asked.loading || asked.loadingMore || !discoverHasMore(asked.page, asked.totalPages)) return
         state.update { it.copy(loadingMore = true) }
         job = viewModelScope.launch {
             attempt { fetch(asked, asked.page + 1) }
@@ -224,6 +259,7 @@ class DiscoverViewModel(private val repo: VideoRepository) : ViewModel() {
     private suspend fun fetch(asked: DiscoverState, page: Int): DiscoverPage = when (asked.tab) {
         DiscoverTab.TRENDING -> repo.trending(asked.kind, page)
         DiscoverTab.POPULAR -> repo.popular(asked.kind, asked.filters, page)
+        DiscoverTab.FOR_YOU -> error("For you is ranked on the device, never fetched")
     }
 
     fun loadOptions() {
@@ -246,10 +282,12 @@ fun DiscoverScreen(onOpen: (SearchHit) -> Unit, onMenu: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val options by vm.options.collectAsStateWithLifecycle()
     val marks by vm.marks.collectAsStateWithLifecycle()
+    val forYou by vm.forYou.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
     val popular = state.tab == DiscoverTab.POPULAR
+    val personal = state.tab == DiscoverTab.FOR_YOU
 
     // How far the list tabs are pushed out of view, 0 down to minus their height.
     var tabsHeight by remember { mutableIntStateOf(0) }
@@ -263,8 +301,8 @@ fun DiscoverScreen(onOpen: (SearchHit) -> Unit, onMenu: () -> Unit) {
         }
     }
     // A reload starts a new list at its top, where the tabs belong.
-    LaunchedEffect(state.loading) {
-        if (state.loading) tabsOffset = 0f
+    LaunchedEffect(state.loading, state.tab) {
+        if (state.loading || personal) tabsOffset = 0f
     }
 
     LaunchedEffect(message) {
@@ -292,6 +330,7 @@ fun DiscoverScreen(onOpen: (SearchHit) -> Unit, onMenu: () -> Unit) {
         Box(Modifier.fillMaxSize().padding(padding).clipToBounds().nestedScroll(tabsScroll)) {
             val tabsSpace = with(LocalDensity.current) { tabsHeight.toDp() }
             when {
+                personal -> ForYouGrid(forYou, marks, tabsSpace, onOpen)
                 state.loading -> CenteredLoading(Modifier.padding(top = tabsSpace))
                 state.error != null -> CenteredMessage(state.error!!, Modifier.padding(top = tabsSpace)) {
                     TextButton(onClick = vm::retry) { Text("Retry") }
@@ -338,7 +377,7 @@ fun DiscoverScreen(onOpen: (SearchHit) -> Unit, onMenu: () -> Unit) {
                     .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
             ) {
                 SegmentedChoice(
-                    listOf(DiscoverTab.TRENDING to "Trending", DiscoverTab.POPULAR to "Popular"),
+                    listOf(DiscoverTab.TRENDING to "Trending", DiscoverTab.POPULAR to "Popular", DiscoverTab.FOR_YOU to "For you"),
                     state.tab,
                     vm::setTab,
                 )
@@ -360,6 +399,51 @@ fun DiscoverScreen(onOpen: (SearchHit) -> Unit, onMenu: () -> Unit) {
         )
     }
 }
+
+/**
+ * The For you grid: the whole ranked list at once — it is local, so there is no page to load —
+ * each card saying which of the user's titles it comes from.
+ */
+@Composable
+private fun ForYouGrid(state: ForYouState, marks: LibraryMarks, tabsSpace: androidx.compose.ui.unit.Dp, onOpen: (SearchHit) -> Unit) {
+    when {
+        state.loading -> CenteredLoading(Modifier.padding(top = tabsSpace))
+        state.hits.isEmpty() -> CenteredMessage(
+            if (state.anySeeds) {
+                "Nothing new to suggest — everything your titles recommend is already in your library."
+            } else {
+                "Watch, rate or watchlist a few titles and suggestions will appear here."
+            },
+            Modifier.padding(top = tabsSpace),
+        )
+        else -> LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 150.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 5.dp, end = 5.dp, top = tabsSpace + 16.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            items(state.hits, key = { "${it.kind}-${it.tmdbId}" }) { hit ->
+                val because = state.because[hit.kind to hit.tmdbId].orEmpty()
+                TitleCard(
+                    hit,
+                    marks.of(hit.kind == MediaKind.MOVIE, hit.tmdbId),
+                    sub = because.take(1).map { "Like $it" },
+                ) { onOpen(hit) }
+            }
+        }
+    }
+}
+
+/** A ranked pick as the card's hit: a foreign title addressed by its TMDB id. */
+private fun ForYouPick.toHit() = SearchHit(
+    kind = if (movie) MediaKind.MOVIE else MediaKind.SHOW,
+    tmdbId = rec.tmdbId,
+    title = rec.title,
+    year = rec.date?.take(4)?.takeIf { it.length == 4 },
+    posterPath = rec.posterPath,
+    voteAverage = rec.voteAverage.takeIf { it > 0 },
+)
 
 /**
  * The filters: the kind for both lists, and under it the Popular list's own — Trending takes no

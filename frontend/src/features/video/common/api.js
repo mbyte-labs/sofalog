@@ -266,6 +266,40 @@ export function getDiscover({
 }
 
 /**
+ * One title of the "For you" list (D-046): a trending entry plus the titles
+ * of the user's own that recommended it, strongest first (one to three).
+ *
+ * @typedef {TrendingEntry & { because: string[] }} ForYouEntry
+ */
+
+/**
+ * One page of the "For you" list. `seeds` is how many of the user's titles
+ * the ranking started from — 0 means they have touched nothing yet.
+ *
+ * @typedef {Object} ForYouPage
+ * @property {ForYouEntry[]} entries
+ * @property {number} page
+ * @property {number} total_pages
+ * @property {number} seeds
+ */
+
+/**
+ * Titles the user's own movies and shows recommend, ranked on the server out
+ * of the recommendations stored with each tracked title (D-046). A local
+ * read: never a TMDB call, so it works with TMDB down.
+ *
+ * @param {{ type?: 'all' | 'movie' | 'show', page?: number }} params
+ * @returns {Promise<ForYouPage>}
+ */
+export function getForYou({ type, page } = {}) {
+  const qs = new URLSearchParams()
+  if (type) qs.set('type', type)
+  if (page != null && page > 1) qs.set('page', String(page))
+  const q = qs.toString()
+  return api.get(`/video/for-you${q ? `?${q}` : ''}`)
+}
+
+/**
  * The Discover filter panel's option lists, from TMDB and cached server-side
  * for the process. Genre ids are per kind — the movie and TV lists overlap
  * only partly — so a mixed list offers the union.

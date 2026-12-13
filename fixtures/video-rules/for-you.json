@@ -1,0 +1,546 @@
+{
+  "now": "2026-08-18T12:00:00Z",
+  "cases": [
+    {
+      "name": "ratings weigh, a dislike cancels, touched titles and a dropped show's picks are out",
+      "seeds": [
+        {
+          "kind": "movie",
+          "tmdb_id": 1,
+          "title": "Alpha",
+          "rating": 9,
+          "rated_at": "2026-08-18T12:00:00Z",
+          "in_history": true,
+          "last_watch": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 100,
+              "title": "Rec 100",
+              "vote": 7
+            },
+            {
+              "id": 101,
+              "title": "Rec 101",
+              "vote": 7
+            },
+            {
+              "id": 2,
+              "title": "Rec 2",
+              "vote": 7
+            }
+          ]
+        },
+        {
+          "kind": "movie",
+          "tmdb_id": 2,
+          "title": "Bravo",
+          "in_history": true,
+          "last_watch": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 101,
+              "title": "Rec 101",
+              "vote": 7
+            },
+            {
+              "id": 102,
+              "title": "Rec 102",
+              "vote": 7
+            }
+          ]
+        },
+        {
+          "kind": "movie",
+          "tmdb_id": 3,
+          "title": "Charlie",
+          "rating": 3,
+          "rated_at": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 102,
+              "title": "Rec 102",
+              "vote": 7
+            }
+          ]
+        },
+        {
+          "kind": "show",
+          "tmdb_id": 50,
+          "title": "Sierra",
+          "dropped": true,
+          "recommendations": [
+            {
+              "id": 500,
+              "title": "Rec 500",
+              "vote": 7
+            }
+          ]
+        },
+        {
+          "kind": "show",
+          "tmdb_id": 51,
+          "title": "Tango",
+          "watchlist_at": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 501,
+              "title": "Rec 501",
+              "vote": 7
+            },
+            {
+              "id": 50,
+              "title": "Rec 50",
+              "vote": 7
+            }
+          ]
+        }
+      ],
+      "want": [
+        {
+          "key": "movie:101",
+          "score": 2.95,
+          "because": [
+            "Alpha",
+            "Bravo"
+          ]
+        },
+        {
+          "key": "movie:100",
+          "score": 2,
+          "because": [
+            "Alpha"
+          ]
+        },
+        {
+          "key": "show:501",
+          "score": 0.5,
+          "because": [
+            "Tango"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "activity fades toward half over a year; no timestamp at all is half; ties go to TMDB's score",
+      "seeds": [
+        {
+          "kind": "movie",
+          "tmdb_id": 10,
+          "title": "Old",
+          "in_history": true,
+          "last_watch": "2025-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 200,
+              "title": "Rec 200",
+              "vote": 7
+            }
+          ]
+        },
+        {
+          "kind": "movie",
+          "tmdb_id": 11,
+          "title": "New",
+          "in_history": true,
+          "last_watch": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 201,
+              "title": "Rec 201",
+              "vote": 7
+            }
+          ]
+        },
+        {
+          "kind": "movie",
+          "tmdb_id": 12,
+          "title": "Undated",
+          "rating": 10,
+          "recommendations": [
+            {
+              "id": 202,
+              "title": "Rec 202",
+              "vote": 8
+            }
+          ]
+        }
+      ],
+      "want": [
+        {
+          "key": "movie:202",
+          "score": 1,
+          "because": [
+            "Undated"
+          ]
+        },
+        {
+          "key": "movie:201",
+          "score": 1,
+          "because": [
+            "New"
+          ]
+        },
+        {
+          "key": "movie:200",
+          "score": 0.75,
+          "because": [
+            "Old"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the weight table; a favorite lifts a low rating; movie before show, then TMDB id, on a full tie",
+      "seeds": [
+        {
+          "kind": "movie",
+          "tmdb_id": 20,
+          "title": "Fav low",
+          "rating": 2,
+          "rated_at": "2026-08-18T12:00:00Z",
+          "favorited_at": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 300,
+              "title": "Rec 300",
+              "vote": 7
+            }
+          ]
+        },
+        {
+          "kind": "movie",
+          "tmdb_id": 21,
+          "title": "Listed",
+          "watchlist_at": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 303,
+              "title": "Rec 303",
+              "vote": 7
+            }
+          ]
+        },
+        {
+          "kind": "show",
+          "tmdb_id": 22,
+          "title": "Fav show",
+          "favorited_at": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 300,
+              "title": "Rec 300",
+              "vote": 7
+            }
+          ]
+        },
+        {
+          "kind": "movie",
+          "tmdb_id": 23,
+          "title": "Five",
+          "rating": 5,
+          "rated_at": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 301,
+              "title": "Rec 301",
+              "vote": 7
+            }
+          ]
+        },
+        {
+          "kind": "movie",
+          "tmdb_id": 24,
+          "title": "Seven",
+          "rating": 7,
+          "rated_at": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 304,
+              "title": "Rec 304",
+              "vote": 7
+            }
+          ]
+        },
+        {
+          "kind": "movie",
+          "tmdb_id": 25,
+          "title": "Six",
+          "rating": 6,
+          "rated_at": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 305,
+              "title": "Rec 305",
+              "vote": 7
+            }
+          ]
+        }
+      ],
+      "want": [
+        {
+          "key": "movie:300",
+          "score": 2,
+          "because": [
+            "Fav low"
+          ]
+        },
+        {
+          "key": "show:300",
+          "score": 2,
+          "because": [
+            "Fav show"
+          ]
+        },
+        {
+          "key": "movie:304",
+          "score": 1.5,
+          "because": [
+            "Seven"
+          ]
+        },
+        {
+          "key": "movie:305",
+          "score": 1,
+          "because": [
+            "Six"
+          ]
+        },
+        {
+          "key": "movie:301",
+          "score": 0.5,
+          "because": [
+            "Five"
+          ]
+        },
+        {
+          "key": "movie:303",
+          "score": 0.5,
+          "because": [
+            "Listed"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "position scales; a repeated id counts once; id 0 and an untitled entry are skipped",
+      "seeds": [
+        {
+          "kind": "movie",
+          "tmdb_id": 30,
+          "title": "Lister",
+          "in_history": true,
+          "last_watch": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 400,
+              "title": "Rec 400",
+              "vote": 7
+            },
+            {
+              "id": 400,
+              "title": "Rec 400",
+              "vote": 7
+            },
+            {
+              "id": 401,
+              "title": "Rec 401",
+              "vote": 7
+            },
+            {
+              "id": 0,
+              "title": "Rec 0",
+              "vote": 7
+            },
+            {
+              "id": 402,
+              "title": "",
+              "vote": 7
+            }
+          ]
+        }
+      ],
+      "want": [
+        {
+          "key": "movie:400",
+          "score": 1,
+          "because": [
+            "Lister"
+          ]
+        },
+        {
+          "key": "movie:401",
+          "score": 0.95,
+          "because": [
+            "Lister"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "because names three, strongest first, title breaking a tie",
+      "seeds": [
+        {
+          "kind": "movie",
+          "tmdb_id": 41,
+          "title": "Delta",
+          "in_history": true,
+          "last_watch": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 500,
+              "title": "Rec 500",
+              "vote": 7
+            }
+          ]
+        },
+        {
+          "kind": "movie",
+          "tmdb_id": 42,
+          "title": "Echo",
+          "in_history": true,
+          "last_watch": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 41,
+              "title": "Delta",
+              "vote": 7
+            },
+            {
+              "id": 500,
+              "title": "Rec 500",
+              "vote": 7
+            }
+          ]
+        },
+        {
+          "kind": "movie",
+          "tmdb_id": 43,
+          "title": "Foxtrot",
+          "in_history": true,
+          "last_watch": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 41,
+              "title": "Delta",
+              "vote": 7
+            },
+            {
+              "id": 500,
+              "title": "Rec 500",
+              "vote": 7
+            }
+          ]
+        },
+        {
+          "kind": "movie",
+          "tmdb_id": 44,
+          "title": "Golf",
+          "in_history": true,
+          "last_watch": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 41,
+              "title": "Delta",
+              "vote": 7
+            },
+            {
+              "id": 42,
+              "title": "Echo",
+              "vote": 7
+            },
+            {
+              "id": 43,
+              "title": "Foxtrot",
+              "vote": 7
+            },
+            {
+              "id": 500,
+              "title": "Rec 500",
+              "vote": 7
+            }
+          ]
+        }
+      ],
+      "want": [
+        {
+          "key": "movie:500",
+          "score": 3.875,
+          "because": [
+            "Delta",
+            "Echo",
+            "Foxtrot"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a dislike lowers a score but never names it; a rating beats a drop",
+      "seeds": [
+        {
+          "kind": "movie",
+          "tmdb_id": 60,
+          "title": "Loved",
+          "rating": 10,
+          "rated_at": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 600,
+              "title": "Rec 600",
+              "vote": 7
+            }
+          ]
+        },
+        {
+          "kind": "movie",
+          "tmdb_id": 61,
+          "title": "Hated",
+          "rating": 1,
+          "rated_at": "2026-08-18T12:00:00Z",
+          "recommendations": [
+            {
+              "id": 600,
+              "title": "Rec 600",
+              "vote": 7
+            }
+          ]
+        },
+        {
+          "kind": "show",
+          "tmdb_id": 62,
+          "title": "Rated drop",
+          "rating": 8,
+          "rated_at": "2026-08-18T12:00:00Z",
+          "dropped": true,
+          "recommendations": [
+            {
+              "id": 601,
+              "title": "Rec 601",
+              "vote": 7
+            }
+          ]
+        }
+      ],
+      "want": [
+        {
+          "key": "show:601",
+          "score": 1.5,
+          "because": [
+            "Rated drop"
+          ]
+        },
+        {
+          "key": "movie:600",
+          "score": 1,
+          "because": [
+            "Loved"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nothing touched, nothing suggested",
+      "seeds": [],
+      "want": []
+    }
+  ]
+}

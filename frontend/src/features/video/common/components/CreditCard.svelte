@@ -10,7 +10,8 @@
   // finished wears its watched tab in yellow. A held title none of them is true of
   // (only rated, say) wears none. The kind chip sits bottom-left, where the
   // Android card keeps it, because a combined list holds movies and shows
-  // side by side. `character` and `episodes` are the person page's alone.
+  // side by side. `character` and `episodes` are the person page's alone;
+  // `because` is the For you list's (D-046).
 
   import { route } from '@mateothegreat/svelte5-router'
   import { GRID_POSTER_SIZES, assetUrl, posterSrcset } from '../../../../lib/images.js'
@@ -18,7 +19,8 @@
 
   /**
    * @type {{
-   *   credit: import('../api.js').PersonCredit | import('../api.js').TrendingEntry,
+   *   credit: import('../api.js').PersonCredit | import('../api.js').TrendingEntry
+   *     | import('../api.js').ForYouEntry,
    * }}
    */
   let { credit } = $props()
@@ -33,6 +35,8 @@
         : `/video/${page}?tmdb_id=${credit.tmdb_id}`
     const character = 'character' in credit ? credit.character : null
     const episodes = 'episodes' in credit ? credit.episodes : null
+    // "For you" (D-046) names the user's own titles that put this one there.
+    const because = 'because' in credit && credit.because.length > 0 ? credit.because : null
     const sub = [credit.year, character].filter(Boolean).join(' · ')
     // The Android card's tabs, in its order. Its "watched" is the looser one:
     // a movie with any watch, a show with any episode watched — unless the
@@ -59,6 +63,7 @@
       marks,
       sub,
       episodes,
+      because,
       kind: credit.media_type === 'movie' ? 'Movie' : 'Show',
       tooltip: credit.year ? `${credit.title} (${credit.year})` : credit.title,
     }
@@ -125,6 +130,11 @@
       {/if}
       {#if view.episodes != null}
         <p class="sub episodes">{episodesLabel(view.episodes)}</p>
+      {/if}
+      {#if view.because}
+        <p class="sub" title="Recommended by {view.because.join(', ')}">
+          Like {view.because[0]}
+        </p>
       {/if}
     </div>
   </a>
