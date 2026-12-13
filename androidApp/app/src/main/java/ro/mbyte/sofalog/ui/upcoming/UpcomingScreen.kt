@@ -129,7 +129,7 @@ fun UpcomingScreen(
 
     BoxWithConstraints {
         val wide = maxWidth >= 840.dp
-        val side: Dp = if (wide) 32.dp else 16.dp
+        val side: Dp = if (wide) 32.dp else 5.dp
         Scaffold(
             topBar = {
                 TopAppBar(

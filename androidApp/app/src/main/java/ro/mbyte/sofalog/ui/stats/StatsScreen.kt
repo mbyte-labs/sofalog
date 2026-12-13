@@ -218,7 +218,7 @@ private fun StatsContent(
     BoxWithConstraints(modifier) {
         val layout = Layout(maxWidth)
         // The gutter of the detail pages, growing so the content never runs wider than it reads well.
-        val side = max(if (layout.wide) 32.dp else 16.dp, (maxWidth - 1100.dp) / 2)
+        val side = max(if (layout.wide) 32.dp else 5.dp, (maxWidth - 1100.dp) / 2)
         val today = remember(stats.today) { LocalDate.parse(stats.today) }
         val isYear = stats.period != STATS_PERIOD_ALL
         val periodLabel = if (isYear) stats.period else "All time"

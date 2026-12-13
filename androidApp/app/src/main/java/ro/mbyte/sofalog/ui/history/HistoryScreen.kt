@@ -307,7 +307,7 @@ private fun artTitle(entry: HistoryItem): String = when (entry) {
 @Composable
 private fun Filters(query: HistoryQuery, onType: (HistoryType) -> Unit, onNewestFirst: (Boolean) -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val types = listOf(
@@ -352,7 +352,7 @@ private fun HistoryGrid(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 150.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {

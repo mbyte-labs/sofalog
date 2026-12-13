@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbLinkStatus
@@ -30,7 +31,8 @@ import ro.mbyte.sofalog.ui.details.parts.DetailIcons
 
 /**
  * The frame every settings page shares: the menu bar over one scrolling column, kept to a readable
- * width and centred so a tablet does not stretch the rows edge to edge.
+ * width and centred so a tablet does not stretch the rows edge to edge. [side] is the gap to the
+ * screen's edges, which only a phone ever reaches.
  */
 @Composable
 fun SettingsPage(
@@ -38,12 +40,13 @@ fun SettingsPage(
     onMenu: () -> Unit,
     message: String? = null,
     onMessageShown: () -> Unit = {},
+    side: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     DetailScaffold(title, onMenu, message, onMessageShown) { modifier ->
         Box(modifier.verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(16.dp),
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = side, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = content,
             )

@@ -84,7 +84,8 @@ fun ListsScreen(onMenu: () -> Unit, onOpen: (ListKey) -> Unit) {
     val repo = repository()
     val vm: ListsViewModel = viewModel(factory = viewModelFactory { initializer { ListsViewModel(repo) } })
     val lists by vm.lists.collectAsStateWithLifecycle()
-    SettingsPage("Lists", onMenu) {
+    // The narrow edges of the other browsing pages, not the settings pages' 16dp.
+    SettingsPage("Lists", onMenu, side = 5.dp) {
         val current = lists
         if (current == null) {
             Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
