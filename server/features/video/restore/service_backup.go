@@ -91,14 +91,20 @@ func (s *Service) BackupImportStatus(userID int64) (RestoreJob, error) {
 // RunTicketBoxRestore's contract, and its loop. Synchronous so a test can
 // drive it without the runner.
 func (s *Service) RunBackupImport(ctx context.Context, userID int64, plan restorePlan, job *restoreJob) {
-	s.runPlan(ctx, userID, plan, job, groupWriters{
+	s.runPlan(ctx, userID, plan, job, s.exactWriters(userID, job))
+}
+
+// exactWriters are the writers of a file whose groups state a title's whole
+// state: the app's backup, and a Trakt export (D-045).
+func (s *Service) exactWriters(userID int64, job *restoreJob) groupWriters {
+	return groupWriters{
 		movie: func(ctx context.Context, movie common.MovieRow, g *movieGroup) error {
 			return s.importMovieGroup(ctx, userID, movie, g, job)
 		},
 		show: func(ctx context.Context, show common.ShowRow, materialised bool, g *showGroup, breaker *common.ProviderBreaker) error {
 			return s.importShowGroup(ctx, userID, show, materialised, g, job, breaker)
 		},
-	})
+	}
 }
 
 // importCounts is what one group's transaction did, added to the report only
@@ -125,10 +131,19 @@ func (c importCounts) report(job *restoreJob) {
 }
 
 // watchKey is what makes two watches the same watch to the diff: the target
-// and the instant. The file knows nothing else about one.
+// and the instant.
 type watchKey struct {
 	targetID int64
 	at       string
+}
+
+// wantedWatch is one watch the file has. watchType is the provenance label a
+// row gets when the diff has to INSERT it — `watch` for the app's backup, which
+// carries none, Trakt's own action for a Trakt export — and is never compared:
+// a stored row at that instant is the same watch whatever its label.
+type wantedWatch struct {
+	watchKey
+	watchType string
 }
 
 // applyWatches brings a title's log to the file's, as a multiset: a stored row
@@ -136,10 +151,10 @@ type watchKey struct {
 // History page's removal addresses, and its watch_type, which the file cannot
 // carry — a surplus row is deleted, and a missing one inserted. Reports
 // whether the log changed, which is the recompute's cue.
-func applyWatches(ctx context.Context, tx db.Tx, userID int64, targetType string, have []watchRow, want []watchKey, c *importCounts) (bool, error) {
+func applyWatches(ctx context.Context, tx db.Tx, userID int64, targetType string, have []watchRow, want []wantedWatch, c *importCounts) (bool, error) {
 	need := make(map[watchKey]int, len(want))
 	for _, w := range want {
-		need[w]++
+		need[w.watchKey]++
 	}
 	changed := false
 	for _, row := range have {
@@ -155,11 +170,11 @@ func applyWatches(ctx context.Context, tx db.Tx, userID int64, targetType string
 		changed = true
 	}
 	for _, w := range want {
-		if need[w] == 0 {
+		if need[w.watchKey] == 0 {
 			continue
 		}
-		need[w]--
-		if err := common.InsertWatch(ctx, tx, userID, targetType, w.targetID, w.at, backupWatchType); err != nil {
+		need[w.watchKey]--
+		if err := common.InsertWatch(ctx, tx, userID, targetType, w.targetID, w.at, w.watchType); err != nil {
 			return false, err
 		}
 		c.historyInserted++
@@ -314,9 +329,9 @@ func (s *Service) applyCopies(ctx context.Context, tx db.Tx, userID int64, targe
 func (s *Service) importMovieGroup(ctx context.Context, userID int64, movie common.MovieRow, g *movieGroup, job *restoreJob) error {
 	now := s.Now().UTC().Format(time.RFC3339)
 
-	want := make([]watchKey, 0, len(g.watches))
+	want := make([]wantedWatch, 0, len(g.watches))
 	for _, w := range g.watches {
-		want = append(want, watchKey{movie.ID, w.at})
+		want = append(want, wantedWatch{watchKey{movie.ID, w.at}, w.watchType})
 	}
 	copies := make([]copyRow, 0, len(g.copies))
 	for _, cp := range g.copies {
@@ -343,12 +358,14 @@ func (s *Service) importMovieGroup(ctx context.Context, userID int64, movie comm
 		if err := applyLists(ctx, tx, userID, "movie", movie.ID, g.watchlistAt, g.favoriteAt, now, &c); err != nil {
 			return err
 		}
-		held, err := movieCopyRows(ctx, tx, userID, movie.ID)
-		if err != nil {
-			return err
-		}
-		if err := s.applyCopies(ctx, tx, userID, "movie", held, copies, &c); err != nil {
-			return err
+		if !g.keepCopies {
+			held, err := movieCopyRows(ctx, tx, userID, movie.ID)
+			if err != nil {
+				return err
+			}
+			if err := s.applyCopies(ctx, tx, userID, "movie", held, copies, &c); err != nil {
+				return err
+			}
 		}
 		if logChanged {
 			return common.RecomputeMovieStatus(ctx, tx, userID, movie.ID, now)
@@ -368,7 +385,7 @@ func (s *Service) importMovieGroup(ctx context.Context, userID int64, movie comm
 // resolvedShow is a show group with every part addressed by local id, and the
 // entries that found none.
 type resolvedShow struct {
-	watches []watchKey
+	watches []wantedWatch
 	// ratings is keyed by episode id; rated keeps the file's order, so the
 	// writes are the same writes on every run.
 	ratings map[int64]plannedRating
@@ -515,7 +532,7 @@ func (s *Service) resolveShowGroup(ctx context.Context, show common.ShowRow, mat
 			out.skips = append(out.skips, unplaced(restoreKindHistory, w.season, w.episode, w.at))
 			continue
 		}
-		out.watches = append(out.watches, watchKey{id, w.at})
+		out.watches = append(out.watches, wantedWatch{watchKey{id, w.at}, w.watchType})
 	}
 	for _, r := range g.episodeRatings {
 		id, ok := resolver.resolve(r.tmdbID, r.season, r.episode)
@@ -613,12 +630,14 @@ func (s *Service) importShowGroup(ctx context.Context, userID int64, show common
 		if err := applyLists(ctx, tx, userID, "show", show.ID, g.watchlistAt, g.favoriteAt, now, &c); err != nil {
 			return err
 		}
-		held, err := showSeasonCopyRows(ctx, tx, userID, show.ID)
-		if err != nil {
-			return err
-		}
-		if err := s.applyCopies(ctx, tx, userID, "season", held, res.copies, &c); err != nil {
-			return err
+		if !g.keepCopies {
+			held, err := showSeasonCopyRows(ctx, tx, userID, show.ID)
+			if err != nil {
+				return err
+			}
+			if err := s.applyCopies(ctx, tx, userID, "season", held, res.copies, &c); err != nil {
+				return err
+			}
 		}
 
 		released := false

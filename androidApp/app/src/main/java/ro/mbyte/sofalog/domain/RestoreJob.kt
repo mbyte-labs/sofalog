@@ -106,6 +106,8 @@ private val SKIP_LABELS = mapOf(
     SKIP_SEASON_NOT_FOUND to "Season not in TMDB's listing",
     SKIP_NOT_LISTED_YET to "Not in TMDB's listing yet",
     SKIP_COPY_KIND_MANAGED to "Jellyfin copies come from the server's scan",
+    SKIP_DROPPED_TARGET to "Only a whole show can be dropped",
+    SKIP_DROPPED_NOT_STARTED to "Hidden show with no watches",
 )
 
 fun skipReasonLabel(reason: String): String = SKIP_LABELS[reason] ?: reason.replace('_', ' ')
@@ -114,12 +116,12 @@ private const val RERUN = "Run the import again later — it replaces rather tha
 
 private val SKIP_EXPLANATIONS = mapOf(
     SKIP_MISSING_TMDB_ID to
-        "Ticket Box didn't know this item's TMDB id when it exported, so there is nothing to look it up by.",
+        "The file gives no TMDB id for this item, so there is nothing to look it up by. The app it came from writes one only when it knows it.",
     SKIP_UNKNOWN_TYPE to "The file names a kind of item sofalog doesn't track.",
     SKIP_MISSING_POSITION to "Episodes are matched by season and episode number, and the file left one out.",
     SKIP_INVALID_TIMESTAMP to "The date isn't in a format sofalog can read.",
     SKIP_FUTURE_TIMESTAMP to
-        "A viewing cannot be in the future — check the clock of the device Ticket Box ran on.",
+        "A viewing cannot be in the future — check the clock of the device the file was made on.",
     SKIP_INVALID_WATCH_TYPE to "Only watch, check-in and scrobble are known.",
     SKIP_RATING_OUT_OF_RANGE to "Ratings are whole numbers from 1 to 10.",
     SKIP_SEASON_RATING to "Rate the season's episodes, or the show, instead.",
@@ -137,6 +139,10 @@ private val SKIP_EXPLANATIONS = mapOf(
         "It aired in the last day and TMDB hasn't given the server its listing yet. $RERUN",
     SKIP_COPY_KIND_MANAGED to
         "The server's Jellyfin scan decides which titles are in Jellyfin, so a copy set by hand is left out.",
+    SKIP_DROPPED_TARGET to
+        "Trakt hid one season from your progress. sofalog drops a show as a whole, so nothing changed for it.",
+    SKIP_DROPPED_NOT_STARTED to
+        "Trakt hid this show from your progress, but the export has no watch for it — and only a show you have started can be dropped.",
 )
 
 /** The likely cause of a skip as a sentence, or null when the label says it all. */

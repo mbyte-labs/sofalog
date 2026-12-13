@@ -766,13 +766,14 @@ class ServerSyncService(
      * Restores a file on the server while linked (D-040): the server is the copy of record, and a
      * restore on the phone would be undone by the next snapshot. [file] is the picked file's bytes,
      * posted unchanged to [kind]'s importer, so the server's checks read exactly what the phone
-     * previewed. The outcome is published on [serverRestore].
+     * previewed. The outcome is published on [serverRestore]. [overwrite] is a Trakt export's
+     * "replace my whole library" (D-045): the server deletes its library before it imports.
      */
-    fun restoreOnServer(kind: ServerRestoreKind, file: ByteArray) {
+    fun restoreOnServer(kind: ServerRestoreKind, file: ByteArray, overwrite: Boolean = false) {
         scope.launch {
             if (!restoreBusy.compareAndSet(false, true)) return@launch
             try {
-                if (lock.withLock { sendRestore(kind, file) }) startRestorePolling()
+                if (lock.withLock { sendRestore(kind, file, overwrite) }) startRestorePolling()
             } finally {
                 restoreBusy.set(false)
             }
@@ -785,7 +786,7 @@ class ServerSyncService(
      * command the push leaves queued (one the server does not know yet, or answered retry) goes
      * after the import, as it would have anyway. Returns whether there is a job to poll.
      */
-    private suspend fun sendRestore(kind: ServerRestoreKind, file: ByteArray): Boolean {
+    private suspend fun sendRestore(kind: ServerRestoreKind, file: ByteArray, overwrite: Boolean): Boolean {
         val link = store.read()
         val address = link.address ?: return false
         val token = link.token ?: return false
@@ -830,12 +831,18 @@ class ServerSyncService(
         outbox.setRestore(encodePendingServerRestore(pending))
         _restore.update { it.copy(sent = true) }
         val job = try {
-            withContext(NonCancellable) { client.startImport(address, token, kind, file) }
+            withContext(NonCancellable) { client.startImport(address, token, kind, file, overwrite) }
         } catch (e: ServerException) {
             // No answer: the file may have arrived all the same. The poll asks the server.
             if (e.reason == ServerException.Reason.UNREACHABLE) return true
             outbox.clearRestore()
-            restoreFailed(kind, restoreErrorMessage(e.reason))
+            // A server from before the Trakt restore has no such route, and says so as a refusal.
+            val message = if (kind == ServerRestoreKind.TRAKT && e.reason == ServerException.Reason.REFUSED) {
+                "The server did not take the export. Is it up to date?"
+            } else {
+                restoreErrorMessage(e.reason)
+            }
+            restoreFailed(kind, message)
             return false
         }
         outbox.setRestore(encodePendingServerRestore(pending.copy(accepted = true)))

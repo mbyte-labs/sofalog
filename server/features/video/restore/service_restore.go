@@ -74,7 +74,7 @@ type TicketBoxFavoriteEntry struct {
 // RestoreJob is one user's restore: its state, how far along it is, and what
 // it has done so far. The report is partial while running and final after.
 type RestoreJob struct {
-	Kind       string          `json:"kind"`  // ticket_box | sofalog_backup
+	Kind       string          `json:"kind"`  // ticket_box | sofalog_backup | trakt
 	State      string          `json:"state"` // running | done | failed
 	StartedAt  string          `json:"started_at"`
 	FinishedAt *string         `json:"finished_at"`
@@ -251,6 +251,11 @@ const (
 )
 
 const (
+	// A Trakt account export, the zip Trakt hands its user (D-045).
+	restoreKindTrakt = "trakt"
+)
+
+const (
 	restoreGroupMovie = "movie"
 )
 
@@ -373,6 +378,10 @@ type plannedSeasonCopy struct {
 // copies, seasonCopies and droppedAt are the app's own backup's (D-040); a
 // Ticket Box file never fills them. title is the file's own label for the
 // group, carried only so a skip can be named before the catalog is.
+//
+// keepCopies is a Trakt export's (D-045): its groups state a title's whole
+// state EXCEPT the owned copies, which the export does not carry, so the exact
+// writers leave the title's copies as they are.
 type movieGroup struct {
 	tmdbID      int64
 	title       *string
@@ -381,6 +390,7 @@ type movieGroup struct {
 	watchlistAt *string
 	favoriteAt  *string
 	copies      []plannedCopy
+	keepCopies  bool
 }
 
 type showGroup struct {
@@ -393,6 +403,7 @@ type showGroup struct {
 	favoriteAt     *string
 	seasonCopies   []plannedSeasonCopy
 	droppedAt      *string
+	keepCopies     bool
 }
 
 type restorePlan struct {
@@ -853,7 +864,7 @@ func (j *restoreJob) Snapshot() RestoreJob {
 }
 
 // restoreKinds is every kind of job the runner keeps, for the cross-kind check.
-var restoreKinds = []string{restoreKindTicketBox, restoreKindSofalogBackup}
+var restoreKinds = []string{restoreKindTicketBox, restoreKindSofalogBackup, restoreKindTrakt}
 
 // start registers a job for the user, refusing while one of ANY kind is still
 // running. A finished job of the same kind is replaced: the report is the

@@ -10,7 +10,7 @@ the id with every season it stores, and a row written before the column existed 
 its season is next refreshed (the startup pass that filled such rows was removed — nothing was
 released without the column; `0003`'s own comment still names it, because an applied migration
 is never edited). The snapshot emits it and the command batch
-resolves by it; the two file imports still resolve through the stored season documents
+resolves by it; the file imports still resolve through the stored season documents
 (`episodeResolver`). **Phase 2's second
 piece is built too: API tokens** (`server/auth/*_tokens.go`, the baseline's `api_tokens` table —
 no migration). `POST` / `GET /auth/tokens` and `DELETE /auth/tokens/{id}` mint, list and revoke

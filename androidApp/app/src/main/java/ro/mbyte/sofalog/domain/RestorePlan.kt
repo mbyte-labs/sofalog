@@ -35,12 +35,13 @@ const val RESTORE_RATING = "rating"
 const val RESTORE_WATCHLIST = "watchlist"
 const val RESTORE_FAVORITE = "favorite"
 
-// The app's own backup carries three more kinds of entry than a Ticket Box file does.
+// The app's own backup carries three more kinds of entry than a Ticket Box file does; a Trakt
+// export's hidden show is a "dropped" one too.
 const val RESTORE_COPY = "copy"
 const val RESTORE_DROPPED = "dropped"
 const val RESTORE_TITLE = "title"
 
-private val WATCH_TYPES = setOf("watch", "checkin", "scrobble")
+internal val WATCH_TYPES = setOf("watch", "checkin", "scrobble")
 
 /** One entry of the file that was not imported, and why. */
 data class RestoreSkip(
@@ -68,9 +69,13 @@ data class PlannedCopy(val kind: String, val at: String)
 data class PlannedSeasonCopy(val season: Int, val kind: String, val at: String)
 
 /**
- * [exact] is the app's own backup: the group states the title's WHOLE state, so the write replaces
- * everything the device holds for it — what the group lacks is removed. Without it (a Ticket Box
- * file) only the watches are replaced, and only when the group has some.
+ * [exact] is the app's own backup, and a Trakt export: the group states the title's WHOLE state,
+ * so the write replaces everything the device holds for it — what the group lacks is removed.
+ * Without it (a Ticket Box file) only the watches are replaced, and only when the group has some.
+ *
+ * [keepCopies] is the one thing an exact group may not state: a Trakt export carries no owned
+ * copies, so the title's are left as they are instead of being removed. [title] is the file's own
+ * name for the title, which names a skip when the catalog cannot — a title TMDB does not know.
  */
 data class MovieGroup(
     val tmdbId: Long,
@@ -80,17 +85,19 @@ data class MovieGroup(
     val favoriteAt: String?,
     val copies: List<PlannedCopy> = emptyList(),
     val exact: Boolean = false,
+    val keepCopies: Boolean = false,
+    val title: String? = null,
 ) {
     /** How many entries of the file the group carries. */
     val entries: Int get() = skips("").size
 
     /** A whole-group refusal as one skip per entry, so the counts stay exact. */
     fun skips(reason: String): List<RestoreSkip> = buildList {
-        repeat(watches.size) { add(RestoreSkip(RESTORE_HISTORY, "movie", tmdbId, null, null, null, reason)) }
-        if (rating != null) add(RestoreSkip(RESTORE_RATING, "movie", tmdbId, null, null, null, reason))
-        if (watchlistAt != null) add(RestoreSkip(RESTORE_WATCHLIST, "movie", tmdbId, null, null, null, reason))
-        if (favoriteAt != null) add(RestoreSkip(RESTORE_FAVORITE, "movie", tmdbId, null, null, null, reason))
-        repeat(copies.size) { add(RestoreSkip(RESTORE_COPY, "movie", tmdbId, null, null, null, reason)) }
+        repeat(watches.size) { add(RestoreSkip(RESTORE_HISTORY, "movie", tmdbId, null, null, null, reason, title)) }
+        if (rating != null) add(RestoreSkip(RESTORE_RATING, "movie", tmdbId, null, null, null, reason, title))
+        if (watchlistAt != null) add(RestoreSkip(RESTORE_WATCHLIST, "movie", tmdbId, null, null, null, reason, title))
+        if (favoriteAt != null) add(RestoreSkip(RESTORE_FAVORITE, "movie", tmdbId, null, null, null, reason, title))
+        repeat(copies.size) { add(RestoreSkip(RESTORE_COPY, "movie", tmdbId, null, null, null, reason, title)) }
     }
 }
 
@@ -105,17 +112,20 @@ data class ShowGroup(
     /** When the show was dropped; read only in an [exact] group. */
     val droppedAt: String? = null,
     val exact: Boolean = false,
+    /** See [MovieGroup.keepCopies] and [MovieGroup.title]. */
+    val keepCopies: Boolean = false,
+    val title: String? = null,
 ) {
     val entries: Int get() = skips("").size
 
     fun skips(reason: String): List<RestoreSkip> = buildList {
-        watches.forEach { add(RestoreSkip(RESTORE_HISTORY, "episode", null, tmdbId, it.season, it.episode, reason)) }
-        if (showRating != null) add(RestoreSkip(RESTORE_RATING, "show", tmdbId, null, null, null, reason))
-        episodeRatings.forEach { add(RestoreSkip(RESTORE_RATING, "episode", null, tmdbId, it.season, it.episode, reason)) }
-        if (watchlistAt != null) add(RestoreSkip(RESTORE_WATCHLIST, "show", tmdbId, null, null, null, reason))
-        if (favoriteAt != null) add(RestoreSkip(RESTORE_FAVORITE, "show", tmdbId, null, null, null, reason))
-        seasonCopies.forEach { add(RestoreSkip(RESTORE_COPY, "season", null, tmdbId, it.season, null, reason)) }
-        if (droppedAt != null) add(RestoreSkip(RESTORE_DROPPED, "show", tmdbId, null, null, null, reason))
+        watches.forEach { add(RestoreSkip(RESTORE_HISTORY, "episode", null, tmdbId, it.season, it.episode, reason, title)) }
+        if (showRating != null) add(RestoreSkip(RESTORE_RATING, "show", tmdbId, null, null, null, reason, title))
+        episodeRatings.forEach { add(RestoreSkip(RESTORE_RATING, "episode", null, tmdbId, it.season, it.episode, reason, title)) }
+        if (watchlistAt != null) add(RestoreSkip(RESTORE_WATCHLIST, "show", tmdbId, null, null, null, reason, title))
+        if (favoriteAt != null) add(RestoreSkip(RESTORE_FAVORITE, "show", tmdbId, null, null, null, reason, title))
+        seasonCopies.forEach { add(RestoreSkip(RESTORE_COPY, "season", null, tmdbId, it.season, null, reason, title)) }
+        if (droppedAt != null) add(RestoreSkip(RESTORE_DROPPED, "show", tmdbId, null, null, null, reason, title))
     }
 }
 

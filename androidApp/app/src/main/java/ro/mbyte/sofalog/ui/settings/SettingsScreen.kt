@@ -91,7 +91,7 @@ fun SettingsScreen(
         ActionCard(
             DetailIcons.Box,
             "Backup & Restore",
-            "Restore your library from a Ticket Box or sofalog backup, or create a backup of what is on this device.",
+            "Restore your library from a sofalog backup, a Ticket Box backup or a Trakt export, or create a backup of what is on this device.",
             onRestore,
         )
         ActionCard(

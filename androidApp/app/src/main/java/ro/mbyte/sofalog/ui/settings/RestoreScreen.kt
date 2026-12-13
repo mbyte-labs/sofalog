@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -23,10 +24,13 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,6 +38,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -74,6 +81,7 @@ import ro.mbyte.sofalog.domain.skipReasonExplanation
 import ro.mbyte.sofalog.domain.skipReasonLabel
 import ro.mbyte.sofalog.domain.skipTarget
 import ro.mbyte.sofalog.ui.common.ActionCard
+import ro.mbyte.sofalog.ui.common.AppLogo
 import ro.mbyte.sofalog.ui.common.ConfirmDialog
 import ro.mbyte.sofalog.ui.common.GitHubMark
 import ro.mbyte.sofalog.ui.common.formatInstant
@@ -85,13 +93,20 @@ import ro.mbyte.sofalog.ui.details.DetailScaffold
 import ro.mbyte.sofalog.ui.details.parts.DetailIcons
 
 private const val TICKET_BOX_URL = "https://github.com/mbyte-labs/ticket-box"
+private const val TRAKT_DATA_URL = "https://trakt.tv/settings/data"
+
+/** Providers often mislabel a .json file, so the picker is not narrowed to one type. */
+private val JSON_FILE_TYPES = arrayOf("application/json", "text/plain", "application/octet-stream")
+
+/** A zip goes by several names too. */
+private val ZIP_FILE_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/x-zip", "application/octet-stream")
 
 /**
  * Backup & Restore: which backup to restore from, and the way to create one. The app's own backup
  * file (D-040) is what makes a phone that holds the only copy of a library safe to lose.
  */
 @Composable
-fun RestoreScreen(onMenu: () -> Unit, onTicketBox: () -> Unit, onSofalog: () -> Unit, onBackup: () -> Unit) {
+fun RestoreScreen(onMenu: () -> Unit, onTicketBox: () -> Unit, onSofalog: () -> Unit, onTrakt: () -> Unit, onBackup: () -> Unit) {
     val linked = serverLink().status.collectAsStateWithLifecycle().value.linked
     SettingsPage("Backup & Restore", onMenu) {
         SettingsSectionTitle("Create backup")
@@ -114,35 +129,50 @@ fun RestoreScreen(onMenu: () -> Unit, onTicketBox: () -> Unit, onSofalog: () -> 
             "Bring your watch history, ratings, watchlist and favorites back from a file. Pick the app the " +
                 "backup came from.",
         )
-        // Each card wears its source app's own mark, as the web chooser does, in the usual icon disc.
+        // Each card wears its source app's own logo, bare, in the space the usual icon disc takes.
         ActionCard(
             "Sofalog restore",
             "A backup created by this app: watch history, ratings, watchlist, favorites, dropped shows and your copies.",
             onSofalog,
         ) {
-            MarkDisc(R.drawable.sofalog_mark, 34.dp)
+            SofalogMark()
         }
         ActionCard(
             "Ticket Box restore",
             "A backup exported from the Ticket Box app: watch history, ratings, watchlist and favorites.",
             onTicketBox,
         ) {
-            MarkDisc(R.drawable.ticket_box, 28.dp)
+            Mark(R.drawable.ticket_box, 46.dp)
+        }
+        // Trakt's own mark here, where the web chooser shows a plain archive glyph.
+        ActionCard(
+            "Trakt restore",
+            "The zip file Trakt's own data export gives you: watch history, ratings, watchlist, favorites and " +
+                "hidden shows. Shows the steps, then asks how to restore.",
+            onTrakt,
+        ) {
+            Mark(R.drawable.trakt_logo, 36.dp)
         }
     }
 }
 
 /**
- * ActionCard's own icon disc, holding an app's mark in its own colours instead of a tinted glyph.
- * The size is per mark: each drawable carries a different amount of empty space around its shape.
+ * Another app's logo in its own colours, standing bare in the space ActionCard's icon disc takes,
+ * so the cards' text still lines up. The size is per mark, and may be more than that space: each
+ * drawable carries a different amount of empty room around its shape.
  */
 @Composable
-private fun MarkDisc(@DrawableRes mark: Int, markSize: Dp, size: Dp = 40.dp) {
-    Box(
-        Modifier.size(size).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(painterResource(mark), contentDescription = null, modifier = Modifier.size(markSize))
+private fun Mark(@DrawableRes mark: Int, markSize: Dp, size: Dp = 40.dp) {
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Image(painterResource(mark), contentDescription = null, modifier = Modifier.requiredSize(markSize))
+    }
+}
+
+/** The app's own logo in the same space, its tile the size of Trakt's so the two read as a pair. */
+@Composable
+private fun SofalogMark(size: Dp = 40.dp) {
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        AppLogo(size = size * 0.9f, corner = size * 0.22f)
     }
 }
 
@@ -162,9 +192,9 @@ fun TicketBoxRestoreScreen(
     val uri = LocalUriHandler.current
     RestoreFlow(
         source = RestoreSource.TICKET_BOX,
-        title = "Restore a Ticket Box dump",
+        title = "Restore a Ticket Box backup",
         chooseLabel = "Choose a Ticket Box export…",
-        confirmText = { onServer ->
+        confirmText = { onServer, _ ->
             if (onServer) "Replace matching history on your server with this file?" else "Replace matching history with this file?"
         },
         onMenu = onMenu,
@@ -204,7 +234,7 @@ fun SofalogRestoreScreen(
         source = RestoreSource.SOFALOG,
         title = "Restore a sofalog backup",
         chooseLabel = "Choose a sofalog backup…",
-        confirmText = { onServer ->
+        confirmText = { onServer, _ ->
             "Every movie and show in this file is replaced with the file's state. Everything else on " +
                 (if (onServer) "your server stays." else "this device stays.")
         },
@@ -217,24 +247,75 @@ fun SofalogRestoreScreen(
 }
 
 /**
- * The page both restores share: pick the file, see what it holds, confirm, watch it run, read the
+ * Restoring a Trakt account from the zip its own export gives (D-045). The page states the steps
+ * before anything is picked, and asks the one question the other two restores do not: whether only
+ * the titles Trakt has are made to match it, or the whole library is replaced by the export.
+ */
+@Composable
+fun TraktRestoreScreen(
+    onMenu: () -> Unit,
+    onAbout: () -> Unit,
+    onOpenMovie: (Long) -> Unit,
+    onOpenShow: (Long) -> Unit,
+    onOpenSeason: (Long, Int) -> Unit,
+) {
+    val uri = LocalUriHandler.current
+    RestoreFlow(
+        source = RestoreSource.TRAKT,
+        title = "Restore a Trakt account",
+        chooseLabel = "Choose your Trakt export…",
+        confirmText = { onServer, overwrite ->
+            val where = if (onServer) "on your server" else "on this device"
+            if (overwrite) {
+                "Your whole library $where is deleted and rebuilt from this export. Anything Trakt does not " +
+                    "have is gone. This cannot be undone."
+            } else {
+                "Every movie and show in this export is made to match Trakt. Everything else $where stays as it is."
+            }
+        },
+        onMenu = onMenu,
+        onOpenMovie = onOpenMovie,
+        onOpenShow = onOpenShow,
+        onOpenSeason = onOpenSeason,
+        fileTypes = ZIP_FILE_TYPES,
+        goLabel = "Restore",
+        modes = true,
+        intro = { onServer ->
+            listOf(
+                { TraktStory() },
+                { TraktStepsCard(onServer) { uri.openUri(TRAKT_DATA_URL) } },
+                { TraktImportedCard() },
+                { TmdbCard(onAbout, onServer, noun = "export") },
+            )
+        },
+    )
+}
+
+/**
+ * The page every restore shares: pick the file, see what it holds, confirm, watch it run, read the
  * report. [intro] is what the page says before a job starts: one full-width grid item per entry,
  * a list rather than a grid scope so the file card's index below them is known.
  *
  * Linked to a server (D-040) the file is restored there, not here — the next snapshot would undo a
  * local restore: the picked bytes go to the server's importer, the page follows that job, and the
  * phone takes the result with the pull that follows it. [intro] and [confirmText] are told which.
+ *
+ * [modes] is the Trakt restore's question (D-045): a picked file is followed by the choice between
+ * making its titles match and replacing the whole library, and [confirmText] is told the answer.
  */
 @Composable
 private fun RestoreFlow(
     source: RestoreSource,
     title: String,
     chooseLabel: String,
-    confirmText: (onServer: Boolean) -> String,
+    confirmText: (onServer: Boolean, overwrite: Boolean) -> String,
     onMenu: () -> Unit,
     onOpenMovie: (Long) -> Unit,
     onOpenShow: (Long) -> Unit,
     onOpenSeason: (Long, Int) -> Unit,
+    fileTypes: Array<String> = JSON_FILE_TYPES,
+    goLabel: String = "Import",
+    modes: Boolean = false,
     intro: (onServer: Boolean) -> List<@Composable () -> Unit>,
 ) {
     val restore = restoreRepository()
@@ -250,9 +331,13 @@ private fun RestoreFlow(
     val tmdb by tmdbAccount().status.collectAsStateWithLifecycle(TmdbLinkStatus())
     var confirmImport by remember { mutableStateOf(false) }
     var confirmStop by remember { mutableStateOf(false) }
+    // The Trakt restore's answer. It goes back to the safe one whenever the page has no file.
+    var replaceAll by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { restore.pick(it, source) } }
-    // Providers often mislabel a .json file, so the picker is not narrowed to one type.
-    val choose = { picker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+    val choose = { picker.launch(fileTypes) }
+    // An export that names no title has nothing to replace a library with: that would only delete.
+    val canReplace = (state as? RestoreState.Ready)?.let { it.movies + it.shows > 0 } ?: false
+    val overwrite = modes && replaceAll && canReplace
     val running = (state as? RestoreState.Active)?.job?.state == RESTORE_RUNNING
 
     // The import pauses if the device sleeps, so the screen stays on while it runs.
@@ -273,6 +358,7 @@ private fun RestoreFlow(
         else -> 0
     }
     LaunchedEffect(phase) {
+        if (phase == 0) replaceAll = false
         when (phase) {
             // Linked, the "runs on your server" card sits above the intro.
             1 -> grid.animateScrollToItem(intro.size + if (onServer) 1 else 0)
@@ -295,7 +381,16 @@ private fun RestoreFlow(
                 onServer && onServerJob.active ->
                     serverJob(onServerJob, sync::dismissServerRestore, onOpenMovie, onOpenShow, onOpenSeason)
                 s is RestoreState.Active ->
-                    job(s.job, source == RestoreSource.SOFALOG, { confirmStop = true }, restore::discard, onOpenMovie, onOpenShow, onOpenSeason)
+                    job(
+                        s.job,
+                        drops = s.source != RestoreSource.TICKET_BOX,
+                        copies = s.source == RestoreSource.SOFALOG,
+                        onStop = { confirmStop = true },
+                        onAnother = restore::discard,
+                        onOpenMovie = onOpenMovie,
+                        onOpenShow = onOpenShow,
+                        onOpenSeason = onOpenSeason,
+                    )
                 else -> {
                     if (onServer) wide { OnServerCard(syncStatus.awaitingFirstPull) }
                     intro.forEach { wide(it) }
@@ -305,20 +400,35 @@ private fun RestoreFlow(
                                 Card(Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Fact("File", s.fileName)
-                                        Fact("Exported", s.exportedAt?.let(::formatInstant) ?: "unknown")
+                                        if (s.source == RestoreSource.TRAKT) {
+                                            // The export has no date of its own; whose it is, and how many titles.
+                                            Fact("Trakt account", s.account ?: "unknown")
+                                            Fact("Movies", s.movies.toString())
+                                            Fact("Shows", s.shows.toString())
+                                        } else {
+                                            Fact("Exported", s.exportedAt?.let(::formatInstant) ?: "unknown")
+                                        }
                                         Fact("Watches", s.watches.toString())
                                         Fact("Ratings", s.ratings.toString())
                                         Fact("Watchlist", s.watchlist.toString())
                                         Fact("Favorites", s.favorites.toString())
-                                        if (s.source == RestoreSource.SOFALOG) {
-                                            Fact("Dropped shows", s.dropped.toString())
-                                            Fact("Copies", s.copies.toString())
+                                        if (s.source != RestoreSource.TICKET_BOX) Fact("Dropped shows", s.dropped.toString())
+                                        if (s.source == RestoreSource.SOFALOG) Fact("Copies", s.copies.toString())
+                                        if (s.skipped > 0) {
+                                            SettingsNote(
+                                                "${s.skipped} ${if (s.skipped == 1) "entry" else "entries"} in this export cannot be " +
+                                                    "imported. The report after the restore lists each one and why.",
+                                                Modifier.padding(top = 6.dp),
+                                            )
                                         }
                                     }
                                 }
                             }
+                            if (modes) {
+                                wide { RestoreModeCard(overwrite, canReplace, onServer) { replaceAll = it } }
+                            }
                             wide {
-                                Button(onClick = { confirmImport = true }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Import") }
+                                Button(onClick = { confirmImport = true }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text(goLabel) }
                             }
                             wide {
                                 OutlinedButton(
@@ -369,10 +479,18 @@ private fun RestoreFlow(
         var sendFavorites by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { confirmImport = false },
-            title = { Text("Import this file?") },
+            title = {
+                Text(
+                    when {
+                        overwrite -> "Replace your whole library?"
+                        modes -> "Restore this export?"
+                        else -> "Import this file?"
+                    },
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(confirmText(onServer))
+                    Text(confirmText(onServer, overwrite))
                     if (offerRatings || offerWatchlist || offerFavorites) {
                         Column {
                             Text("Also send to my TMDB account", fontWeight = FontWeight.Medium)
@@ -389,21 +507,37 @@ private fun RestoreFlow(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmImport = false
-                    if (onServer) {
-                        // The bytes as picked, so the server's importer reads what this page previewed.
-                        restore.handOver()?.let { (from, file) -> sync.restoreOnServer(from.serverKind(), file) }
-                        return@TextButton
-                    }
-                    restore.start(
-                        ImportToTmdb(
-                            ratings = offerRatings && sendRatings,
-                            watchlist = offerWatchlist && sendWatchlist,
-                            favorites = offerFavorites && sendFavorites,
-                        ),
+                TextButton(
+                    onClick = {
+                        confirmImport = false
+                        if (onServer) {
+                            // The bytes as picked, so the server's importer reads what this page previewed.
+                            restore.handOver()?.let { (from, file) -> sync.restoreOnServer(from.serverKind(), file, overwrite) }
+                            return@TextButton
+                        }
+                        restore.start(
+                            ImportToTmdb(
+                                ratings = offerRatings && sendRatings,
+                                watchlist = offerWatchlist && sendWatchlist,
+                                favorites = offerFavorites && sendFavorites,
+                            ),
+                            overwrite = overwrite,
+                        )
+                    },
+                    colors = if (overwrite) {
+                        ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    } else {
+                        ButtonDefaults.textButtonColors()
+                    },
+                ) {
+                    Text(
+                        when {
+                            overwrite -> "Delete and restore"
+                            modes -> "Yes, restore"
+                            else -> "Yes, import"
+                        },
                     )
-                }) { Text("Yes, import") }
+                }
             },
             dismissButton = { TextButton(onClick = { confirmImport = false }) { Text("Cancel") } },
         )
@@ -435,6 +569,169 @@ private fun SendToTmdbRow(label: String, checked: Boolean, onChange: (Boolean) -
     }
 }
 
+/** The Trakt restore's one question: two answers, the destructive one painted as such once picked. */
+@Composable
+private fun RestoreModeCard(overwrite: Boolean, canReplace: Boolean, onServer: Boolean, onChange: (Boolean) -> Unit) {
+    val where = if (onServer) "on your server" else "on this device"
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = 12.dp).selectableGroup()) {
+            Text(
+                "What should happen to the rest of your library?",
+                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            RestoreModeRow(
+                selected = !overwrite,
+                title = "Only what is in Trakt",
+                text = "Every movie and show in the export is made to match Trakt: its watches, ratings, watchlist " +
+                    "and favorite. Everything else $where stays exactly as it is.",
+                onClick = { onChange(false) },
+            )
+            RestoreModeRow(
+                selected = overwrite,
+                title = "Replace my whole library",
+                text = "Your library $where is deleted first — watch history, ratings, watchlist, favorites, dropped " +
+                    "shows and copies — and then rebuilt from the export. Anything Trakt does not have is gone.",
+                onClick = { onChange(true) },
+                enabled = canReplace,
+                danger = true,
+            )
+            if (!canReplace) {
+                SettingsNote(
+                    "This export names no movie or show sofalog can import, so there is nothing to replace your library with.",
+                    Modifier.padding(horizontal = 16.dp),
+                )
+            } else if (overwrite) {
+                Text(
+                    "This cannot be undone. Create a backup first, under Backup & Restore, if you may want your library back.",
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RestoreModeRow(
+    selected: Boolean,
+    title: String,
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    danger: Boolean = false,
+) {
+    val error = MaterialTheme.colorScheme.error
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            enabled = enabled,
+            colors = if (danger) RadioButtonDefaults.colors(selectedColor = error) else RadioButtonDefaults.colors(),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, fontWeight = FontWeight.Medium, color = if (danger && selected) error else Color.Unspecified)
+            SettingsNote(text)
+        }
+    }
+}
+
+/** Where a Trakt export comes from, and that the file is all sofalog reads. */
+@Composable
+private fun TraktStory() {
+    Card(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Mark(R.drawable.trakt_logo, 50.dp, size = 56.dp)
+                Icon(DetailIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                SofalogMark(56.dp)
+            }
+            Text("From Trakt to Sofalog", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Trakt lets you download everything it holds about your account as one zip file. sofalog " +
+                    "reads that file and rebuilds your watch history, ratings, watchlist and favorites from " +
+                    "it. sofalog never connects to Trakt and never asks for your Trakt password — the file " +
+                    "is all it reads.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+/** The whole process, stated before the file is picked: what to do on Trakt, then what happens here. */
+@Composable
+private fun TraktStepsCard(onServer: Boolean, onOpenTrakt: () -> Unit) {
+    val steps = listOf(
+        "Open your data page on Trakt" to "Sign in on trakt.tv and go to Settings → Data.",
+        "Export your data" to "Ask Trakt for an export and wait until it is ready.",
+        "Download the zip file" to "Save it on this phone and keep it as it is — do not unzip it.",
+        "Choose the file below" to "sofalog shows what it found in it. Nothing changes yet.",
+        "Pick how to restore" to
+            "Only the movies and shows that are in Trakt, or replace your whole library with the export.",
+        "Start the restore" to
+            if (onServer) {
+                "Your server fetches each movie and show from TMDB, so a large account takes several minutes. " +
+                    "You can leave sofalog meanwhile."
+            } else {
+                "Each movie and show is fetched from TMDB, so a large account takes several minutes. Keep " +
+                    "sofalog open until it finishes."
+            },
+        "Read the report" to "It counts what was added and lists everything that was skipped, with the reason.",
+    )
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("How to restore your Trakt account", style = MaterialTheme.typography.titleSmall)
+            steps.forEachIndexed { index, (title, text) ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        Modifier.size(24.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("${index + 1}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(title, fontWeight = FontWeight.Medium)
+                        SettingsNote(text)
+                    }
+                }
+            }
+            TextButton(onClick = onOpenTrakt, modifier = Modifier.padding(start = 24.dp)) { Text("Open trakt.tv/settings/data") }
+        }
+    }
+}
+
+/** What a Trakt export brings and what it cannot, stated before the file is picked. */
+@Composable
+private fun TraktImportedCard() {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("What gets imported", style = MaterialTheme.typography.titleSmall)
+            SettingsNote(
+                "Your watch history with every rewatch and its date, your ratings of movies, shows and " +
+                    "episodes, your watchlist and your favorites. A show you hid from your progress on Trakt " +
+                    "becomes a dropped show here, if you had started it.",
+            )
+            Text("What stays behind", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall)
+            SettingsNote(
+                "Season ratings, seasons and episodes on the watchlist, your personal lists, comments, notes, " +
+                    "your collection and playback progress — sofalog has no place for them. Entries Trakt holds " +
+                    "without a TMDB id cannot be matched and are listed in the report.",
+            )
+            SettingsNote("Your copies are not in the export: they are kept, unless you replace your whole library.")
+        }
+    }
+}
+
 /** Where the file comes from: the author's first app, and the one that took its place. */
 @Composable
 private fun TicketBoxStory() {
@@ -445,9 +742,9 @@ private fun TicketBoxStory() {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                MarkDisc(R.drawable.ticket_box, 38.dp, size = 56.dp)
+                Mark(R.drawable.ticket_box, 64.dp, size = 56.dp)
                 Icon(DetailIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                MarkDisc(R.drawable.sofalog_mark, 46.dp, size = 56.dp)
+                SofalogMark(56.dp)
             }
             Text("From Ticket Box to Sofalog", style = MaterialTheme.typography.titleMedium)
             Text(
@@ -499,7 +796,7 @@ private fun BackupImportedCard(onServer: Boolean) {
  * notice itself lives on About alone, which the button leads to.
  */
 @Composable
-private fun TmdbCard(onAbout: () -> Unit, onServer: Boolean) {
+private fun TmdbCard(onAbout: () -> Unit, onServer: Boolean, noun: String = "backup") {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -513,13 +810,13 @@ private fun TmdbCard(onAbout: () -> Unit, onServer: Boolean) {
                     Text("Titles come from TMDB", style = MaterialTheme.typography.titleSmall)
                     SettingsNote(
                         if (onServer) {
-                            "The backup names movies and shows by their TMDB id and holds nothing else about " +
+                            "The $noun names movies and shows by their TMDB id and holds nothing else about " +
                                 "them. For each one not yet in your library, your server asks The Movie " +
                                 "Database for its details, and this phone fetches what it lacks when it " +
                                 "takes the result — so a large file takes a while. Your watch history is " +
                                 "never sent to TMDB."
                         } else {
-                            "The backup names movies and shows by their TMDB id and holds nothing else about " +
+                            "The $noun names movies and shows by their TMDB id and holds nothing else about " +
                                 "them. For each one not yet in your library, this device asks The Movie " +
                                 "Database for its details, seasons, episodes and artwork, and stores them " +
                                 "here — so a large file takes a while. Your watch history is never sent to TMDB."
@@ -568,7 +865,8 @@ private fun LazyGridScope.serverJob(
     if (job != null) {
         job(
             job,
-            status.kind == ServerRestoreKind.SOFALOG,
+            drops = status.kind != ServerRestoreKind.TICKET_BOX,
+            copies = status.kind == ServerRestoreKind.SOFALOG,
             onStop = null,
             onAnother = onDone,
             onOpenMovie = onOpenMovie,
@@ -602,6 +900,7 @@ private fun LazyGridScope.serverJob(
 private fun RestoreSource.serverKind(): ServerRestoreKind = when (this) {
     RestoreSource.TICKET_BOX -> ServerRestoreKind.TICKET_BOX
     RestoreSource.SOFALOG -> ServerRestoreKind.SOFALOG
+    RestoreSource.TRAKT -> ServerRestoreKind.TRAKT
 }
 
 private fun LazyGridScope.wide(content: @Composable () -> Unit) {
@@ -618,7 +917,9 @@ private fun Fact(label: String, value: String) {
 
 private fun LazyGridScope.job(
     job: RestoreJob,
-    ownBackup: Boolean,
+    /** Whether the file can carry dropped shows, and owned copies: the report shows only what it can. */
+    drops: Boolean,
+    copies: Boolean,
     /** Null for a job on the server, which the app cannot stop. */
     onStop: (() -> Unit)?,
     onAnother: () -> Unit,
@@ -654,8 +955,11 @@ private fun LazyGridScope.job(
             }
         }
     }
-    // Dropped shows and copies exist in the app's own backup only.
-    val own = if (ownBackup) listOf("Shows marked dropped" to r.showsDropped, "Copies added" to r.copiesInserted) else emptyList()
+    // A Ticket Box file carries neither; a Trakt export the drops and no copies.
+    val own = listOfNotNull(
+        ("Shows marked dropped" to r.showsDropped).takeIf { drops },
+        ("Copies added" to r.copiesInserted).takeIf { copies },
+    )
     val counters = listOf(
         "Watches added" to r.historyInserted,
         "Ratings set" to r.ratingsUpserted,

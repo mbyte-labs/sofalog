@@ -32,14 +32,34 @@ export class ApiError extends Error {
  * @param {unknown} [body]
  * @param {RequestOpts} [opts]
  */
-async function request(method, path, body, opts = {}) {
+function request(method, path, body, opts = {}) {
+  return send(
+    method,
+    path,
+    body !== undefined ? 'application/json' : undefined,
+    body !== undefined ? JSON.stringify(body) : undefined,
+    opts,
+  )
+}
+
+/**
+ * The one fetch. `body` goes out as it is given: `request` hands it JSON
+ * text, `api.upload` a file's bytes.
+ *
+ * @param {string} method
+ * @param {string} path path under /api/v1, starting with '/'
+ * @param {string | undefined} contentType
+ * @param {string | Blob | undefined} body
+ * @param {RequestOpts} opts
+ */
+async function send(method, path, contentType, body, opts) {
   // Relative URL (no leading slash) so the app works behind a sub-path proxy,
   // matching Vite's base: './'.
   const res = await fetch(`api/v1${path}`, {
     method,
     credentials: 'include', // auth is an HTTP-only session cookie
-    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    headers: contentType ? { 'Content-Type': contentType } : undefined,
+    body,
   })
 
   if (res.status === 401 && opts.clearSessionOn401 !== false) {
@@ -68,4 +88,11 @@ export const api = {
   put: (path, body, opts) => request('PUT', path, body, opts),
   /** @param {string} path @param {RequestOpts} [opts] */
   del: (path, opts) => request('DELETE', path, undefined, opts),
+  /**
+   * POST a file as the request body itself — its bytes, not JSON and not a
+   * form. The answer is JSON like every other call's.
+   * @param {string} path @param {Blob} file @param {string} contentType
+   * @param {RequestOpts} [opts]
+   */
+  upload: (path, file, contentType, opts = {}) => send('POST', path, contentType, file, opts),
 }

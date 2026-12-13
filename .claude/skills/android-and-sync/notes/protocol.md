@@ -45,8 +45,8 @@ fifteen rules hold it:
   needs updating — never refused, which would drop the write. A TMDB 404 is refused, not a retry.
   **A failure nobody planned for is a retry too (`internal`), never a 500 for the batch**: the
   app sends oldest first, so a 500 would be sent again unchanged and block everything behind it.
-- **No command applies while a file import runs for that user** — a Ticket Box restore or a
-  backup upload. Every command not already settled is a retry (`import_running`): the import
+- **No command applies while a file import runs for that user** — a Ticket Box restore, a Trakt
+  restore or a backup upload. Every command not already settled is a retry (`import_running`): the import
   makes a title's state the file's when it reaches that title, and the file predates the
   command, so applied to a title the job has not reached the write would be erased — and,
   acknowledged, would then leave the phone at the next snapshot.
@@ -77,6 +77,9 @@ fifteen rules hold it:
   snapshot is applied exactly — forgetting it after a refusal, an inexact apply or a local wipe,
   since a refused write leaves the server's hash unchanged. A title that already matches costs no transaction and no call. Applying
   never fills an outbox and never mirrors to TMDB.
+- **The web app's "Delete data" (D-044) is not a protocol event.** It empties the user's state on
+  the server; the snapshot's hash changes with it and the app applies the empty snapshot like any
+  other. Commands still in the app's queue are pushed and applied afterwards.
 - **A configuration read** returns the server's TMDB link for the user (state, username, setup
   done, the three sync switches — `GET /video/tmdb/link`'s fields), **whether the server has
   an OMDb key** (`omdbAvailable` — never the key), the user's effective time zone on the server,
@@ -103,7 +106,9 @@ fifteen rules hold it:
   queued command; unreachable means the switch goes back. Linking, unlinking and the setup stay
   on the web. The device's own switches return on unlinking.
 - **Files go to the server while linked.** A Ticket Box file is uploaded to the existing restore
-  route. The app's own backup file is uploaded to a **server-side importer** — a job in the
+  route, and a Trakt export archive to its own (`POST /video/restore/trakt`, D-045) with the mode
+  the user picked — `overwrite` has the server delete the library before it imports, which a
+  token may ask for there and nowhere else. The app's own backup file is uploaded to a **server-side importer** — a job in the
   Ticket Box restore's shape, file-wins-per-title, never queueing a TMDB removal — which is also
   what linking's **"upload"** uses: never a run of commands, which would double every watch both
   sides hold. **A job that ends `done` is not a complete upload**: with any

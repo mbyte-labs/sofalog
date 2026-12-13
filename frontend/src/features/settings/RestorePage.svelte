@@ -2,9 +2,9 @@
   // Backup & restore: the backup file's download (D-043), then the chooser
   // between backup formats. Static — the download is a plain navigation the
   // server answers with the file, and each restore happens on the per-format
-  // page it links to. The Ticket Box mark is a flat SVG in public/icons,
-  // served from this app like the logo: naming the source app must not mean
-  // fetching anything from it.
+  // page it links to. The Ticket Box and Trakt marks are flat SVGs in
+  // public/icons, served from this app like the logo: naming the source app
+  // must not mean fetching anything from it.
   import { route } from '@mateothegreat/svelte5-router'
   import { backupDownloadUrl } from './api.js'
 </script>
@@ -43,7 +43,7 @@
       <a href="/settings/restore/ticket-box" use:route class="card">
         <img class="mark" src="./icons/ticket-box.svg" alt="" />
         <span class="text">
-          <span class="title">Ticket Box dump</span>
+          <span class="title">Ticket Box backup</span>
           <span class="blurb">
             A backup exported from the Ticket Box app: watch history, ratings, watchlist and
             favorites.
@@ -52,19 +52,16 @@
       </a>
     </li>
     <li>
-      <!-- Not a link: there is nothing behind it yet. aria-disabled, rather
-           than a disabled button, because it is not an action either — it is a
-           placeholder telling the reader what will be here. -->
-      <div class="card disabled" aria-disabled="true">
-        <img class="mark" src="./icons/logo-mark.svg" alt="" />
+      <a href="/settings/restore/trakt" use:route class="card">
+        <img class="mark" src="./icons/trakt.svg" alt="" />
         <span class="text">
-          <span class="title">
-            Sofalog dump
-            <span class="badge">Coming later</span>
+          <span class="title">Trakt export</span>
+          <span class="blurb">
+            The zip file Trakt's own data export gives you: watch history, ratings, watchlist,
+            favorites and hidden shows. Shows the steps, then asks how to restore.
           </span>
-          <span class="blurb">Restore a sofalog export archive.</span>
         </span>
-      </div>
+      </a>
     </li>
   </ul>
 </section>
@@ -155,11 +152,6 @@
     transform: translateY(-1px);
   }
 
-  .card.disabled {
-    opacity: 0.55;
-    cursor: default;
-  }
-
   .mark {
     width: 2.75rem;
     height: 2.75rem;
@@ -175,23 +167,8 @@
   }
 
   .title {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.5rem;
     color: var(--text);
     font-weight: 600;
-  }
-
-  .badge {
-    padding: 0.1rem 0.5rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    color: var(--text-dim);
-    font-size: 0.7rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
   }
 
   .blurb {

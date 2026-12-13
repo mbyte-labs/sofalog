@@ -329,7 +329,9 @@ the rules in `domain/ServerRestore.kt`, covered by `ServerRestoreTest`). Six thi
   only for a file that parsed) and its `RestoreSource`. The phone still parses and validates the
   file, for the preview's counts; the server's importer reads the same bytes, so one file gives
   one result. A Ticket Box export goes to `POST /video/restore/ticket-box` (the web's route, job
-  `kind` `ticket_box`), the app's backup file to `POST /video/sync/backup` (`sofalog_backup`) —
+  `kind` `ticket_box`), the app's backup file to `POST /video/sync/backup` (`sofalog_backup`), a
+  Trakt export archive to `POST /video/restore/trakt?mode=merge|overwrite` (`trakt`, the body
+  `application/zip`; `restoreOnServer(kind, file, overwrite)` carries the page's answer) —
   `ServerClient.startImport` / `importJob` over `ServerRestoreKind`; `parseServerRestoreJob` takes
   the expected kind. Creating a backup stays available.
 - **When it may start** (`serverRestoreBlock`, in this order): linked; no first-link upload in
@@ -391,3 +393,43 @@ it:
   name them); commands queued before the flag turned on are refused and settled. A first-link
   upload's `copy_kind_managed` skip does not make the upload incomplete. Unlinking brings the tile
   back as an ordinary hand-set kind, with no Jellyfin copies left on the phone.
+
+**The Trakt export restore is built** (D-045; `domain/TraktExport.kt`, `TraktRestoreTest` over
+`fixtures/video-rules/trakt-restore.json`, the server's notes in the `video-features` skill's
+`trakt-restore.md`). What is the device's own:
+
+- **`openTraktArchive(bytes, budget)`** unzips with `java.util.zip.ZipInputStream` (no Gradle
+  dependency): the `PK` signature decides `not_zip`, entries are matched by bare name, the first
+  of a name wins, recognised files count against `TRAKT_MAX_UNZIPPED_BYTES`, everything else is
+  read past and dropped (bounded too). Then `readTraktExport` → `validateTraktExport`, the Go
+  rules line for line. The decode is lenient (`ignoreUnknownKeys`), and a `null` list or entry
+  reads as the server reads it — empty, or an entry with nothing in it. Entries are counted
+  **before** each is decoded (`CountedEntry` wraps the element serializer; `TRAKT_MAX_RECORDS`,
+  500,000 across every file, the server's number): one more is `too_large`, and the page is not
+  decoded past it.
+- **Groups are `exact` with `keepCopies`** — `VideoRepository`'s exact writes skip the copies
+  delete for them — and carry the file's `title`, which `MovieGroup.skips` / `ShowGroup.skips`
+  put on a whole-group refusal. The app stores no watch type, so `action` is validated and dropped.
+- **`RestoreSource.TRAKT`**; `RestoreState.Ready` gained `account`, `movies`, `shows`, `skipped`,
+  counted from the PLAN (`RestorePlan.traktSummary`), as the server's preview counts the same
+  file. `RestoreState.Active` now carries its `source`, so the report's counters follow the file
+  that is running and not the page that shows it.
+- **Overwrite**: `RestoreRepository.start(toTmdb, overwrite = true)` is refused for any other
+  source and for a plan with no group, and runs `RestoreWrites.deleteLibraryForRestore` (→
+  `VideoRepository.deleteLibrary`, Delete data's own) as `runRestore`'s `before`, inside the
+  run's guard: a delete that throws ends the job failed with nothing written. On the device that
+  delete also drops the stored titles, so every title is fetched again.
+- **The page** is `TraktRestoreScreen` over `RestoreFlow` (`modes = true`, zip mime types,
+  `goLabel` "Restore"): `TraktStory`, `TraktStepsCard` (the seven steps and a button to
+  `trakt.tv/settings/data`), `TraktImportedCard`, then the picked file's facts,
+  `RestoreModeCard` (two radio rows; the destructive one disabled for an export that names no
+  title) and a confirm whose title, text and button follow the answer. The card on Backup &
+  Restore wears Trakt's own mark (`R.drawable.trakt_logo`: bundled, flat purple, the web's
+  `trakt.svg` as a vector drawable). All three restore cards, and the two story headers ("From Trakt / Ticket Box to Sofalog"), show
+  logos bare, with no tinted disc: `Mark` for Trakt's and Ticket Box's drawables, `SofalogMark`
+  for the app's own, which is `AppLogo` (the launcher tile) — there is no separate tile-less
+  sofalog drawable on the device any more.
+- **Linked**, the bytes are handed over as for the other files and no clock check runs (the
+  instants are Trakt's, not the phone's). A server from before the route answers 404, which the
+  page reports as "Is it up to date?".
+

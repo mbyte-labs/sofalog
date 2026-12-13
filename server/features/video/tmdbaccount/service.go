@@ -46,3 +46,13 @@ func (s *Service) Run(ctx context.Context) {
 		s.tmdbSync.wg.Wait()
 	}
 }
+
+// PullRunning reports whether the setup pull (D-036) is running for the user.
+// It is what the library delete asks before it removes anything (D-044): the
+// pull writes one title at a time, so a delete beside it would be half undone.
+// video.go hands this service to erase, which may not import this package
+// (D-037).
+func (s *Service) PullRunning(userID int64) bool {
+	job, ok := s.tmdbPull.get(userID)
+	return ok && job.running()
+}

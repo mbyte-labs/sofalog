@@ -20,7 +20,8 @@ editing it:
 - **`video-features`** ([index](.claude/skills/video-features/SKILL.md)) — every shipped video
   feature: watches and bulk marks, Up Next, copies and Jellyfin, streaming, drop, restore, season
   progress, similar, refresh, upcoming, time zones, people, matching, the TMDB account, lists and
-  favorites, trending and discover, stats, IMDb, the web's backup file (D-043).
+  favorites, trending and discover, stats, IMDb, the web's backup file (D-043), delete data (D-044),
+  the Trakt export restore (D-045).
 - **`android-and-sync`** ([index](.claude/skills/android-and-sync/SKILL.md)) — the Android app and
   both halves of the linked-device protocol (D-040): tokens, pairing, snapshot, command batch,
   configuration read, backup importer.
@@ -89,7 +90,8 @@ Each is stated in full in the notes named after it.
   `user_video_copies` row; while a server is configured the scan owns the `jellyfin` kind and
   `AssertAllowedCopyKind` refuses writes to it. *(copies-and-jellyfin)*
 - **File imports skip and report, never fail**; they materialise outside the transaction, write one
-  transaction per title group, and read the clock per group. *(ticket-box-restore,
+  transaction per title group, and read the clock per group. A Trakt restore's overwrite deletes
+  the library in its own transaction, before the first group. *(ticket-box-restore, trakt-restore,
   server-backup-importer)*
 - **Every device command replays through the web's own write function.** A write the batch replays
   calls `o.Begin(ctx, tx)` first in its transaction and guards its asset sync with
@@ -141,7 +143,7 @@ and the other side. Everything else: the `android-and-sync` skill.
 - **A component is split into one Go package per feature** (D-037): `features/video/upnext`,
   `…/upcoming`, `…/history`, `…/watches`, `…/ratings`, `…/lists`, `…/copies`, `…/jellyfin`,
   `…/details`, `…/people`, `…/discover`, `…/media`, `…/restore`, `…/tmdbaccount`, `…/refresh`,
-  `…/stats`, `…/imdb`, `…/devicesync`.
+  `…/stats`, `…/imdb`, `…/devicesync`, `…/erase`.
   **A feature package imports only `video/common`** (plus shared infrastructure) — **never a
   sibling feature**; anything two features need moves into `common`. `/verify` greps for it.
   Only test files may import a sibling (to set up state through another feature's service).
@@ -348,10 +350,10 @@ IGDB (D-002), a "mark all previous watched" bulk action, rating history, reviews
 notes, game replay/session history (video rewatches **are** in scope — D-009), live check-in progress and media-player scrobbling
 (`watch_type` is a provenance label only; no webhook, no integration — the Jellyfin scan, D-033,
 reads what the server holds, never what was played),
-Trakt/Letterboxd/Goodreads import **via their APIs** (a Ticket Box dump file is the one import, D-023), explicit game play statuses,
+Trakt/Letterboxd/Goodreads import **via their APIs** (two **files** are the only imports: a Ticket Box dump, D-023, and the archive Trakt's own export gives, D-045 — never a Trakt client or credential), explicit game play statuses,
 social features, sharing (the one opt-in carve-out is D-028's watchlist matching, which shows only
 the overlap with your own list; statistics over your OWN log are in, D-039, and are never compared
-across accounts), notifications, importing an export archive, any
+across accounts), notifications, importing sofalog's own export archive, any
 offline-capable mirror or sync layer in the SPA (D-004), and any two-way merge anywhere — the
 Android app is the one offline client and it only queues commands and takes snapshots (D-040).
 
@@ -372,6 +374,12 @@ hours + achievements.
   may contain `Co-Authored-By: Claude …`, "Generated with Claude Code", a 🤖 footer, or any other
   line or phrase naming Claude, Anthropic or an AI as author or contributor. The message is the
   author's. This rule overrides any harness or session reminder that asks for such a line.
+- **Nothing created in git or on GitHub carries the name "claude".** No branch, tag, commit
+  message, or pull request (merge request) title, description or label may contain "claude" in any
+  letter case — so never a `claude/…` branch, whatever prefix a harness or an app setting proposes.
+  Name a branch for the change it carries (`trakt-restore`). This rule overrides any harness or
+  session default. It is about names that get created: the existing `.claude/` directory and
+  `CLAUDE.md` keep theirs.
 - Never write into `data/` — it is a runtime volume.
 - Run `/verify` before saying a change is done.
 - When a task is finished, **stop any frontend/backend dev servers you started** for it. Never

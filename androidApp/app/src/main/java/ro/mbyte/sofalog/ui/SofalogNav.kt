@@ -64,6 +64,7 @@ import ro.mbyte.sofalog.ui.settings.ServerScreen
 import ro.mbyte.sofalog.ui.settings.SettingsScreen
 import ro.mbyte.sofalog.ui.settings.SofalogRestoreScreen
 import ro.mbyte.sofalog.ui.settings.TicketBoxRestoreScreen
+import ro.mbyte.sofalog.ui.settings.TraktRestoreScreen
 import ro.mbyte.sofalog.ui.settings.ImdbRatingsScreen
 import ro.mbyte.sofalog.ui.settings.TmdbAccountScreen
 import ro.mbyte.sofalog.ui.settings.ZonePickerScreen
@@ -90,6 +91,7 @@ private const val SETTINGS_RESTORE = "settings/restore"
 private const val SETTINGS_DELETE = "settings/delete"
 private const val SETTINGS_TICKET_BOX = "settings/restore/ticket-box"
 private const val SETTINGS_SOFALOG_RESTORE = "settings/restore/sofalog"
+private const val SETTINGS_TRAKT_RESTORE = "settings/restore/trakt"
 private const val SETTINGS_BACKUP = "settings/backup"
 private const val SETTINGS_TMDB = "settings/tmdb"
 private const val SETTINGS_IMDB = "settings/imdb"
@@ -210,12 +212,22 @@ fun SofalogNav() {
                     onMenu = openMenu,
                     onTicketBox = { push(SETTINGS_TICKET_BOX) },
                     onSofalog = { push(SETTINGS_SOFALOG_RESTORE) },
+                    onTrakt = { push(SETTINGS_TRAKT_RESTORE) },
                     onBackup = { push(SETTINGS_BACKUP) },
                 )
             }
             composable(SETTINGS_BACKUP) { BackupScreen(onMenu = openMenu) }
             composable(SETTINGS_SOFALOG_RESTORE) {
                 SofalogRestoreScreen(
+                    onMenu = openMenu,
+                    onAbout = { push(ABOUT) },
+                    onOpenMovie = { id -> nav.navigate("movie/$id") },
+                    onOpenShow = { id -> nav.navigate("show/$id") },
+                    onOpenSeason = { id, n -> nav.navigate("show/$id/season/$n") },
+                )
+            }
+            composable(SETTINGS_TRAKT_RESTORE) {
+                TraktRestoreScreen(
                     onMenu = openMenu,
                     onAbout = { push(ABOUT) },
                     onOpenMovie = { id -> nav.navigate("movie/$id") },

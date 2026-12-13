@@ -48,6 +48,9 @@ class RestoreRunnerTest {
         /** The answer each write was handed, in order. */
         val sentToTmdb = mutableListOf<ImportToTmdb>()
 
+        /** What happened, in order: the library's delete, then each movie written. */
+        val events = mutableListOf<String>()
+
         override suspend fun resolveRestoreMovie(tmdbId: Long, mayFetch: Boolean): RestoreResolved? {
             if (tmdbId in held) return RestoreResolved(tmdbId, "Movie $tmdbId", materialised = false)
             if (!mayFetch) return null
@@ -63,6 +66,7 @@ class RestoreRunnerTest {
             onWrite()
             sentToTmdb += toTmdb
             written += group.tmdbId
+            events += "movie ${group.tmdbId}"
             return RestoreCounts(historyInserted = group.watches.size)
         }
 
@@ -73,6 +77,10 @@ class RestoreRunnerTest {
         }
 
         override suspend fun restoreTitle(movie: Boolean, tmdbId: Long): String? = if (tmdbId in held) "Held $tmdbId" else null
+
+        override suspend fun deleteLibraryForRestore() {
+            events += "delete"
+        }
     }
 
     private fun movie(id: Long, watches: Int = 1) = MovieGroup(id, List(watches) { "2026-01-01T00:00:00Z" }, null, null, null)
@@ -222,5 +230,48 @@ class RestoreRunnerTest {
         )
         runBlocking { runRestore(RestorePlan(emptyList(), emptyList()), writes, clock) { change -> job = change(job) } }
         assertEquals(listOf("Held 7", null), job.report.skipped.map { it.title })
+    }
+
+    private fun runAfter(plan: RestorePlan, writes: RestoreWrites, before: suspend () -> Unit): RestoreJob {
+        var job = RestoreJob(
+            state = RESTORE_RUNNING,
+            startedAt = clock.read().now,
+            progress = RestoreProgress(plan.groups),
+            report = RestoreReport(moviesTotal = plan.movies.size, showsTotal = plan.shows.size),
+        )
+        runBlocking { runRestore(plan, writes, clock, before = before) { change -> job = change(job) } }
+        return job
+    }
+
+    /** A Trakt restore that replaces the library (D-045): the delete comes before the first title. */
+    @Test
+    fun theLibraryIsEmptiedBeforeTheFirstGroupIsWritten() {
+        val writes = FakeWrites(held = setOf(1, 2))
+        val job = runAfter(RestorePlan(listOf(movie(1), movie(2)), emptyList()), writes, writes::deleteLibraryForRestore)
+        assertEquals(RESTORE_DONE, job.state)
+        assertEquals(listOf("delete", "movie 1", "movie 2"), writes.events)
+        // Without it nothing is deleted: the other two imports, and a Trakt restore that merges.
+        val merge = FakeWrites(held = setOf(1))
+        run(RestorePlan(listOf(movie(1)), emptyList()), merge)
+        assertEquals(listOf("movie 1"), merge.events)
+    }
+
+    @Test
+    fun aDeleteThatFailsEndsTheJobWithNothingWritten() {
+        val writes = FakeWrites(held = setOf(1))
+        val job = runAfter(RestorePlan(listOf(movie(1)), emptyList()), writes) { error("disk full") }
+        assertEquals(RESTORE_FAILED, job.state)
+        assertTrue(writes.events.isEmpty())
+        assertEquals(0, job.progress.groupsDone)
+    }
+
+    /** A title TMDB does not know is named by the file: the catalog never held it. */
+    @Test
+    fun aGroupThatIsRefusedWholeIsNamedByTheFilesOwnTitle() {
+        val writes = FakeWrites(fetch = { throw TmdbException(TmdbException.Reason.NOT_FOUND) })
+        val group = MovieGroup(5, listOf("2026-01-01T00:00:00Z"), null, null, null, exact = true, keepCopies = true, title = "Gone")
+        val job = run(RestorePlan(listOf(group), emptyList()), writes)
+        assertEquals(listOf("Gone"), job.report.skipped.map { it.title })
+        assertEquals(listOf(SKIP_MOVIE_NOT_FOUND), job.report.skipped.map { it.reason })
     }
 }

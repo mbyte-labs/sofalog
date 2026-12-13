@@ -42,10 +42,17 @@ things hold it:
 - **`jellyfin` copies are the scan's while it owns that kind** (D-033): `withoutManagedCopies`
   turns a file's into `copy_kind_managed` skips and `applyCopies` leaves stored ones alone.
   Validation runs against `now + 10 min` (`backupFutureTolerance`), the batch's allowance.
-- **The runner keeps one job per (user, kind) and refuses across kinds.** A backup import and a
-  Ticket Box restore each have their own status route and last report, and neither starts while
-  the other runs for that user. `runPlan` is the loop both share; `groupWriters` is the one
-  place they differ.
+- **The runner keeps one job per (user, kind) and refuses across kinds.** There are three kinds
+  (`restoreKinds`): a backup import, a Ticket Box restore and a Trakt restore (D-045). Each has
+  its own status route and last report, and none starts while another runs for that user.
+  `runPlan` is the loop all three share; `groupWriters` is the one place they differ.
+- **This importer's writers are the Trakt restore's too.** `exactWriters` (`importMovieGroup` /
+  `importShowGroup`, with `applyWatches` and `applyCopies` under them) serves both jobs, so a
+  change here changes a Trakt restore. Two things differ per group and must stay per group, never
+  assumed: `keepCopies` (set on every Trakt group — the export carries no copies, so the copies
+  diff is skipped; a backup's groups always diff them) and each `wantedWatch.watchType` (the
+  label an INSERTED watch gets: `watch` for a backup, Trakt's own action for an export; never
+  compared). Detail: the `video-features` skill's `trakt-restore` notes.
 
 **The web restores through this importer too** (D-043): the SPA's Restore page posts a picked
 file here with a session, and `GET /video/backup` (`devicesync`, beside the snapshot it reuses)

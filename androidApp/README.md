@@ -69,6 +69,13 @@ every page, each one carries the menu button in its top bar; going back is the s
   question is not asked; the server sends under its own switches.
   A file downloaded from the web app (Settings → Backup & restore, D-043) is the same document
   and restores here the same way; this app's file restores on the web too.
+  A **Trakt export** — the zip Trakt's own data export gives you (D-045) — restores from its own
+  page, which lists the steps first: export on trakt.tv, download the zip, pick it here without
+  unzipping it. It then asks how to restore: *only what is in Trakt* makes every movie and show in
+  the export match Trakt and leaves the rest of the library alone (your copies included);
+  *replace my whole library* deletes the library first and rebuilds it from the export. Shows
+  hidden from progress on Trakt become dropped; season ratings, personal lists, comments and the
+  collection are not imported. The app reads the file and never connects to Trakt.
   *Create backup* writes that file: one JSON document (`sofalog-backup-YYYY-MM-DD.json`,
   `"format": "sofalog-backup"`, version 1) with the watch history, ratings, watchlist, favorites,
   dropped shows and copies, grouped per title and TMDB-addressed. **Save to device** writes it

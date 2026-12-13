@@ -7,7 +7,8 @@ import kotlinx.serialization.Serializable
  * phone is not restored on it — a local restore would be undone by the next snapshot. The file
  * goes, byte for byte as picked, to the server's own importer: a Ticket Box export to
  * `POST /video/restore/ticket-box` (the web's route), the app's backup file to
- * `POST /video/sync/backup`. The job is polled while the app is on screen, and its end is
+ * `POST /video/sync/backup`, a Trakt export archive to `POST /video/restore/trakt` with the mode
+ * the user picked (D-045). The job is polled while the app is on screen, and its end is
  * followed by a pull, whatever its report says: the phone already holds only the server's state
  * and the commands it pushed, so a skipped entry costs it nothing. These are the pure rules.
  */
@@ -15,10 +16,14 @@ import kotlinx.serialization.Serializable
 /** The job's kind on the Ticket Box route; a route only ever answers its own. */
 const val TICKET_BOX_JOB_KIND = "ticket_box"
 
-/** Which of the server's two importers a file goes to. [wire] is the job's `kind`. */
+/** The job's kind on the Trakt route. */
+const val TRAKT_JOB_KIND = "trakt"
+
+/** Which of the server's three importers a file goes to. [wire] is the job's `kind`. */
 enum class ServerRestoreKind(val wire: String) {
     TICKET_BOX(TICKET_BOX_JOB_KIND),
     SOFALOG(BACKUP_JOB_KIND),
+    TRAKT(TRAKT_JOB_KIND),
     ;
 
     companion object {

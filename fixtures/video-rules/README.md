@@ -15,6 +15,11 @@ are the cases **both** test suites run, so a rule changed on one side fails the 
   normalised or refused against `now`, which entries of a file are skipped (kind and reason, in
   order) and which movie and show groups remain, and the hint an unresolved episode gets from the
   numbers held for its season.
+- `trakt-restore.json` — the Trakt export restore (D-045): which file names of an archive are
+  read (`names`), and per case the archive's files (`files`: bare name → JSON) with either the
+  code it is refused by (`refused`) or the account name, the skips in order (kind, reason, type,
+  title) and the movie and show groups in full — watches, ratings, list dates and `droppedAt`.
+  A watch's `type` is the server's `watch_type`; the app stores none and ignores the key.
 
 - `stats.json` — the Stats page's fold (D-039): a small library (movies, shows with their
   episodes and state, plays, ratings), a zone, a clock and a period in; the sections the case cares
@@ -67,7 +72,8 @@ are the cases **both** test suites run, so a rule changed on one side fails the 
 Every case is evaluated with `today` as the user's day. Go: `status_fixtures_test.go` in
 `video/common` and `fixtures_test.go` in `video/upnext`. Kotlin: `RuleFixturesTest`. The TMDB and
 Ticket Box cases: `rule_fixtures_test.go` in `video/tmdbaccount` and `ticketbox_fixtures_test.go`
-in `video/restore`; Kotlin: `TmdbSyncTest` and `TicketBoxRestoreTest`. The Stats cases:
+in `video/restore`; Kotlin: `TmdbSyncTest` and `TicketBoxRestoreTest`. The Trakt cases:
+`trakt_fixtures_test.go` in `video/restore`; Kotlin: `TraktRestoreTest`. The Stats cases:
 `stats_fixtures_test.go` in `video/stats`; Kotlin: `StatsFixturesTest`. The upcoming cases:
 `upcoming_fixtures_test.go` in `video/upcoming`; Kotlin: `UpcomingFixturesTest`. The backup
 document cases: `snapshot_fixtures_test.go` in `video/devicesync`; Kotlin: `BackupFixturesTest`. The

@@ -4,10 +4,14 @@
   import { formatInstant } from '../../lib/time.js'
   import { GITHUB_PATH, TMDB_PATH } from '../../lib/brandMarks.js'
   import {
+    backupDownloadUrl,
     getBackupImport,
     getTicketBoxRestore,
+    getTraktRestore,
+    previewTraktExport,
     startBackupImport,
     startTicketBoxRestore,
+    startTraktRestore,
     readableMessage,
     skipReasonLabel,
     skipReasonExplanation,
@@ -16,20 +20,41 @@
   /** @typedef {import('./api.js').RestoreJob} RestoreJob */
   /** @typedef {import('./api.js').RestoreSkip} RestoreSkip */
 
+  /** @typedef {import('./api.js').TraktMode} TraktMode */
+
+  /** @typedef {'none' | 'running' | 'elsewhere'} Conflict */
+
   /**
    * The parsed file, as far as the client looks at it. Everything else in it
    * is the server's to validate — the body goes up verbatim.
    * @typedef {Record<string, any>} Dump
    */
 
-  // One page restores both kinds of file: a Ticket Box dump (D-023) and
-  // sofalog's own backup file (D-043). They share the whole flow — pick,
-  // preview, confirm, poll, report — and differ in the routes, the client's
-  // pre-check, the preview's counts and the explanation before the pick.
-  /** @type {{ source: 'ticket-box' | 'sofalog' }} */
+  /** @typedef {{ label: string, value: string | number }} Row */
+
+  /**
+   * A picked file, read as far as the page shows it.
+   * @typedef {Object} Loaded
+   * @property {any} payload what goes up when the import starts: the parsed
+   *   JSON, or a Trakt archive as the file it is
+   * @property {Row[]} rows the card's rows, after the file's name
+   * @property {number} skipped entries already known not to import
+   */
+
+  // One page restores all three kinds of file: a Ticket Box dump (D-023),
+  // sofalog's own backup file (D-043) and a Trakt export archive (D-045).
+  // They share the whole flow — pick, preview, confirm, poll, report — and
+  // differ in the routes, how the file is read, the preview's counts and the
+  // explanation before the pick. The Trakt export adds one question the
+  // others do not ask: what happens to the rest of the library.
+  /** @type {{ source: 'ticket-box' | 'sofalog' | 'trakt' }} */
   let { source } = $props()
 
   const TICKET_BOX_URL = 'https://github.com/mbyte-labs/ticket-box'
+  const TRAKT_DATA_URL = 'https://trakt.tv/settings/data'
+
+  /** Why a picked file was not taken, in words for the page. */
+  class Refusal extends Error {}
 
   /** @param {unknown} value */
   const count = (value) => (Array.isArray(value) ? value.length : 0)
@@ -68,45 +93,201 @@
     ]
   }
 
+  /**
+   * A JSON backup: parsed here, pre-checked for what the client can explain
+   * better than the server, and counted from the file itself.
+   * @param {File} file
+   * @param {(f: Dump) => string | null} check
+   * @param {(f: Dump) => Row[]} rows
+   * @returns {Promise<Loaded>}
+   */
+  async function loadJson(file, check, rows) {
+    let text
+    try {
+      text = await file.text()
+    } catch {
+      throw new Refusal("That file couldn't be read.")
+    }
+
+    let parsed
+    try {
+      parsed = JSON.parse(text)
+    } catch {
+      throw new Refusal("That isn't a JSON file.")
+    }
+
+    const isObject = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+    /** @type {Dump} */
+    const dump = isObject ? parsed : {}
+    const problem = check(dump)
+    if (problem) throw new Refusal(problem)
+
+    return {
+      payload: parsed,
+      rows: [{ label: 'Exported', value: formatExportedAt(dump.exportedAt) }, ...rows(dump)],
+      skipped: 0,
+    }
+  }
+
+  /**
+   * A Trakt export: a zip the browser does not open. The first two bytes say
+   * whether it is one at all; the server reads the rest and counts it, by the
+   * rules the restore itself applies — so the card cannot promise what the
+   * import will not do.
+   * @param {File} file
+   * @returns {Promise<Loaded>}
+   */
+  async function loadTrakt(file) {
+    let head
+    try {
+      head = new Uint8Array(await file.slice(0, 2).arrayBuffer())
+    } catch {
+      throw new Refusal("That file couldn't be read.")
+    }
+    if (head[0] !== 0x50 || head[1] !== 0x4b)
+      throw new Refusal(
+        "That isn't a zip file. Choose the zip Trakt gave you, as it is — don't unzip it first.",
+      )
+
+    let preview
+    try {
+      preview = await previewTraktExport(file)
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'validation')
+        throw new Refusal(sentence(readableMessage(err.message)))
+      throw new Refusal('Could not read the export. Try again.')
+    }
+
+    return {
+      payload: file,
+      rows: [
+        { label: 'Trakt account', value: preview.username ?? 'unknown' },
+        { label: 'Movies', value: preview.movies },
+        { label: 'Shows', value: preview.shows },
+        { label: 'Watches', value: preview.watches },
+        { label: 'Ratings', value: preview.ratings },
+        { label: 'Watchlist', value: preview.watchlist },
+        { label: 'Favorites', value: preview.favorites },
+        { label: 'Dropped', value: preview.dropped },
+      ],
+      skipped: preview.skipped,
+    }
+  }
+
+  /** The server writes its refusals mid-sentence. @param {string} text */
+  const sentence = (text) => (text ? text[0].toUpperCase() + text.slice(1) + '.' : text)
+
+  /** @param {Dump} f */
+  const ticketBoxCheck = (f) =>
+    f.schemaVersion === 5
+      ? null
+      : `This file is Ticket Box schema version ${f.schemaVersion ?? 'unknown'}; sofalog imports version 5 only. Update Ticket Box and export again.`
+
+  /** @param {Dump} f */
+  const ticketBoxRows = (f) => [
+    { label: 'Watches', value: count(f.history) },
+    { label: 'Ratings', value: count(f.ratings) },
+    { label: 'Watchlist', value: count(f.watchlist) },
+    { label: 'Favorites', value: count(f.favorites) },
+  ]
+
+  // The app's own refusals (domain/Backup.kt), in its words. The server
+  // reads the file strictly and says what else is wrong with it.
+  /** @param {Dump} f */
+  const backupCheck = (f) => {
+    if (f.format !== 'sofalog-backup')
+      return "That isn't a sofalog backup. A Ticket Box or Trakt export is restored from its own page."
+    const v = f.schemaVersion
+    if (v === 1) return null
+    return typeof v === 'number' && v > 1
+      ? `This backup was written by a newer sofalog (format version ${v}). Update the server, then restore it.`
+      : `This backup's format version (${v ?? 'unknown'}) isn't one sofalog can read.`
+  }
+
+  /**
+   * The two answers to the Trakt restore's one question. `merge` is the
+   * default: it is the one that cannot lose anything Trakt does not know.
+   * @type {{ value: TraktMode, title: string, blurb: string, danger: boolean }[]}
+   */
+  const MODES = [
+    {
+      value: 'merge',
+      title: 'Only what is in Trakt',
+      blurb:
+        'Every movie and show in the export is made to match Trakt: its watches, ratings, watchlist and favorite. Everything else in your sofalog library stays exactly as it is.',
+      danger: false,
+    },
+    {
+      value: 'overwrite',
+      title: 'Replace my whole library',
+      blurb:
+        'Your sofalog library is deleted first — watch history, ratings, watchlist, favorites, dropped shows and owned copies — and then rebuilt from the export. Anything Trakt does not have is gone.',
+      danger: true,
+    },
+  ]
+
+  /**
+   * @typedef {Object} Source
+   * @property {string} title
+   * @property {() => Promise<RestoreJob>} get
+   * @property {(payload: any, mode: TraktMode) => Promise<RestoreJob>} start
+   * @property {(file: File) => Promise<Loaded>} load
+   * @property {string} pick the file button's label
+   * @property {string} accept the file input's filter
+   * @property {string} reading shown while the file is being read
+   * @property {boolean} modes whether the page asks what happens to the rest of the library
+   * @property {string} noun what the page calls the file
+   * @property {string} go the button that opens the confirmation
+   * @property {(mode: TraktMode) => string} confirm the confirmation's question
+   * @property {(mode: TraktMode) => string} yes the button that answers it
+   */
+
+  /** @type {Record<'ticket-box' | 'sofalog' | 'trakt', Source>} */
   const SOURCES = {
     'ticket-box': {
-      title: 'Restore a Ticket Box dump',
+      title: 'Restore a Ticket Box backup',
       get: getTicketBoxRestore,
-      start: startTicketBoxRestore,
+      start: (payload) => startTicketBoxRestore(payload),
+      load: (file) => loadJson(file, ticketBoxCheck, ticketBoxRows),
       pick: 'Choose a Ticket Box export…',
-      /** @param {Dump} f */
-      check: (f) =>
-        f.schemaVersion === 5
-          ? null
-          : `This file is Ticket Box schema version ${f.schemaVersion ?? 'unknown'}; sofalog imports version 5 only. Update Ticket Box and export again.`,
-      /** @param {Dump} f */
-      rows: (f) => [
-        { label: 'Watches', value: count(f.history) },
-        { label: 'Ratings', value: count(f.ratings) },
-        { label: 'Watchlist', value: count(f.watchlist) },
-        { label: 'Favorites', value: count(f.favorites) },
-      ],
-      confirm: 'Replace matching history with this file?',
+      accept: 'application/json,.json',
+      reading: 'Reading the file…',
+      modes: false,
+      noun: 'backup',
+      go: 'Import',
+      confirm: () => 'Replace matching history with this file?',
+      yes: () => 'Yes, import',
     },
     sofalog: {
       title: 'Restore a sofalog backup',
       get: getBackupImport,
-      start: startBackupImport,
+      start: (payload) => startBackupImport(payload),
+      load: (file) => loadJson(file, backupCheck, backupRows),
       pick: 'Choose a sofalog backup…',
-      // The app's own refusals (domain/Backup.kt), in its words. The server
-      // reads the file strictly and says what else is wrong with it.
-      /** @param {Dump} f */
-      check: (f) => {
-        if (f.format !== 'sofalog-backup')
-          return "That isn't a sofalog backup. A Ticket Box export is restored from its own page."
-        const v = f.schemaVersion
-        if (v === 1) return null
-        return typeof v === 'number' && v > 1
-          ? `This backup was written by a newer sofalog (format version ${v}). Update the server, then restore it.`
-          : `This backup's format version (${v ?? 'unknown'}) isn't one sofalog can read.`
-      },
-      rows: backupRows,
-      confirm: 'Make every title in this file match it?',
+      accept: 'application/json,.json',
+      reading: 'Reading the file…',
+      modes: false,
+      noun: 'backup',
+      go: 'Import',
+      confirm: () => 'Make every title in this file match it?',
+      yes: () => 'Yes, import',
+    },
+    trakt: {
+      title: 'Restore a Trakt account',
+      get: getTraktRestore,
+      start: (payload, mode) => startTraktRestore(payload, mode),
+      load: loadTrakt,
+      pick: 'Choose your Trakt export…',
+      accept: 'application/zip,.zip',
+      reading: 'Reading the export…',
+      modes: true,
+      noun: 'export',
+      go: 'Restore',
+      confirm: (mode) =>
+        mode === 'overwrite'
+          ? 'Delete your whole sofalog library and rebuild it from this export? This cannot be undone.'
+          : 'Make every movie and show in this export match Trakt? The rest of your library stays as it is.',
+      yes: (mode) => (mode === 'overwrite' ? 'Yes, delete and restore' : 'Yes, restore'),
     },
   }
 
@@ -122,11 +303,18 @@
    * shows the parsed file and the two-step confirm; `starting` is the POST in
    * flight; `job` shows a running or finished import (`lost` marks a failed
    * poll, the snapshot kept); `error` is an unreachable server on the probe.
+   * `reading` is the picked file being read — a moment for a JSON file, a
+   * round trip for a Trakt export, which the server counts. `mode` is the
+   * Trakt restore's answer and rides along unused for the other two.
+   * `conflict` is what the page knows about a refused start: `running` is the
+   * 409 itself (some import runs, the page offers to look for it), `elsewhere`
+   * is that look having found no running import of this page's kind.
    *
    * @type {{ state: 'probing' }
    *   | { state: 'pick', notice: string }
-   *   | { state: 'ready', dump: Dump, fileName: string, notice: string, conflict: boolean, confirming: boolean }
-   *   | { state: 'starting', dump: Dump, fileName: string }
+   *   | { state: 'reading', fileName: string }
+   *   | { state: 'ready', loaded: Loaded, fileName: string, mode: TraktMode, notice: string, conflict: Conflict, confirming: boolean }
+   *   | { state: 'starting', loaded: Loaded, fileName: string, mode: TraktMode }
    *   | { state: 'job', job: RestoreJob, lost: boolean }
    *   | { state: 'error' }}
    */
@@ -203,58 +391,100 @@
 
     if (file.size > MAX_BYTES) return refuse('That file is too large (32 MB limit).')
 
-    let text
-    try {
-      text = await file.text()
-    } catch {
-      return refuse("That file couldn't be read.")
-    }
+    view = { state: 'reading', fileName: file.name }
 
-    let parsed
+    let loaded
     try {
-      parsed = JSON.parse(text)
-    } catch {
-      return refuse("That isn't a JSON file.")
+      loaded = await src.load(file)
+    } catch (err) {
+      return refuse(err instanceof Refusal ? err.message : "That file couldn't be read.")
     }
-
-    const isObject = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-    const problem = src.check(isObject ? parsed : {})
-    if (problem) return refuse(problem)
 
     if (id === seq)
       view = {
         state: 'ready',
-        dump: parsed,
+        loaded,
         fileName: file.name,
+        mode: 'merge',
         notice: '',
-        conflict: false,
+        conflict: 'none',
         confirming: false,
       }
   }
 
   async function submit() {
     if (view.state !== 'ready') return
-    const { dump, fileName } = view
+    const { loaded, fileName, mode } = view
     const id = ++seq
-    view = { state: 'starting', dump, fileName }
+    view = { state: 'starting', loaded, fileName, mode }
     try {
-      const job = await src.start(dump)
+      const job = await src.start(loaded.payload, mode)
       if (id === seq) view = { state: 'job', job, lost: false }
     } catch (err) {
       if (id !== seq) return
       let notice = 'Could not start the import. Try again.'
-      let conflict = false
+      /** @type {Conflict} */
+      let conflict = 'none'
       if (err instanceof ApiError) {
         if (err.code === 'conflict') {
-          notice = 'An import is already running — a Ticket Box dump or a sofalog backup.'
-          conflict = true
+          notice = ANOTHER_IMPORT
+          conflict = 'running'
         } else if (err.code === 'validation') {
-          notice = readableMessage(err.message)
+          // The Trakt restore's refusals are the ones its preview shows too.
+          const text = readableMessage(err.message)
+          notice = src.modes ? sentence(text) : text
         }
       }
       // Back to ready, not pick: the file is fine to keep around.
-      view = { state: 'ready', dump, fileName, notice, conflict, confirming: false }
+      view = { state: 'ready', loaded, fileName, mode, notice, conflict, confirming: false }
     }
+  }
+
+  const ANOTHER_IMPORT =
+    'Another import is already running — a restore from a file, or the TMDB account setup. Wait for it to finish.'
+
+  // The 409 does not say WHICH import is running, and this page can show only
+  // its own kind's job. So the look keeps the picked file and the chosen mode
+  // unless it finds exactly that: an import of this kind, running now. Another
+  // kind's restore and the TMDB setup pull have their own pages, and a job of
+  // this kind that already finished is not the one that refused the start.
+  async function showProgress() {
+    if (view.state !== 'ready') return
+    const { loaded, fileName, mode } = view
+    const id = ++seq
+    /** @type {RestoreJob | null} */
+    let job = null
+    let reached = true
+    try {
+      job = await src.get()
+    } catch (err) {
+      reached = err instanceof ApiError && err.code === 'not_found'
+    }
+    if (id !== seq) return
+    if (job?.state === 'running') {
+      view = { state: 'job', job, lost: false }
+      return
+    }
+    view = {
+      state: 'ready',
+      loaded,
+      fileName,
+      mode,
+      notice: reached
+        ? 'No restore of this kind is running, so the import in the way is another one. Wait for it to finish, then try again.'
+        : 'Could not reach the server. Try again.',
+      conflict: reached ? 'elsewhere' : 'running',
+      confirming: false,
+    }
+  }
+
+  // Changing the answer withdraws a confirmation that was asked about the
+  // other one.
+  /** @param {TraktMode} mode */
+  function setMode(mode) {
+    if (view.state !== 'ready') return
+    view.mode = mode
+    view.confirming = false
   }
 
   // A function, not an inline closure in the markup: narrowing does not
@@ -350,12 +580,13 @@
       { label: 'Ratings set', value: r.ratings_upserted, tone: 'ok' },
       { label: 'Watchlist entries added', value: r.watchlist_inserted, tone: 'ok' },
       { label: 'Favorites added', value: r.favorites_inserted, tone: 'ok' },
-      // A Ticket Box dump carries neither, so its report never shows them.
+      // A Ticket Box dump carries neither, so its report never shows them;
+      // a Trakt export carries the drops and no copies.
       ...(job.kind === 'sofalog_backup'
-        ? [
-            { label: 'Copies added', value: r.copies_inserted, tone: 'ok' },
-            { label: 'Shows dropped', value: r.shows_dropped, tone: 'ok' },
-          ]
+        ? [{ label: 'Copies added', value: r.copies_inserted, tone: 'ok' }]
+        : []),
+      ...(job.kind !== 'ticket_box'
+        ? [{ label: 'Shows dropped', value: r.shows_dropped, tone: 'ok' }]
         : []),
       { label: 'Skipped', value: r.skipped_total, tone: 'err' },
       {
@@ -384,7 +615,7 @@
   {:else if view.state === 'error'}
     <p class="status error">Could not reach the server.</p>
     <button type="button" class="ghost" onclick={probe}>Retry</button>
-  {:else if view.state === 'pick' || view.state === 'ready' || view.state === 'starting'}
+  {:else if view.state === 'pick' || view.state === 'reading' || view.state === 'ready' || view.state === 'starting'}
     <!-- The TMDB mark's own paint server: every page that draws the mark owns
          its gradient id, so two live <defs> never collide. -->
     <svg width="0" height="0" class="svg-defs" aria-hidden="true">
@@ -415,6 +646,85 @@
             Watch history, ratings, watchlist, favorites, dropped shows and owned copies. Every
             movie and show in the file is made to match it — including removing what the file
             doesn't have for that title. Movies and shows that aren't in the file are not touched.
+          </p>
+        </div>
+      {:else if source === 'trakt'}
+        <div class="panel story">
+          <div class="marks" aria-hidden="true">
+            <span class="disc"><img src="./icons/trakt.svg" alt="" /></span>
+            <span class="arrow">›</span>
+            <span class="disc"><img class="sofa" src="./icons/logo-mark.svg" alt="" /></span>
+          </div>
+          <h2>From Trakt to Sofalog</h2>
+          <p>
+            Trakt lets you download everything it holds about your account as one zip file. sofalog
+            reads that file and rebuilds your watch history, ratings, watchlist and favorites from
+            it. sofalog never connects to Trakt and never asks for your Trakt password — the file is
+            all it reads.
+          </p>
+        </div>
+
+        <div class="panel">
+          <h3>How to restore your Trakt account</h3>
+          <ol class="steps">
+            <li>
+              <span>
+                <strong>Open your data page on Trakt.</strong> Sign in on trakt.tv and go to
+                Settings → Data:
+                <a href={TRAKT_DATA_URL} target="_blank" rel="noreferrer noopener">
+                  trakt.tv/settings/data
+                </a>.
+              </span>
+            </li>
+            <li>
+              <span>
+                <strong>Export your data.</strong> Ask Trakt for an export and wait until it is ready.
+              </span>
+            </li>
+            <li>
+              <span>
+                <strong>Download the zip file.</strong> Keep it as it is — do not unzip it.
+              </span>
+            </li>
+            <li>
+              <span>
+                <strong>Choose the file below.</strong> sofalog shows what it found in it. Nothing changes
+                yet.
+              </span>
+            </li>
+            <li>
+              <span>
+                <strong>Pick how to restore.</strong> Only the movies and shows that are in Trakt, or
+                replace your whole sofalog library with the export.
+              </span>
+            </li>
+            <li>
+              <span>
+                <strong>Start the restore.</strong> Each movie and show is fetched from TMDB, so a large
+                account takes several minutes. You can leave this page and come back to it.
+              </span>
+            </li>
+            <li>
+              <span>
+                <strong>Read the report.</strong> It counts what was added and lists everything that was
+                skipped, with the reason.
+              </span>
+            </li>
+          </ol>
+        </div>
+
+        <div class="panel">
+          <h3>What gets imported</h3>
+          <p>
+            Your watch history with every rewatch and its date, your ratings of movies, shows and
+            episodes, your watchlist and your favorites. A show you hid from your progress on Trakt
+            becomes a dropped show here, if you had started it.
+          </p>
+          <h3 class="second">What stays behind</h3>
+          <p>
+            Season ratings, seasons and episodes on the watchlist, your personal lists, comments,
+            notes, your collection and playback progress — sofalog has no place for them. Entries
+            Trakt holds without a TMDB id cannot be matched and are listed in the report.
           </p>
         </div>
       {:else}
@@ -462,10 +772,10 @@
         <div>
           <h3>Titles come from TMDB</h3>
           <p>
-            The backup names movies and shows by their TMDB id and holds nothing else about them.
-            For each one not yet in your library, sofalog asks The Movie Database for its details,
-            seasons, episodes and artwork, and stores them here — so a large file takes a while.
-            Your watch history is never sent to TMDB.
+            The {src.noun} names movies and shows by their TMDB id and holds nothing else about them.
+            For each one not yet in your library, sofalog asks The Movie Database for its details, seasons,
+            episodes and artwork, and stores them here — so a large file takes a while. Your watch history
+            is never sent to TMDB.
           </p>
           <a class="more" href="/settings/data-sources" use:route>About TMDB and your data</a>
         </div>
@@ -476,24 +786,23 @@
       <!-- The input is visually hidden but still in the tab order; the label
            is what looks like the button. -->
       <label class="file-button">
-        <input type="file" accept="application/json,.json" class="sr-only" onchange={onPick} />
+        <input type="file" accept={src.accept} class="sr-only" onchange={onPick} />
         {src.pick}
       </label>
       {#if view.notice}
         <p class="status error" role="alert">{view.notice}</p>
       {/if}
+    {:else if view.state === 'reading'}
+      <p class="status reading" role="status">{src.reading}</p>
     {:else}
+      {@const danger = src.modes && view.mode === 'overwrite'}
       <div class="file-card">
         <dl>
           <div>
             <dt>File</dt>
             <dd class="file-name">{view.fileName}</dd>
           </div>
-          <div>
-            <dt>Exported</dt>
-            <dd>{formatExportedAt(view.dump.exportedAt)}</dd>
-          </div>
-          {#each src.rows(view.dump) as row (row.label)}
+          {#each view.loaded.rows as row (row.label)}
             <div>
               <dt>{row.label}</dt>
               <dd>{row.value}</dd>
@@ -501,17 +810,54 @@
           {/each}
         </dl>
 
+        {#if view.loaded.skipped > 0}
+          <p class="skip-note">
+            {view.loaded.skipped}
+            {view.loaded.skipped === 1 ? 'entry' : 'entries'} in this {src.noun} cannot be imported. The
+            report after the restore lists each one and why.
+          </p>
+        {/if}
+
+        {#if src.modes}
+          <fieldset class="modes" disabled={view.state === 'starting'}>
+            <legend>What should happen to the rest of your library?</legend>
+            {#each MODES as m (m.value)}
+              <label class="mode" class:selected={view.mode === m.value} class:danger={m.danger}>
+                <input
+                  type="radio"
+                  name="restore-mode"
+                  value={m.value}
+                  checked={view.mode === m.value}
+                  onchange={() => setMode(m.value)}
+                />
+                <span class="mode-text">
+                  <span class="mode-title">{m.title}</span>
+                  <span class="mode-blurb">{m.blurb}</span>
+                </span>
+              </label>
+            {/each}
+          </fieldset>
+          {#if danger}
+            <p class="warn">
+              This cannot be undone.
+              <a href={backupDownloadUrl()} download>Download a backup first</a>
+            </p>
+          {/if}
+        {/if}
+
         <div class="actions">
           {#if view.state === 'starting'}
             <button type="button" class="cta" disabled>Starting…</button>
           {:else if view.confirming}
-            <span class="confirm-text">{src.confirm}</span>
-            <button type="button" class="cta" onclick={submit}>Yes, import</button>
+            <span class="confirm-text">{src.confirm(view.mode)}</span>
+            <button type="button" class="cta" class:danger onclick={submit}>
+              {src.yes(view.mode)}
+            </button>
             <button type="button" class="ghost" onclick={() => setConfirming(false)}>
               Cancel
             </button>
           {:else}
-            <button type="button" class="cta" onclick={() => setConfirming(true)}> Import </button>
+            <button type="button" class="cta" onclick={() => setConfirming(true)}>{src.go}</button>
             <button type="button" class="ghost" onclick={pickAnother}>Pick a different file</button>
           {/if}
         </div>
@@ -519,8 +865,15 @@
         {#if view.state === 'ready' && view.notice}
           <p class="status error" role="alert">
             {view.notice}
-            {#if view.conflict}
-              <button type="button" class="ghost inline" onclick={probe}>Show its progress</button>
+            {#if view.conflict === 'running'}
+              <button type="button" class="ghost inline" onclick={showProgress}>
+                Show its progress
+              </button>
+            {:else if view.conflict === 'elsewhere'}
+              Its progress is under
+              <a href="/settings/restore" use:route>Backup &amp; restore</a>
+              or on the
+              <a href="/settings/tmdb" use:route>TMDB account</a> page.
             {/if}
           </p>
         {/if}
@@ -835,6 +1188,171 @@
     color: var(--err);
   }
 
+  .status.error a {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .status.reading {
+    color: var(--text-dim);
+  }
+
+  /* The Trakt restore's steps: the list's own counter, drawn as a disc so the
+     numbers line up with the text beside them whatever its length. */
+  .steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+
+  .steps li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    line-height: 1.5;
+    counter-increment: step;
+  }
+
+  .steps li::before {
+    content: counter(step);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    background: var(--accent-tint);
+    color: var(--accent-soft);
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .steps strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .steps a {
+    color: var(--accent-soft);
+    overflow-wrap: anywhere;
+  }
+
+  .panel h3.second {
+    margin-top: 0.9rem;
+  }
+
+  .skip-note {
+    margin: 1rem 0 0;
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    line-height: 1.45;
+  }
+
+  /* The Trakt restore's one question: two radio cards, the destructive one
+     painted as such only once it is the answer. */
+  .modes {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    border: none;
+  }
+
+  .modes legend {
+    margin-bottom: 0.6rem;
+    padding: 0;
+    color: var(--text);
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  .mode {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    padding: 0.75rem 0.85rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition:
+      background var(--ease-lift),
+      border-color var(--ease-lift);
+  }
+
+  .mode:hover {
+    border-color: var(--accent);
+  }
+
+  .mode.selected {
+    background: var(--accent-tint);
+    border-color: var(--accent);
+  }
+
+  .mode.danger:hover {
+    border-color: var(--err);
+  }
+
+  .mode.danger.selected {
+    background: var(--err-tint);
+    border-color: var(--err);
+  }
+
+  .mode input {
+    flex-shrink: 0;
+    margin: 0.25rem 0 0;
+    accent-color: var(--accent);
+  }
+
+  .mode.danger input {
+    accent-color: var(--err);
+  }
+
+  .modes:disabled .mode {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  .mode-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+
+  .mode-title {
+    color: var(--text);
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .mode-blurb {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    line-height: 1.45;
+  }
+
+  .warn {
+    margin: 0.6rem 0 0;
+    color: var(--err);
+    font-size: 0.85rem;
+    line-height: 1.45;
+  }
+
+  .warn a {
+    color: var(--text);
+    font-weight: 600;
+  }
+
   /* Present to keyboard and screen reader, absent on screen. The label wrapping
      it is the visible control, so :focus-within paints the ring there. */
   .sr-only {
@@ -887,6 +1405,11 @@
 
   button.cta:hover:not(:disabled) {
     background: var(--cta-strong);
+  }
+
+  button.cta.danger,
+  button.cta.danger:hover:not(:disabled) {
+    background: var(--err);
   }
 
   button:disabled {

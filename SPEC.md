@@ -637,7 +637,8 @@ the "reconstructs the library on its own" requirement fails.
 
 ### Restore from a Ticket Box dump
 
-The one import path ([D-023](#d-023--a-ticket-box-dump-is-the-one-import-path)): Settings → Backup &
+The first of the two third-party file imports ([D-023](#d-023--a-ticket-box-dump-is-the-one-import-path);
+the other is a Trakt export archive, [D-045](#d-045--a-trakt-export-archive-restores-a-whole-trakt-account-from-a-file)): Settings → Backup &
 restore → Ticket Box dump takes the JSON backup file exported by **Ticket Box**, the author's own
 Trakt client, and folds its watch history, ratings, watchlist and favorites into the signed-in
 user's state. sofalog reads the **file**; it never calls Trakt. Only the export's `schemaVersion` 5
@@ -655,10 +656,10 @@ rating (D-020), a season or episode on the watchlist, an entry with no TMDB id, 
 listing lacks, a show TMDB does not know — is **skipped and reported**, never a failure. Items not yet
 in the catalog are materialised exactly as any tracking write materialises them (D-015), which makes a
 whole-library import minutes long: it runs as an in-memory job, one per user, polled by the SPA, and a
-restart forgets it — the groups it committed stay, and re-running the same file converges. The SPA's
-Restore page also shows a **Sofalog dump** card, disabled: restoring sofalog's own export archive is
-deferred, not decided against (see [§9](#9-out-of-scope)). Beside it, the **Sofalog backup** card
-restores the backup file below.
+restart forgets it — the groups it committed stay, and re-running the same file converges. Restoring
+sofalog's own export archive is deferred, not decided against (see [§9](#9-out-of-scope)), and the
+SPA's Restore page shows no card for it: its **Sofalog backup** card, which restores the backup file
+below, is the one sofalog entry there.
 
 ### Backup file
 
@@ -670,8 +671,34 @@ restores on a phone and a phone's restores on the web. It holds watch history, r
 watchlist, favorites, dropped shows and owned copies, grouped per title by TMDB id — no catalog,
 no images, no settings, no games, nothing of the TMDB link. The restore makes every title the file
 names match it — removing what the file lacks for that title — and leaves every other title alone;
-it runs as the same per-user in-memory job as the Ticket Box restore, and a user runs one of the two
-at a time. It is not the M5 export archive.
+it runs as the same per-user in-memory job as the Ticket Box restore, and a user runs one file
+import at a time. It is not the M5 export archive.
+
+### Restore from a Trakt export
+
+A whole Trakt account, from the zip Trakt's own data export gives a user
+([D-045](#d-045--a-trakt-export-archive-restores-a-whole-trakt-account-from-a-file)): Settings → Backup & restore →
+Trakt export. The page states the steps first — export on trakt.tv, download the zip, choose it here
+as it is — then shows what the file holds, and asks the one question the two other restores do not:
+
+- **Only what is in Trakt** (`merge`, the default): every movie and show the export names is made to
+  match it — watch history, ratings, watchlist, favorite and, for a show, its drop, including the
+  removal of what Trakt lacks for that title. Every other title in the library is untouched, and a
+  named title keeps its owned copies, which the export does not carry.
+- **Replace my whole library** (`overwrite`): the library is deleted first — exactly what *Delete
+  movies and shows* removes (D-044), copies included — and the export imported after, so the library
+  ends up holding what Trakt has and nothing else.
+
+sofalog reads the **file**; it never calls Trakt. Out of the archive it opens the watch history
+(`watched-history-N.json` — every watch its own dated row, Trakt's `action` as the `watch_type`), the
+movie, show and episode ratings, the watchlist, the favorites and the shows hidden from progress,
+which become **dropped** when the export has at least one watch for them (D-010). Season ratings
+(D-020), seasons and episodes on the watchlist, a hidden season, a hidden show nobody started and an
+entry with no TMDB id are **skipped and reported**; personal lists, comments, notes, the collection
+and playback progress are never opened. The write is the backup file's importer — a diff per title,
+one transaction per title, the same in-memory job — so the same export twice writes nothing. The
+Android app restores the same archive on the device when standalone, and hands it to the server when
+linked.
 
 ### Ratings pushed to the user's own TMDB account
 
@@ -1072,7 +1099,7 @@ does not start on a later milestone before the active one closes.
 |---|---|
 | **M0** — skeleton | Repo layout, config loading (fail-fast on required env), migration runner applied at startup, health endpoint, embedded SPA shell, multi-stage Dockerfile, `docker-compose.yml`, Caddyfile |
 | **M1** — auth + movies | Local auth (argon2id) + server-side sessions, **plus OIDC login pulled forward from M5** (D-018); movies: TMDB search, add, mark watched, the watchlist axis, ratings; `user_watch_history` with rewatches, **plus the history-by-date feed over it pulled forward from M2** — movies only, since the episode arm needs M2's catalog tables; poster + backdrop stored locally **through the throttled queue**; TMDB attribution in the UI. *watched* is the only status a movie ever has — **a movie cannot be dropped, in this or any milestone** (see [§6](#statuses)) |
-| **M1.5** — show tracking | Pulled forward from M2 on request, because a show page whose "Mark As Watched" is permanently disabled is a dead end. Adds the `shows` and `episodes` catalog tables, `user_show_states`, and a `show_id` on `seasons` (see [D-015](#d-015--the-details-views-may-call-tmdb-live-for-untracked-snapshot-with-bounded-staleness-for-tracked) — a season VIEW must not create rows at all; only tracking writes a season, so the column is **NOT NULL**); `RecomputeShowStatus` as the second writer in `common/status.go`; episode marking and the **"mark whole show watched"** bulk action; show and episode ratings but **not** seasons ([D-020](#d-020--seasons-are-not-rateable)); derived show progress; the show asset tree with every season poster and episode still downloaded eagerly; the show details view gains its snapshot/refresh/stale-serve half; the history feed **gains its episode entries**; and **show watchlisting, also pulled forward on request** — a show is watchlistable from its details page and the watchlist page lists both kinds together; and **removing a single watch entry, also pulled forward on request** — a watch-history list you cannot correct is one where a mis-tap is permanent, so the details-page timeline deletes one row by its id and the status recomputes with it; and **dated watch logging with an optional rating, also pulled forward on request** — [D-009](#d-009--rewatch-history-is-first-class-for-video)'s deferred "log a rewatch" operation, which is what lets the movie and episode pages' watch button stay usable after the first press. The timeline itself runs on **all four** video details pages, scoped three ways — one target, one season's episodes, or one show's across every season. The season and show forms are **scopes, not targets** (neither is ever itself watched), so they are separate query parameters rather than `target_type` values, and at most one narrowing may be sent. The whole-show mark later gained the **bulk dialog** — remaining episodes vs a full rewatch, and per-row dating: now, one fixed instant, each episode's air date, or each season's premiere with a fallback for seasons that have none (see [Bulk actions](#bulk-actions)). **"Mark whole season watched" was then pulled forward too**, on request: the same endpoint's `scope: season` (the season is the target; Specials are refused), the same dialog on the season page, the premiere fallback narrowed to that one season. **The currently-watching home view ("Up Next") was then pulled forward too**, on request, replacing the M0 dummy: started shows only (≥1 episode watch, dropped excluded — a watchlisted-but-never-started show does not appear), and the next episode is the first non-special episode **strictly after the highest watched position** — after S1E2 the answer is S1E3, never S1E1, and a show with nothing after its highest watched episode is absent rather than wrapping around. An unaired or undated next episode stays listed, flagged `aired: false` and badged "Upcoming" on the card, unless the release-date filters remove it — and an episode dated the user's today, which already reads as aired, carries its own `airs_today` flag and an "Airs today" badge; `only_released` splices D-012's predicate verbatim. **Owned copies were then pulled forward too**, on request — they belonged to no milestone: `user_video_copies` records which formats/services a user holds an item on, per movie and **per season** ([D-021](#d-021--owned-copies-are-per-user-and-per-season-for-shows)); the detail pages' "Your copies" tiles stop being a demo, a show-level tap fans out across every non-special season, and the show page's tiles report per-kind coverage ("3 of 5 seasons"). **Online providers were then pulled forward too**, on request — they belonged to no milestone either: the "Watch now" section's streaming half stops being a demo and renders TMDB's watch-provider data for one server-configured country, on the movie, show, season and episode pages, with locally proxied service logos and the JustWatch credit ([D-022](#d-022--online-providers-ride-the-item-snapshot-region-is-server-config)). **The Up Next card's mark-watched action was then pulled forward too**, on request, because a card that could only take you elsewhere made the one thing the view is for a trip through another page — and later **removed from the SPA**, on request: the SPA being desktop-first, a click on the card's poster goes to the episode's details page (a real link), and that page's dated watch dialog is the one place an episode is marked; the SPA's Up Next page itself is read-only. The Android app keeps the action behind a long press on the card, which is a requirement there. The season grid's per-episode tick was later removed: its stills are read-only badges (watched, the user's rating, the TMDB score — the history card's), and the season-level bulk button is that page's only mark action, so no one-tap undated mark remains in the SPA. **The user-set drop / un-drop path was then pulled forward too**, on request, because a show page that could mark and watchlist but never say "I gave up on this" left `dropped` as a value the whole app could read and nothing could write: `POST` / `DELETE /video/shows/{id}/drop`, show-only, idempotent both ways, never a provider call, with the two statements that write the value living in `common/status.go` beside the recomputes — the single-writer rule covers the column, not just the recompute. Only a started show can be dropped (no episode watch, no state row, a 422), the un-drop clears to `watching` and recomputes in the same transaction so a show dropped after finishing returns to *watched*, and Up Next needed no change at all: its query already excluded dropped shows. **Restoring a Ticket Box backup was then pulled forward too**, on request — it belonged to no milestone: `POST` / `GET /video/restore/ticket-box` take the version-2 JSON export of the author's own Trakt client and fold its history, ratings and watchlist into the user's state, replacing the watches of every item the file has watches for and upserting the rest, skipping-and-reporting what sofalog cannot take, materialising untracked items through the ordinary tracking gate, as an in-memory job the SPA polls from Settings → Restore backup ([D-023](#d-023--a-ticket-box-dump-is-the-one-import-path)). **Per-season progress and the episode-rating average on the show page's season grid were then pulled forward too**, on request: two derived, additive per-user fields on each season entry — watched / aired / total for that one season (Specials counting their own episodes, since this is display rather than the completion rule), and the mean of the user's episode ratings in it, a season not being rateable itself ([D-020](#d-020--seasons-are-not-rateable)); both null for an untracked show. **Similar titles were then pulled forward too**, on request — they belonged to no milestone: the movie and show pages' placeholder "Similar" rail renders TMDB's **recommendations** out of the item's own snapshot — no new provider call, stored verbatim in `metadata_json`, every card a foreign title reached by `tmdb_id` with its poster through the cache proxy ([D-024](#d-024--similar-titles-ride-the-item-snapshot)). **The scheduled TMDB refresh was then pulled forward too**, on request — D-006's one scheduler, now carrying two separately configured jobs ([D-025](#d-025--two-refresh-jobs-split-by-current-interest-on-the-row-timestamp)): an **active** job (default weekly) for every movie and show on any watchlist and every followed show still in production, and an **archive** job (default quarterly) for watched movies and followed shows TMDB has ended or cancelled, neither on any watchlist. Both re-fetch a show's root and its **open** seasons only, both are driven by the row's own `fetched_at` rather than a last-run record, and every hourly tick ends with the local status sweep — D-010's whole-table pass — whatever the intervals say. **A person details page was then pulled forward too**, on request — it belonged to no milestone: every cast card with a TMDB person id links to `video/person-details?tmdb_id=`, served live from TMDB on every view and never a catalog row, its filmography marked against the library by TMDB id ([D-027](#d-027--the-person-page-is-always-live-and-never-a-catalog-row)). **Matching watchlists were then pulled forward too**, on request — they belonged to no milestone and carve one narrow, opt-in exception out of "no sharing": a `users.match_watchlist` consent flag only its own account may set, a `match_user` filter on `GET /video/watchlist` that intersects the caller's list with every named consenting user's, and a peer list carrying id and label only ([D-028](#d-028--matching-watchlists-is-opt-in-and-only-ever-shows-the-overlap-with-your-own-list)). **One-way rating sync to the user's own TMDB account was then pulled forward too**, on request — it belonged to no milestone and is the product's first write to a provider: Settings → TMDB account links the user's own account through TMDB's approval page (the link is the opt-in), every local rating write queues a row in an outbox inside its own transaction, a worker drains it in the background, linking backfills the ratings already held, watchlist adds and removes ride the same outbox, and unlinking stops the push without touching TMDB's ratings or list ([D-029](#d-029--ratings-push-one-way-to-the-users-own-tmdb-account)). **A setup step after linking was then added**, on request: per kind, pull TMDB's list into the library once, push sofalog's once, or skip, plus a per-kind switch for the ongoing push that lives on the page afterwards ([D-036](#d-036--the-link-is-followed-by-a-one-time-setup-pull-push-or-skip-per-kind-and-per-kind-switches)). **Favorites were then pulled forward too**, on request — they belonged to no milestone: a third independent axis for movies and shows, modelled on the watchlist byte for byte — `POST` / `DELETE /video/favorites`, a heart beside the bookmark on the movie and show pages, and a Favorites page over `GET /video/favorites`. A favorite is a tracking action and a D-008 reference, keeps the item on the active refresh cadence, mirrors to the linked TMDB account through the same outbox, and stays off the upcoming calendar ([D-030](#d-030--favorites-are-a-third-independent-axis)). **The Jellyfin library scan was then pulled forward too**, on request — it belonged to no milestone and reverses one line of D-021: when `JELLYFIN_URL` and `JELLYFIN_API_KEY` are set, a background scan reads what the household's Jellyfin server holds, matches movies and seasons by TMDB id, and the `jellyfin` copy tile mirrors the answer for every user — read-only, refused by the copy routes, refetched on a schedule and on "Scan now" under Settings → Jellyfin. It never calls TMDB, never adds an item, and reads presence, not playback ([D-033](#d-033--the-jellyfin-tile-mirrors-the-households-server-when-one-is-configured)). **Trending and popular lists were then pulled forward too**, on request — they belonged to no milestone: a Trending page over `GET /video/trending` (today / this week) and a Discover tab over `GET /video/discover` — TMDB's `/discover` listing with its sort orders and filters, the popular list when unfiltered, its option lists from `GET /video/discover/options` — every list served live on every view, paged by TMDB's own `page` behind a "Load more" button and never stored — the person page's rule, an eighth provider call site — each card marked against the library by a local join and linking by local id when the catalog holds it ([D-034](#d-034--the-trending-and-popular-lists-are-always-live-and-never-a-catalog-row)). **Statistics were then pulled forward too**, on request — they belonged to no milestone and reverse one word of §9: a Stats page over `GET /video/stats`, every section computed on the server from the user's own log, ratings and show states for all time or one calendar year in their zone, never stored, never shared, never a provider call ([D-039](#d-039--statistics-are-a-read-only-projection-of-your-own-log-computed-on-the-server-in-your-zone)). **The backup file on the web was then pulled forward too**, on request — it belonged to no milestone: Settings → Backup & restore downloads the Android app's backup file from `GET /video/backup`, and the Restore page's Sofalog backup card restores one through the backup-file importer, so a file made on either side restores on the other ([D-043](#d-043--the-backup-file-is-one-document-written-and-restored-by-both-the-web-and-the-android-app)) |
+| **M1.5** — show tracking | Pulled forward from M2 on request, because a show page whose "Mark As Watched" is permanently disabled is a dead end. Adds the `shows` and `episodes` catalog tables, `user_show_states`, and a `show_id` on `seasons` (see [D-015](#d-015--the-details-views-may-call-tmdb-live-for-untracked-snapshot-with-bounded-staleness-for-tracked) — a season VIEW must not create rows at all; only tracking writes a season, so the column is **NOT NULL**); `RecomputeShowStatus` as the second writer in `common/status.go`; episode marking and the **"mark whole show watched"** bulk action; show and episode ratings but **not** seasons ([D-020](#d-020--seasons-are-not-rateable)); derived show progress; the show asset tree with every season poster and episode still downloaded eagerly; the show details view gains its snapshot/refresh/stale-serve half; the history feed **gains its episode entries**; and **show watchlisting, also pulled forward on request** — a show is watchlistable from its details page and the watchlist page lists both kinds together; and **removing a single watch entry, also pulled forward on request** — a watch-history list you cannot correct is one where a mis-tap is permanent, so the details-page timeline deletes one row by its id and the status recomputes with it; and **dated watch logging with an optional rating, also pulled forward on request** — [D-009](#d-009--rewatch-history-is-first-class-for-video)'s deferred "log a rewatch" operation, which is what lets the movie and episode pages' watch button stay usable after the first press. The timeline itself runs on **all four** video details pages, scoped three ways — one target, one season's episodes, or one show's across every season. The season and show forms are **scopes, not targets** (neither is ever itself watched), so they are separate query parameters rather than `target_type` values, and at most one narrowing may be sent. The whole-show mark later gained the **bulk dialog** — remaining episodes vs a full rewatch, and per-row dating: now, one fixed instant, each episode's air date, or each season's premiere with a fallback for seasons that have none (see [Bulk actions](#bulk-actions)). **"Mark whole season watched" was then pulled forward too**, on request: the same endpoint's `scope: season` (the season is the target; Specials are refused), the same dialog on the season page, the premiere fallback narrowed to that one season. **The currently-watching home view ("Up Next") was then pulled forward too**, on request, replacing the M0 dummy: started shows only (≥1 episode watch, dropped excluded — a watchlisted-but-never-started show does not appear), and the next episode is the first non-special episode **strictly after the highest watched position** — after S1E2 the answer is S1E3, never S1E1, and a show with nothing after its highest watched episode is absent rather than wrapping around. An unaired or undated next episode stays listed, flagged `aired: false` and badged "Upcoming" on the card, unless the release-date filters remove it — and an episode dated the user's today, which already reads as aired, carries its own `airs_today` flag and an "Airs today" badge; `only_released` splices D-012's predicate verbatim. **Owned copies were then pulled forward too**, on request — they belonged to no milestone: `user_video_copies` records which formats/services a user holds an item on, per movie and **per season** ([D-021](#d-021--owned-copies-are-per-user-and-per-season-for-shows)); the detail pages' "Your copies" tiles stop being a demo, a show-level tap fans out across every non-special season, and the show page's tiles report per-kind coverage ("3 of 5 seasons"). **Online providers were then pulled forward too**, on request — they belonged to no milestone either: the "Watch now" section's streaming half stops being a demo and renders TMDB's watch-provider data for one server-configured country, on the movie, show, season and episode pages, with locally proxied service logos and the JustWatch credit ([D-022](#d-022--online-providers-ride-the-item-snapshot-region-is-server-config)). **The Up Next card's mark-watched action was then pulled forward too**, on request, because a card that could only take you elsewhere made the one thing the view is for a trip through another page — and later **removed from the SPA**, on request: the SPA being desktop-first, a click on the card's poster goes to the episode's details page (a real link), and that page's dated watch dialog is the one place an episode is marked; the SPA's Up Next page itself is read-only. The Android app keeps the action behind a long press on the card, which is a requirement there. The season grid's per-episode tick was later removed: its stills are read-only badges (watched, the user's rating, the TMDB score — the history card's), and the season-level bulk button is that page's only mark action, so no one-tap undated mark remains in the SPA. **The user-set drop / un-drop path was then pulled forward too**, on request, because a show page that could mark and watchlist but never say "I gave up on this" left `dropped` as a value the whole app could read and nothing could write: `POST` / `DELETE /video/shows/{id}/drop`, show-only, idempotent both ways, never a provider call, with the two statements that write the value living in `common/status.go` beside the recomputes — the single-writer rule covers the column, not just the recompute. Only a started show can be dropped (no episode watch, no state row, a 422), the un-drop clears to `watching` and recomputes in the same transaction so a show dropped after finishing returns to *watched*, and Up Next needed no change at all: its query already excluded dropped shows. **Restoring a Ticket Box backup was then pulled forward too**, on request — it belonged to no milestone: `POST` / `GET /video/restore/ticket-box` take the version-2 JSON export of the author's own Trakt client and fold its history, ratings and watchlist into the user's state, replacing the watches of every item the file has watches for and upserting the rest, skipping-and-reporting what sofalog cannot take, materialising untracked items through the ordinary tracking gate, as an in-memory job the SPA polls from Settings → Restore backup ([D-023](#d-023--a-ticket-box-dump-is-the-one-import-path)). **Per-season progress and the episode-rating average on the show page's season grid were then pulled forward too**, on request: two derived, additive per-user fields on each season entry — watched / aired / total for that one season (Specials counting their own episodes, since this is display rather than the completion rule), and the mean of the user's episode ratings in it, a season not being rateable itself ([D-020](#d-020--seasons-are-not-rateable)); both null for an untracked show. **Similar titles were then pulled forward too**, on request — they belonged to no milestone: the movie and show pages' placeholder "Similar" rail renders TMDB's **recommendations** out of the item's own snapshot — no new provider call, stored verbatim in `metadata_json`, every card a foreign title reached by `tmdb_id` with its poster through the cache proxy ([D-024](#d-024--similar-titles-ride-the-item-snapshot)). **The scheduled TMDB refresh was then pulled forward too**, on request — D-006's one scheduler, now carrying two separately configured jobs ([D-025](#d-025--two-refresh-jobs-split-by-current-interest-on-the-row-timestamp)): an **active** job (default weekly) for every movie and show on any watchlist and every followed show still in production, and an **archive** job (default quarterly) for watched movies and followed shows TMDB has ended or cancelled, neither on any watchlist. Both re-fetch a show's root and its **open** seasons only, both are driven by the row's own `fetched_at` rather than a last-run record, and every hourly tick ends with the local status sweep — D-010's whole-table pass — whatever the intervals say. **A person details page was then pulled forward too**, on request — it belonged to no milestone: every cast card with a TMDB person id links to `video/person-details?tmdb_id=`, served live from TMDB on every view and never a catalog row, its filmography marked against the library by TMDB id ([D-027](#d-027--the-person-page-is-always-live-and-never-a-catalog-row)). **Matching watchlists were then pulled forward too**, on request — they belonged to no milestone and carve one narrow, opt-in exception out of "no sharing": a `users.match_watchlist` consent flag only its own account may set, a `match_user` filter on `GET /video/watchlist` that intersects the caller's list with every named consenting user's, and a peer list carrying id and label only ([D-028](#d-028--matching-watchlists-is-opt-in-and-only-ever-shows-the-overlap-with-your-own-list)). **One-way rating sync to the user's own TMDB account was then pulled forward too**, on request — it belonged to no milestone and is the product's first write to a provider: Settings → TMDB account links the user's own account through TMDB's approval page (the link is the opt-in), every local rating write queues a row in an outbox inside its own transaction, a worker drains it in the background, linking backfills the ratings already held, watchlist adds and removes ride the same outbox, and unlinking stops the push without touching TMDB's ratings or list ([D-029](#d-029--ratings-push-one-way-to-the-users-own-tmdb-account)). **A setup step after linking was then added**, on request: per kind, pull TMDB's list into the library once, push sofalog's once, or skip, plus a per-kind switch for the ongoing push that lives on the page afterwards ([D-036](#d-036--the-link-is-followed-by-a-one-time-setup-pull-push-or-skip-per-kind-and-per-kind-switches)). **Favorites were then pulled forward too**, on request — they belonged to no milestone: a third independent axis for movies and shows, modelled on the watchlist byte for byte — `POST` / `DELETE /video/favorites`, a heart beside the bookmark on the movie and show pages, and a Favorites page over `GET /video/favorites`. A favorite is a tracking action and a D-008 reference, keeps the item on the active refresh cadence, mirrors to the linked TMDB account through the same outbox, and stays off the upcoming calendar ([D-030](#d-030--favorites-are-a-third-independent-axis)). **The Jellyfin library scan was then pulled forward too**, on request — it belonged to no milestone and reverses one line of D-021: when `JELLYFIN_URL` and `JELLYFIN_API_KEY` are set, a background scan reads what the household's Jellyfin server holds, matches movies and seasons by TMDB id, and the `jellyfin` copy tile mirrors the answer for every user — read-only, refused by the copy routes, refetched on a schedule and on "Scan now" under Settings → Jellyfin. It never calls TMDB, never adds an item, and reads presence, not playback ([D-033](#d-033--the-jellyfin-tile-mirrors-the-households-server-when-one-is-configured)). **Trending and popular lists were then pulled forward too**, on request — they belonged to no milestone: a Trending page over `GET /video/trending` (today / this week) and a Discover tab over `GET /video/discover` — TMDB's `/discover` listing with its sort orders and filters, the popular list when unfiltered, its option lists from `GET /video/discover/options` — every list served live on every view, paged by TMDB's own `page` behind a "Load more" button and never stored — the person page's rule, an eighth provider call site — each card marked against the library by a local join and linking by local id when the catalog holds it ([D-034](#d-034--the-trending-and-popular-lists-are-always-live-and-never-a-catalog-row)). **Statistics were then pulled forward too**, on request — they belonged to no milestone and reverse one word of §9: a Stats page over `GET /video/stats`, every section computed on the server from the user's own log, ratings and show states for all time or one calendar year in their zone, never stored, never shared, never a provider call ([D-039](#d-039--statistics-are-a-read-only-projection-of-your-own-log-computed-on-the-server-in-your-zone)). **The backup file on the web was then pulled forward too**, on request — it belonged to no milestone: Settings → Backup & restore downloads the Android app's backup file from `GET /video/backup`, and the Restore page's Sofalog backup card restores one through the backup-file importer, so a file made on either side restores on the other ([D-043](#d-043--the-backup-file-is-one-document-written-and-restored-by-both-the-web-and-the-android-app)). **Deleting your data on the web was then pulled forward too**, on request — it belonged to no milestone: Settings → Delete data has the Android app's two actions, *Delete movies and shows* over `DELETE /video/library` and *Delete everything*, which follows it with the TMDB unlink and each account setting back to its default; nothing is deleted on TMDB, and a paired device takes the empty library at its next sync ([D-044](#d-044--the-web-app-can-delete-a-users-library-and-the-server-says-nothing-to-tmdb-about-it)). **Restoring a Trakt account was then added**, on request — it belonged to no milestone: `POST` / `GET /video/restore/trakt` take the zip Trakt's own data export gives, and the user picks between making the titles it names match Trakt and replacing the whole library with it; the Android app has the same restore ([D-045](#d-045--a-trakt-export-archive-restores-a-whole-trakt-account-from-a-file)) |
 | **M2** — shows, the rest | What M1.5 left: the upcoming calendar — shipped as a poster grid in date order with the date on each card, widened on request to watchlisted shows and to unreleased watchlisted movies ([D-026](#d-026--the-upcoming-calendar-is-a-day-agenda-over-followed-and-watchlisted-items)). **Closed.** |
 | **M3** — books | **Withdrawn** ([D-035](#d-035--books-are-withdrawn-from-scope)): the component was specified, its first slice shipped, and the whole of it was then removed when the product narrowed to video and games. The number is kept so M4 and M5 keep theirs |
 | **M4** — games | Manual Steam sync with per-game import selection and per-game overwrite choice; achievements + icons; hours played; manual entry of hours and achievements |
@@ -1105,9 +1132,12 @@ Decided against rather than forgotten:
   them, but no integration, webhook endpoint or progress tracking is built. The Jellyfin library
   scan ([D-033](#d-033--the-jellyfin-tile-mirrors-the-households-server-when-one-is-configured))
   reads what the server *holds*, never what was *played*: presence, not scrobbling.
-- **Trakt / Letterboxd / Goodreads imports through their APIs.** The one import path is the Ticket
-  Box dump file ([D-023](#d-023--a-ticket-box-dump-is-the-one-import-path)): the user's own Trakt
-  client's export, read from a file the user already holds; sofalog never calls Trakt.
+- **Trakt / Letterboxd / Goodreads imports through their APIs.** Two **files** are the only imports:
+  the Ticket Box dump ([D-023](#d-023--a-ticket-box-dump-is-the-one-import-path)), the user's own
+  Trakt client's export, and the archive Trakt's own data export produces
+  ([D-045](#d-045--a-trakt-export-archive-restores-a-whole-trakt-account-from-a-file)). Both are read from a
+  file the user already holds; sofalog never calls Trakt, holds no Trakt credential and gains no
+  Trakt client.
   sofalog's own backup file ([D-043](#d-043--the-backup-file-is-one-document-written-and-restored-by-both-the-web-and-the-android-app)) is not a third-party import: it is read back where it was written.
 - **Books** — the third component (Open Library, ownership and reading state) was specified and
   its first slice built, then withdrawn ([D-035](#d-035--books-are-withdrawn-from-scope)). No
@@ -1133,8 +1163,8 @@ Decided against rather than forgotten:
 - **Manual entry for movies and shows** — TMDB search is the only path. Manual entry *is* first-class
   for game hours and achievements.
 
-Deferred but anticipated: **importing sofalog's own export archive back in** — the Restore
-page's disabled "Sofalog dump" card. Until it lands, restore is done by restoring the data volume.
+Deferred but anticipated: **importing sofalog's own export archive back in**; the Restore page
+carries no placeholder for it. Until it lands, restore is done by restoring the data volume.
 The Android backup file's server-side importer
 ([D-040](#d-040--the-android-app-is-a-local-first-client-standalone-or-an-outbox-and-a-snapshot-against-a-server-that-stays-the-source-of-truth))
 is not that archive: it carries a user's video state only — no catalog, no images, no games. It is
@@ -1813,7 +1843,9 @@ per-media-type tables hold what sofalog reasons about; this is not that).
 ### D-023 — a Ticket Box dump is the one import path
 
 §9 rules out Trakt, Letterboxd and Goodreads imports, and this decision does not reverse that: it
-admits one **file**, from one app, and nothing over the wire. Ticket Box is the author's own Trakt
+admits one **file**, from one app, and nothing over the wire. ([D-045](#d-045--a-trakt-export-archive-restores-a-whole-trakt-account-from-a-file)
+later admitted a second file by the same reasoning — the archive Trakt itself exports — so "the
+one import path" in this heading now reads "the first".) Ticket Box is the author's own Trakt
 client, and its backup export — watch history, ratings, watchlist and favorites, each entry
 addressed by TMDB id — is the record a first-time sofalog user already holds. Refusing it would mean re-marking a
 decade of viewings by hand, which is the failure "your data lives on your server" exists to avoid.
@@ -2481,8 +2513,8 @@ button — one-time by definition; unlink and link is the redo, and it asks the 
 single `Service` struct whose methods were spread across every file: finding "everything about Up
 Next" meant scanning a flat list. The component is now split **by feature** — `upnext`,
 `upcoming`, `history`, `watches`, `ratings`, `lists`, `copies`, `jellyfin`, `details`, `people`,
-`discover`, `media`, `restore`, `tmdbaccount`, `refresh` (and, since, `stats`, `imdb` and
-`devicesync`) — with one `common` package for what they share. The SPA's `src/features/video/` mirrors it (`upnext/`, `lists/`, `details/`, …, plus
+`discover`, `media`, `restore`, `tmdbaccount`, `refresh` (and, since, `stats`, `imdb`,
+`devicesync` and `erase`) — with one `common` package for what they share. The SPA's `src/features/video/` mirrors it (`upnext/`, `lists/`, `details/`, …, plus
 `common/` for the api module and shared components).
 
 The choices that came with it:
@@ -2725,8 +2757,9 @@ defaulting to `RO`; changing it costs each tracked title one refetch on its next
   batch:** every later command of the batch on the same title is answered retry too, so order is
   kept where it matters, and the rest of the batch is still applied. An unsupported command holds
   its title back the same way. **No command applies while a file import runs for that user** — a
-  Ticket Box restore or a backup upload (below): every command not already settled is answered
-  retry (`import_running`). An import makes a title's state the file's when it reaches that
+  Ticket Box restore, a Trakt restore (D-045) or a backup upload (below): every command not
+  already settled is answered retry (`import_running`). An import makes a title's state the
+  file's when it reaches that
   title, and the file was written before the command; applied to a title the job has not reached
   yet, the command's row would be removed by it, and since the command was acknowledged the next
   snapshot would take it off the phone as well. A first upload to an empty server materialises
@@ -3076,8 +3109,9 @@ has none, **whether to use the server's** (both above).
   the server's". **It is built: `POST` / `GET /video/sync/backup`** (package
   `features/video/restore`, which owns the runner; the route sits under the linked protocol's
   prefix because a linked device is its only caller). The job answers `RestoreJob` with `kind`
-  `sofalog_backup`, keeps its own status and last report beside the Ticket Box job's, and is
-  refused with a 409 while a job of **either** kind runs for that user. It answers a session as
+  `sofalog_backup`, keeps its own status and last report beside the Ticket Box job's and the
+  Trakt job's (D-045), and is refused with a 409 while a file import of **any** kind runs for that
+  user. It answers a session as
   well as a token. Six rules are the server's own:
   - **The replace is a diff, not a rewrite.** Each title's rows are read in the transaction that
     changes them. A watch the server already holds at that instant stays the same row — its id,
@@ -3527,7 +3561,8 @@ The rules:
 - **The restore is D-040's importer, unchanged** — per title, a diff, nothing removed on TMDB,
   `jellyfin` copies left to the scan while it owns the kind. A web restore is one more caller.
 - **It is not the M5 export archive** and does not start it: no catalog, no images, no games, no
-  settings. The Restore page keeps the disabled **Sofalog dump** card for that archive.
+  settings. The Restore page has no card for that archive; its placeholder was removed as a
+  duplicate of **Sofalog backup**.
 - **A pure local read and a file the user asked for**, so it needs no milestone of its own beyond
   this pull-forward. It holds no secret: no TMDB session, no key, no setting.
 
@@ -3535,3 +3570,126 @@ The rules:
 file's name are the server's to state (D-038), and a second writer in JavaScript would be one more
 copy of the format to keep in step. **Rejected:** a separate web-only format or importer — two
 formats would make the phone's file and the web's two things to restore, which is the problem.
+
+### D-044 — the web app can delete a user's library, and the server says nothing to TMDB about it
+
+**Decision:** Settings → **Delete data** in the web app carries the Android app's two actions.
+*Delete movies and shows* is `DELETE /video/library`: one transaction that removes the signed-in
+user's rows from `user_watch_history`, `user_movie_states`, `user_show_states`,
+`user_video_ratings`, `user_video_watchlist`, `user_video_favorites` and `user_video_copies`, and
+empties their `user_tmdb_sync` queue. *Delete everything* is that request followed, from the SPA,
+by the routes that already exist: the TMDB unlink, then the time zone, the clock and the matching
+consent each set back to its default.
+
+**Why:** the phone could start over and the server could not — the only whole-user removal was an
+admin deleting the account, which a user cannot do to themselves and which takes the sign-in with
+it. Restoring a backup replaces titles one at a time and never removes a title the file does not
+name, so there was no way back to an empty library.
+
+The rules:
+
+- **Nothing is deleted on TMDB.** The queue is emptied; no `delete` row is enqueued. This is the
+  Android action's rule and D-029's unlink rule: the account is the user's, not sofalog's. A user
+  who wants TMDB emptied too does that on TMDB.
+- **The catalog and its artwork stay.** They are shared, and D-008's sweep is not built, so — like
+  the account delete — this writes no `pending_deletions` row and must not become that sweep's
+  only caller.
+- **The state rows are deleted directly.** `common/status.go` stays the single writer of a
+  *value*; with no watch left its recompute would remove the row anyway, and `dropped`, the one
+  value a recompute carries through, is meant to go here.
+- **The account stays**: its sign-in, sessions, paired devices and `user_sync_commands` — the
+  batch's ledger of applied command ids, which must outlive the delete so a command a phone
+  re-sends is acknowledged rather than applied twice.
+- **A paired device is emptied, and needs no new protocol.** The server is the source of truth
+  (D-040) and the snapshot's revision is a hash of its content, so the empty library is a new
+  revision the phone applies at its next pull. This is the opposite of the phone's own delete,
+  which refills from the server. Commands a phone queued before the delete still apply when they
+  arrive: they are writes the user made.
+- **Refused with a 409 while a file import or the TMDB setup pull runs** for the account: both
+  write one title at a time, and a delete beside one would be half undone. The `erase` package
+  asks through two interfaces `video.go` fills, naming no sibling (D-037).
+- **A session only.** A device token gets a 403: the phone has no command for it, and a batch of
+  commands must never be able to end in one. The one other caller of the delete itself
+  (`common.DeleteLibrary`) is a Trakt restore in its overwrite mode
+  ([D-045](#d-045--a-trakt-export-archive-restores-a-whole-trakt-account-from-a-file)), which a token may
+  start: that is one request the user confirmed on the phone, not a queued command.
+- ***Delete everything* is not one transaction, on purpose.** The library goes first, since it is
+  the only step that can be refused; every step is idempotent, so a failure midway is finished by
+  pressing the button again. A server-side "everything" would have `erase` reach into the TMDB
+  link and into `auth`'s columns for the sake of an atomicity nothing reads.
+
+**Rejected:** pushing removals to TMDB — one click would empty an account sofalog does not own,
+with no undo on either side. **Rejected:** letting a user delete their own account here — under
+OIDC the next sign-in would provision it again, and with local auth the last admin could lock the
+server; that stays the admin's action on the Users page. **Rejected:** a tombstone that makes a
+phone drop its queued commands — a protocol change on both sides for writes that are still the
+user's own.
+
+### D-045 — a Trakt export archive restores a whole Trakt account, from a file
+
+**Decision:** Settings → Backup & restore gains a third source, **Trakt export**: the zip Trakt's
+own data export gives a user, uploaded as it is. `POST /video/restore/trakt?mode=merge|overwrite`
+starts the restore, `GET` on the same path reads its job, and `POST /video/restore/trakt/preview`
+counts what the archive would bring without writing. The Android app has the same restore: on the
+device when standalone, handed to the server when linked.
+
+**Why:** [D-023](#d-023--a-ticket-box-dump-is-the-one-import-path) admitted one file because it was
+the record a first-time user already held. That is true of far more people for Trakt's own export
+than for Ticket Box's, which only its author's app writes. The reasoning is D-023's unchanged: a
+decade of viewings is not re-marked by hand, and reading a file the user already downloaded makes
+sofalog no more dependent on Trakt than reading a spreadsheet would.
+
+The rules:
+
+- **A file, never Trakt's API.** No Trakt client, no credential, no OAuth, no fourth provider.
+  §9's line stands: the import *through their APIs* is still out. The only provider traffic is the
+  materialisation of titles not yet in the catalog (D-015), as for every restore.
+- **The format is Trakt's, so the decode is lenient.** Unlike the two other imports, a field
+  sofalog does not read is ignored — Trakt adds fields as it pleases and no version number guards
+  the format. Files are matched by bare name and numeric page (`watched-history-N.json`,
+  `ratings-movies|shows|seasons|episodes-N.json`, `lists-watchlist.json`, `lists-favorites.json`,
+  `hidden-progress-watched.json`, `user-profile.json` for the account's name); everything else in
+  the archive is never opened. A file of the export that is *not* the JSON list it should be
+  refuses the whole export rather than importing without it: with titles made to match the file,
+  an unread history page would read as "never watched".
+- **Two modes, asked before anything is written.** `merge`: every title the export names is one
+  exact group, as in a sofalog backup (D-043) — its watches, ratings, watchlist and favorite rows
+  and a show's drop are made to match, what the export lacks for that title is removed, and every
+  other title is untouched. `overwrite`: the library is deleted first by the delete D-044 defines
+  (`common.DeleteLibrary`, its one other caller), then the same import runs. Merge is the default
+  because it cannot lose what Trakt does not know.
+- **Owned copies are not the export's to state.** In `merge` a named title keeps its copies
+  (`keepCopies` on the group — the one thing an exact group may not decide); in `overwrite` they go
+  with the library, because that is what "replace my whole library" says.
+- **Hidden from progress is Trakt's drop** (D-010). A hidden show becomes `dropped` at its
+  `hidden_at`, but only when the export itself has a watch for it — a show nobody started cannot be
+  dropped, and a hidden show the export says nothing else about must not become a group at all, or
+  the exact write would only empty it. A hidden season is skipped: sofalog drops a show, never one
+  season.
+- **What sofalog has no place for is skipped and reported**, never a failure: season ratings
+  (D-020), seasons and episodes on the watchlist (D-011), entries with no TMDB id. Personal lists,
+  comments, notes, the collection and playback progress are not read; importing the collection as
+  owned copies was considered and left out — Trakt's collection says a title is owned, not on what.
+- **`action` is the `watch_type`.** `watch`, `checkin` and `scrobble` are sofalog's own three
+  provenance labels, so the restore keeps them; it still builds no scrobbling (§9).
+- **It is the backup importer's run** — a diff per title, one transaction per title, one job per
+  user across all three kinds of file, TMDB's outbox filled for what changed (D-029). The
+  overwrite's delete is its own transaction ahead of the first title: an interrupted run leaves the
+  library partly restored, and the same archive again finishes it. An overwrite is refused for an
+  export that names no title (it would only delete) and while the TMDB setup pull runs (D-036).
+- **A device token may start it, overwrite included.** A linked phone hands the archive over
+  exactly as it hands a backup file (D-040); the overwrite is one request the user confirmed on the
+  phone, not a command a batch can end in, which is what D-044's session-only rule guards.
+- **The upload is the zip itself**, not JSON and not a form, capped at 32 MiB; the files read may
+  unzip to 256 MiB together and hold 500,000 entries together, and nothing unrecognised is inflated
+  on the server. The entries are counted as they are decoded, because the bytes alone do not bound
+  the memory a list of empty entries decodes into; an export past either limit is refused whole.
+- **The rules exist in Go and Kotlin**, held together by `fixtures/video-rules/trakt-restore.json`.
+
+**Rejected:** a Trakt API import (OAuth, a client id, a fourth provider, and a dependency on a
+service the project exists to be independent of). **Rejected:** unzipping in the browser and
+posting JSON — a second reader of the format in JavaScript, where the preview route gives the page
+the server's own count. **Rejected:** Ticket Box's replace-only-where-the-file-has-watches rule for
+`merge` — an export is the whole account, so a title's rating or watchlist row that Trakt no longer
+has is stale, not missing. **Rejected:** a third mode that only adds — it is what merging two
+histories would need, and a dated watch always inserts, so running it twice would double the log.

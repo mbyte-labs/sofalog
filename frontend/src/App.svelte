@@ -24,6 +24,7 @@
   import RestoreFilePage from './features/settings/RestoreFilePage.svelte'
   import TMDBAccountPage from './features/settings/TMDBAccountPage.svelte'
   import JellyfinPage from './features/settings/JellyfinPage.svelte'
+  import DeleteDataPage from './features/settings/DeleteDataPage.svelte'
   import LoginPage from './features/auth/LoginPage.svelte'
   import SetupPage from './features/auth/SetupPage.svelte'
   import UsersPage from './features/auth/UsersPage.svelte'
@@ -71,8 +72,8 @@
     { path: 'video/person-details', component: PersonDetailsPage },
     { path: 'games', component: ComingSoon, props: { title: 'Games' } },
     { path: 'settings', component: SettingsPage },
-    // Backup & restore before its two format pages — same prefix-before-path
-    // rule. One page restores both formats; `source` picks which.
+    // Backup & restore before its three format pages — same prefix-before-path
+    // rule. One page restores every format; `source` picks which.
     { path: 'settings/restore', component: RestorePage },
     {
       path: 'settings/restore/ticket-box',
@@ -81,11 +82,14 @@
     },
     // The sofalog backup file, the Android app's and this app's own (D-043).
     { path: 'settings/restore/sofalog', component: RestoreFilePage, props: { source: 'sofalog' } },
+    // A Trakt export archive, as Trakt's own export gives it (D-045).
+    { path: 'settings/restore/trakt', component: RestoreFilePage, props: { source: 'trakt' } },
     { path: 'settings/data-sources', component: DataSourcesPage },
     // The TMDB link callback lands here with ?tmdb_link=<code> (D-029).
     { path: 'settings/tmdb', component: TMDBAccountPage },
     // The Jellyfin library scan's status and "scan now" (D-033).
     { path: 'settings/jellyfin', component: JellyfinPage },
+    { path: 'settings/delete', component: DeleteDataPage },
     { path: 'settings/users', component: UsersPage },
     { path: 'settings/devices', component: DevicesPage },
     // The Android app's browser pairing lands here with ?name=&challenge=&state=

@@ -1,0 +1,1690 @@
+{
+  "now": "2026-11-19T12:00:00Z",
+  "names": [
+    {
+      "name": "watched-history-1.json",
+      "read": true
+    },
+    {
+      "name": "watched-history.json",
+      "read": true
+    },
+    {
+      "name": "ratings-episodes-17.json",
+      "read": true
+    },
+    {
+      "name": "ratings-movies.json",
+      "read": true
+    },
+    {
+      "name": "ratings-shows-2.json",
+      "read": true
+    },
+    {
+      "name": "ratings-seasons.json",
+      "read": true
+    },
+    {
+      "name": "lists-watchlist.json",
+      "read": true
+    },
+    {
+      "name": "lists-favorites.json",
+      "read": true
+    },
+    {
+      "name": "hidden-progress-watched.json",
+      "read": true
+    },
+    {
+      "name": "user-profile.json",
+      "read": true
+    },
+    {
+      "name": "hidden-progress-watched-reset.json",
+      "read": false
+    },
+    {
+      "name": "hidden-progress-collected.json",
+      "read": false
+    },
+    {
+      "name": "hidden-calendar.json",
+      "read": false
+    },
+    {
+      "name": "watched-movies-1.json",
+      "read": false
+    },
+    {
+      "name": "watched-shows.json",
+      "read": false
+    },
+    {
+      "name": "watched-playback.json",
+      "read": false
+    },
+    {
+      "name": "lists-lists.json",
+      "read": false
+    },
+    {
+      "name": "lists-list-25366012-watch-with-family.json",
+      "read": false
+    },
+    {
+      "name": "collection-movies.json",
+      "read": false
+    },
+    {
+      "name": "user-settings.json",
+      "read": false
+    },
+    {
+      "name": "._watched-history-1.json",
+      "read": false
+    },
+    {
+      "name": "watched-history-1.json.bak",
+      "read": false
+    },
+    {
+      "name": "watched-history-one.json",
+      "read": false
+    },
+    {
+      "name": "Watched-History-1.json",
+      "read": false
+    }
+  ],
+  "cases": [
+    {
+      "name": "a whole account: pages in number order, and the files the import does not read",
+      "files": {
+        "watched-history-10.json": [
+          {
+            "id": 1,
+            "watched_at": "2022-03-03T20:00:00.000Z",
+            "action": "watch",
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            }
+          }
+        ],
+        "watched-history-2.json": [
+          {
+            "id": 1,
+            "watched_at": "2021-02-02T20:00:00.000Z",
+            "action": "checkin",
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            }
+          },
+          {
+            "id": 1,
+            "watched_at": "2021-02-03T21:00:00.000Z",
+            "action": "scrobble",
+            "type": "episode",
+            "episode": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 62086,
+                "tvdb": 3
+              },
+              "title": "An episode",
+              "number": 2,
+              "season": 1
+            },
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1396,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Breaking Bad",
+              "aired_episodes": 62
+            }
+          }
+        ],
+        "watched-history-1.json": [
+          {
+            "id": 1,
+            "watched_at": "2020-01-01T20:00:00.000Z",
+            "action": "watch",
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            }
+          },
+          {
+            "id": 1,
+            "watched_at": "2020-01-02T21:00:00.000Z",
+            "action": "watch",
+            "type": "episode",
+            "episode": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 62085,
+                "tvdb": 3
+              },
+              "title": "An episode",
+              "number": 1,
+              "season": 1
+            },
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1396,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Breaking Bad",
+              "aired_episodes": 62
+            }
+          },
+          {
+            "id": 1,
+            "watched_at": "2020-01-03T21:00:00.000Z",
+            "action": "watch",
+            "type": "episode",
+            "episode": {
+              "ids": {
+                "trakt": 1,
+                "tvdb": 3
+              },
+              "title": "An episode",
+              "number": 0,
+              "season": 0
+            },
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1396,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Breaking Bad",
+              "aired_episodes": 62
+            }
+          }
+        ],
+        "ratings-movies.json": [
+          {
+            "rated_at": "2020-01-01T20:05:00.000Z",
+            "rating": 9,
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            }
+          }
+        ],
+        "ratings-shows-1.json": [
+          {
+            "rated_at": "2021-03-01T10:00:00.000Z",
+            "rating": 10,
+            "type": "show",
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1396,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Breaking Bad",
+              "aired_episodes": 62
+            }
+          }
+        ],
+        "ratings-seasons.json": [
+          {
+            "rated_at": "2021-03-02T10:00:00.000Z",
+            "rating": 9,
+            "type": "season",
+            "season": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 3572
+              },
+              "number": 1
+            },
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1396,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Breaking Bad",
+              "aired_episodes": 62
+            }
+          }
+        ],
+        "ratings-episodes-1.json": [
+          {
+            "rated_at": "2020-01-02T21:05:00.000Z",
+            "rating": 8,
+            "type": "episode",
+            "episode": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 62085,
+                "tvdb": 3
+              },
+              "title": "An episode",
+              "number": 1,
+              "season": 1
+            },
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1396,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Breaking Bad",
+              "aired_episodes": 62
+            }
+          }
+        ],
+        "lists-watchlist.json": [
+          {
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 27205,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "Inception"
+            },
+            "rank": 1,
+            "id": 5,
+            "listed_at": "2019-05-05T08:00:00.000Z",
+            "notes": null,
+            "my_rating": null
+          },
+          {
+            "type": "show",
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1399,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Game of Thrones",
+              "aired_episodes": 62
+            },
+            "rank": 1,
+            "id": 5,
+            "listed_at": "2019-06-06T08:00:00.000Z",
+            "notes": null,
+            "my_rating": null
+          },
+          {
+            "type": "season",
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1396,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Breaking Bad",
+              "aired_episodes": 62
+            },
+            "season": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 3572
+              },
+              "number": 2
+            },
+            "rank": 1,
+            "id": 5,
+            "listed_at": "2019-07-07T08:00:00.000Z",
+            "notes": null,
+            "my_rating": null
+          },
+          {
+            "type": "episode",
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1396,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Breaking Bad",
+              "aired_episodes": 62
+            },
+            "episode": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 62090,
+                "tvdb": 3
+              },
+              "title": "An episode",
+              "number": 1,
+              "season": 2
+            },
+            "rank": 1,
+            "id": 5,
+            "listed_at": "2019-08-08T08:00:00.000Z",
+            "notes": null,
+            "my_rating": null
+          }
+        ],
+        "lists-favorites.json": [
+          {
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            },
+            "rank": 1,
+            "id": 5,
+            "listed_at": "2020-08-09T22:14:45.000Z",
+            "notes": null,
+            "my_rating": null
+          },
+          {
+            "type": "show",
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1396,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Breaking Bad",
+              "aired_episodes": 62
+            },
+            "rank": 1,
+            "id": 5,
+            "listed_at": "2020-08-10T22:14:45.000Z",
+            "notes": null,
+            "my_rating": null
+          }
+        ],
+        "hidden-progress-watched.json": [
+          {
+            "hidden_at": "2023-04-04T09:00:00.000Z",
+            "type": "show",
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1396,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Breaking Bad",
+              "aired_episodes": 62
+            }
+          },
+          {
+            "hidden_at": "2023-05-05T09:00:00.000Z",
+            "type": "show",
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1399,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Game of Thrones",
+              "aired_episodes": 62
+            }
+          },
+          {
+            "hidden_at": "2023-06-06T09:00:00.000Z",
+            "type": "season",
+            "season": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 3572
+              },
+              "number": 5
+            },
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1396,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Breaking Bad",
+              "aired_episodes": 62
+            }
+          },
+          {
+            "hidden_at": "2023-07-07T09:00:00.000Z",
+            "type": "show",
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 60059,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Better Call Saul",
+              "aired_episodes": 62
+            }
+          }
+        ],
+        "hidden-progress-watched-reset.json": [
+          {
+            "hidden_at": "2023-08-08T09:00:00.000Z",
+            "type": "show",
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1399,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Game of Thrones",
+              "aired_episodes": 62
+            }
+          }
+        ],
+        "watched-movies-1.json": [
+          {
+            "plays": 3,
+            "last_watched_at": "2022-03-03T20:00:00.000Z",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            }
+          }
+        ],
+        "watched-shows.json": [
+          {
+            "plays": 3,
+            "reset_at": null,
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1396,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Breaking Bad",
+              "aired_episodes": 62
+            }
+          }
+        ],
+        "lists-list-25366012-watch-with-family.json": [
+          {
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 550,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "Fight Club"
+            },
+            "rank": 1,
+            "id": 5,
+            "listed_at": "2023-06-19T13:40:53.000Z",
+            "notes": null,
+            "my_rating": null
+          }
+        ],
+        "collection-movies.json": [],
+        "user-settings.json": {
+          "user": {
+            "username": "someone"
+          }
+        },
+        "user-profile.json": {
+          "username": "someone",
+          "private": true,
+          "ids": {
+            "slug": "someone"
+          }
+        }
+      },
+      "username": "someone",
+      "skips": [
+        {
+          "kind": "rating",
+          "reason": "season_rating_unsupported",
+          "type": "season",
+          "title": "Breaking Bad"
+        },
+        {
+          "kind": "watchlist",
+          "reason": "watchlist_target_unsupported",
+          "type": "season",
+          "title": "Breaking Bad"
+        },
+        {
+          "kind": "watchlist",
+          "reason": "watchlist_target_unsupported",
+          "type": "episode",
+          "title": "Breaking Bad"
+        },
+        {
+          "kind": "dropped",
+          "reason": "dropped_not_started",
+          "type": "show",
+          "title": "Game of Thrones"
+        },
+        {
+          "kind": "dropped",
+          "reason": "dropped_target_unsupported",
+          "type": "season",
+          "title": "Breaking Bad"
+        },
+        {
+          "kind": "dropped",
+          "reason": "dropped_not_started",
+          "type": "show",
+          "title": "Better Call Saul"
+        }
+      ],
+      "movies": [
+        {
+          "tmdbId": 603,
+          "title": "The Matrix",
+          "watches": [
+            {
+              "at": "2020-01-01T20:00:00Z",
+              "type": "watch"
+            },
+            {
+              "at": "2021-02-02T20:00:00Z",
+              "type": "checkin"
+            },
+            {
+              "at": "2022-03-03T20:00:00Z",
+              "type": "watch"
+            }
+          ],
+          "rating": {
+            "value": 9,
+            "at": "2020-01-01T20:05:00Z"
+          },
+          "watchlistAt": null,
+          "favoriteAt": "2020-08-09T22:14:45Z"
+        },
+        {
+          "tmdbId": 27205,
+          "title": "Inception",
+          "watches": [],
+          "rating": null,
+          "watchlistAt": "2019-05-05T08:00:00Z",
+          "favoriteAt": null
+        }
+      ],
+      "shows": [
+        {
+          "tmdbId": 1396,
+          "title": "Breaking Bad",
+          "watches": [
+            {
+              "season": 1,
+              "episode": 1,
+              "tmdbId": 62085,
+              "at": "2020-01-02T21:00:00Z",
+              "type": "watch"
+            },
+            {
+              "season": 0,
+              "episode": 0,
+              "tmdbId": null,
+              "at": "2020-01-03T21:00:00Z",
+              "type": "watch"
+            },
+            {
+              "season": 1,
+              "episode": 2,
+              "tmdbId": 62086,
+              "at": "2021-02-03T21:00:00Z",
+              "type": "scrobble"
+            }
+          ],
+          "rating": {
+            "value": 10,
+            "at": "2021-03-01T10:00:00Z"
+          },
+          "episodeRatings": [
+            {
+              "season": 1,
+              "episode": 1,
+              "tmdbId": 62085,
+              "value": 8,
+              "at": "2020-01-02T21:05:00Z"
+            }
+          ],
+          "watchlistAt": null,
+          "favoriteAt": "2020-08-10T22:14:45Z",
+          "droppedAt": "2023-04-04T09:00:00Z"
+        },
+        {
+          "tmdbId": 1399,
+          "title": "Game of Thrones",
+          "watches": [],
+          "rating": null,
+          "episodeRatings": [],
+          "watchlistAt": "2019-06-06T08:00:00Z",
+          "favoriteAt": null,
+          "droppedAt": null
+        }
+      ]
+    },
+    {
+      "name": "every refusal names its first failing check",
+      "files": {
+        "watched-history.json": [
+          {
+            "id": 1,
+            "watched_at": "2026-01-01T10:00:00.000Z",
+            "action": "watch",
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 9
+              },
+              "title": "No Id"
+            }
+          },
+          {
+            "id": 1,
+            "watched_at": "2026-01-01T10:00:00.000Z",
+            "action": "watch",
+            "type": "movie",
+            "movie": null
+          },
+          {
+            "id": 1,
+            "watched_at": "yesterday",
+            "action": "watch",
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            }
+          },
+          {
+            "id": 1,
+            "watched_at": "2030-01-01T10:00:00.000Z",
+            "action": "watch",
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            }
+          },
+          {
+            "id": 1,
+            "watched_at": "2026-01-01T10:00:00.000Z",
+            "action": "pause",
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            }
+          },
+          {
+            "id": 1,
+            "watched_at": "2026-01-01T10:00:00.000Z",
+            "action": "watch",
+            "type": "episode",
+            "episode": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 5,
+                "tvdb": 3
+              },
+              "title": "An episode",
+              "number": 1,
+              "season": 1
+            },
+            "show": {
+              "ids": {
+                "trakt": 9
+              },
+              "title": "No Show Id"
+            }
+          },
+          {
+            "id": 1,
+            "watched_at": "2026-01-01T10:00:00.000Z",
+            "action": "watch",
+            "type": "episode",
+            "episode": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 5
+              },
+              "season": 1
+            },
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1399,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Game of Thrones",
+              "aired_episodes": 62
+            }
+          },
+          {
+            "id": 1,
+            "watched_at": "2026-01-01T10:00:00.000Z",
+            "action": "watch",
+            "type": "episode",
+            "episode": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 5,
+                "tvdb": 3
+              },
+              "title": "An episode",
+              "number": 1,
+              "season": -1
+            },
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1399,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Game of Thrones",
+              "aired_episodes": 62
+            }
+          },
+          {
+            "id": 1,
+            "watched_at": "2026-01-01T10:00:00.000Z",
+            "action": "watch",
+            "type": "episode",
+            "episode": null,
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1399,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Game of Thrones",
+              "aired_episodes": 62
+            }
+          },
+          {
+            "id": 1,
+            "watched_at": "2026-01-01T10:00:00.000Z",
+            "action": "watch",
+            "type": "person"
+          },
+          {
+            "id": 1,
+            "watched_at": "2026-01-01T10:00:00.000Z",
+            "action": "watch",
+            "type": null
+          },
+          {
+            "id": 1,
+            "watched_at": "2026-01-01T10:00:00.000Z",
+            "action": "watch",
+            "type": "episode",
+            "episode": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 63056,
+                "tvdb": 3
+              },
+              "title": "An episode",
+              "number": 1,
+              "season": 1
+            },
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1399,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Game of Thrones",
+              "aired_episodes": 62
+            }
+          }
+        ],
+        "ratings-movies.json": [
+          {
+            "rated_at": "2026-01-01T10:00:00.000Z",
+            "rating": 0,
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            }
+          },
+          {
+            "rated_at": "2026-01-01T10:00:00.000Z",
+            "rating": 11,
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            }
+          },
+          {
+            "rated_at": "2026-01-01T10:00:00.000Z",
+            "rating": null,
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            }
+          },
+          {
+            "rated_at": "2026-01-01T10:00:00.000Z",
+            "rating": 7,
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 9
+              },
+              "title": "No Id"
+            }
+          },
+          {
+            "rated_at": "",
+            "rating": 7,
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            }
+          },
+          {
+            "rated_at": "2026-01-01T10:00:00.000Z",
+            "rating": 7,
+            "type": "person"
+          }
+        ],
+        "ratings-episodes.json": [
+          {
+            "rated_at": "2026-01-01T10:00:00.000Z",
+            "rating": 7,
+            "type": "episode",
+            "episode": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 5
+              }
+            },
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1399,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Game of Thrones",
+              "aired_episodes": 62
+            }
+          },
+          {
+            "rated_at": "2026-01-01T10:00:00.000Z",
+            "rating": 7,
+            "type": "episode",
+            "episode": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 5,
+                "tvdb": 3
+              },
+              "title": "An episode",
+              "number": 1,
+              "season": 1
+            },
+            "show": {
+              "ids": {
+                "trakt": 9
+              },
+              "title": "No Show Id"
+            }
+          }
+        ],
+        "lists-watchlist.json": [
+          {
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 9
+              },
+              "title": "No Id"
+            },
+            "rank": 1,
+            "id": 5,
+            "listed_at": "2026-01-01T10:00:00.000Z",
+            "notes": null,
+            "my_rating": null
+          },
+          {
+            "type": "show",
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1399,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Game of Thrones",
+              "aired_episodes": 62
+            },
+            "rank": 1,
+            "id": 5,
+            "listed_at": "2030-01-01T10:00:00.000Z",
+            "notes": null,
+            "my_rating": null
+          },
+          {
+            "type": "list",
+            "rank": 1,
+            "id": 5,
+            "listed_at": "2026-01-01T10:00:00.000Z",
+            "notes": null,
+            "my_rating": null
+          }
+        ],
+        "lists-favorites.json": [
+          {
+            "type": "episode",
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1399,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Game of Thrones",
+              "aired_episodes": 62
+            },
+            "episode": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 63056,
+                "tvdb": 3
+              },
+              "title": "An episode",
+              "number": 1,
+              "season": 1
+            },
+            "rank": 1,
+            "id": 5,
+            "listed_at": "2026-01-01T10:00:00.000Z",
+            "notes": null,
+            "my_rating": null
+          },
+          {
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            },
+            "rank": 1,
+            "id": 5,
+            "listed_at": "2026-01-01",
+            "notes": null,
+            "my_rating": null
+          }
+        ],
+        "hidden-progress-watched.json": [
+          {
+            "hidden_at": "2026-01-01T10:00:00.000Z",
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            }
+          },
+          {
+            "hidden_at": "2026-01-01T10:00:00.000Z",
+            "type": "show",
+            "show": {
+              "ids": {
+                "trakt": 9
+              },
+              "title": "No Show Id"
+            }
+          },
+          {
+            "hidden_at": "soon",
+            "type": "show",
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1399,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Game of Thrones",
+              "aired_episodes": 62
+            }
+          }
+        ]
+      },
+      "username": null,
+      "skips": [
+        {
+          "kind": "history",
+          "reason": "missing_tmdb_id",
+          "type": "movie",
+          "title": "No Id"
+        },
+        {
+          "kind": "history",
+          "reason": "missing_tmdb_id",
+          "type": "movie",
+          "title": null
+        },
+        {
+          "kind": "history",
+          "reason": "invalid_timestamp",
+          "type": "movie",
+          "title": "The Matrix"
+        },
+        {
+          "kind": "history",
+          "reason": "future_timestamp",
+          "type": "movie",
+          "title": "The Matrix"
+        },
+        {
+          "kind": "history",
+          "reason": "invalid_watch_type",
+          "type": "movie",
+          "title": "The Matrix"
+        },
+        {
+          "kind": "history",
+          "reason": "missing_tmdb_id",
+          "type": "episode",
+          "title": "No Show Id"
+        },
+        {
+          "kind": "history",
+          "reason": "missing_position",
+          "type": "episode",
+          "title": "Game of Thrones"
+        },
+        {
+          "kind": "history",
+          "reason": "missing_position",
+          "type": "episode",
+          "title": "Game of Thrones"
+        },
+        {
+          "kind": "history",
+          "reason": "missing_position",
+          "type": "episode",
+          "title": "Game of Thrones"
+        },
+        {
+          "kind": "history",
+          "reason": "unknown_type",
+          "type": "person",
+          "title": null
+        },
+        {
+          "kind": "history",
+          "reason": "unknown_type",
+          "type": "",
+          "title": null
+        },
+        {
+          "kind": "rating",
+          "reason": "rating_out_of_range",
+          "type": "movie",
+          "title": "The Matrix"
+        },
+        {
+          "kind": "rating",
+          "reason": "rating_out_of_range",
+          "type": "movie",
+          "title": "The Matrix"
+        },
+        {
+          "kind": "rating",
+          "reason": "rating_out_of_range",
+          "type": "movie",
+          "title": "The Matrix"
+        },
+        {
+          "kind": "rating",
+          "reason": "missing_tmdb_id",
+          "type": "movie",
+          "title": "No Id"
+        },
+        {
+          "kind": "rating",
+          "reason": "invalid_timestamp",
+          "type": "movie",
+          "title": "The Matrix"
+        },
+        {
+          "kind": "rating",
+          "reason": "unknown_type",
+          "type": "person",
+          "title": null
+        },
+        {
+          "kind": "rating",
+          "reason": "missing_position",
+          "type": "episode",
+          "title": "Game of Thrones"
+        },
+        {
+          "kind": "rating",
+          "reason": "missing_tmdb_id",
+          "type": "episode",
+          "title": "No Show Id"
+        },
+        {
+          "kind": "watchlist",
+          "reason": "missing_tmdb_id",
+          "type": "movie",
+          "title": "No Id"
+        },
+        {
+          "kind": "watchlist",
+          "reason": "future_timestamp",
+          "type": "show",
+          "title": "Game of Thrones"
+        },
+        {
+          "kind": "watchlist",
+          "reason": "unknown_type",
+          "type": "list",
+          "title": null
+        },
+        {
+          "kind": "favorite",
+          "reason": "unknown_type",
+          "type": "episode",
+          "title": "Game of Thrones"
+        },
+        {
+          "kind": "favorite",
+          "reason": "invalid_timestamp",
+          "type": "movie",
+          "title": "The Matrix"
+        },
+        {
+          "kind": "dropped",
+          "reason": "unknown_type",
+          "type": "movie",
+          "title": null
+        },
+        {
+          "kind": "dropped",
+          "reason": "missing_tmdb_id",
+          "type": "show",
+          "title": "No Show Id"
+        },
+        {
+          "kind": "dropped",
+          "reason": "invalid_timestamp",
+          "type": "show",
+          "title": "Game of Thrones"
+        }
+      ],
+      "movies": [],
+      "shows": [
+        {
+          "tmdbId": 1399,
+          "title": "Game of Thrones",
+          "watches": [
+            {
+              "season": 1,
+              "episode": 1,
+              "tmdbId": 63056,
+              "at": "2026-01-01T10:00:00Z",
+              "type": "watch"
+            }
+          ],
+          "rating": null,
+          "episodeRatings": [],
+          "watchlistAt": null,
+          "favoriteAt": null,
+          "droppedAt": null
+        }
+      ]
+    },
+    {
+      "name": "an entry named twice: the later one wins",
+      "files": {
+        "ratings-movies-1.json": [
+          {
+            "rated_at": "2024-01-01T10:00:00.000Z",
+            "rating": 6,
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            }
+          }
+        ],
+        "ratings-movies-2.json": [
+          {
+            "rated_at": "2025-01-01T10:00:00.000Z",
+            "rating": 8,
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            }
+          }
+        ],
+        "ratings-episodes.json": [
+          {
+            "rated_at": "2024-02-01T10:00:00.000Z",
+            "rating": 5,
+            "type": "episode",
+            "episode": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 62085,
+                "tvdb": 3
+              },
+              "title": "An episode",
+              "number": 1,
+              "season": 1
+            },
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1396,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Breaking Bad",
+              "aired_episodes": 62
+            }
+          },
+          {
+            "rated_at": "2025-02-01T10:00:00.000Z",
+            "rating": 7,
+            "type": "episode",
+            "episode": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 62085,
+                "tvdb": 3
+              },
+              "title": "An episode",
+              "number": 1,
+              "season": 1
+            },
+            "show": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 1396,
+                "tvdb": 2,
+                "slug": "x"
+              },
+              "year": 2008,
+              "title": "Breaking Bad",
+              "aired_episodes": 62
+            }
+          }
+        ],
+        "lists-watchlist.json": [
+          {
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            },
+            "rank": 1,
+            "id": 5,
+            "listed_at": "2024-03-01T10:00:00.000Z",
+            "notes": null,
+            "my_rating": null
+          },
+          {
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            },
+            "rank": 1,
+            "id": 5,
+            "listed_at": "2025-03-01T10:00:00.000Z",
+            "notes": null,
+            "my_rating": null
+          }
+        ]
+      },
+      "username": null,
+      "skips": [],
+      "movies": [
+        {
+          "tmdbId": 603,
+          "title": "The Matrix",
+          "watches": [],
+          "rating": {
+            "value": 8,
+            "at": "2025-01-01T10:00:00Z"
+          },
+          "watchlistAt": "2025-03-01T10:00:00Z",
+          "favoriteAt": null
+        }
+      ],
+      "shows": [
+        {
+          "tmdbId": 1396,
+          "title": "Breaking Bad",
+          "watches": [],
+          "rating": null,
+          "episodeRatings": [
+            {
+              "season": 1,
+              "episode": 1,
+              "tmdbId": 62085,
+              "value": 7,
+              "at": "2025-02-01T10:00:00Z"
+            }
+          ],
+          "watchlistAt": null,
+          "favoriteAt": null,
+          "droppedAt": null
+        }
+      ]
+    },
+    {
+      "name": "an account with nothing in it is still an export",
+      "files": {
+        "watched-history.json": [],
+        "lists-watchlist.json": []
+      },
+      "username": null,
+      "skips": [],
+      "movies": [],
+      "shows": []
+    },
+    {
+      "name": "some other archive: none of the export's own files",
+      "files": {
+        "user-profile.json": {
+          "username": "someone"
+        },
+        "watched-movies-1.json": [],
+        "notes-movies.json": []
+      },
+      "refused": "not_trakt"
+    },
+    {
+      "name": "a page that is not a list refuses the whole export",
+      "files": {
+        "watched-history-1.json": [
+          {
+            "id": 1,
+            "watched_at": "2020-01-01T20:00:00.000Z",
+            "action": "watch",
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "trakt": 1,
+                "tmdb": 603,
+                "imdb": "tt0000001",
+                "slug": "x"
+              },
+              "year": 1999,
+              "title": "The Matrix"
+            }
+          }
+        ],
+        "watched-history-2.json": {
+          "error": "rate limited"
+        }
+      },
+      "refused": "unreadable"
+    },
+    {
+      "name": "the entries of every file count against one limit: exactly at it",
+      "maxRecords": 3,
+      "files": {
+        "watched-history-1.json": [
+          {
+            "watched_at": "2020-01-01T20:00:00.000Z",
+            "action": "watch",
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "tmdb": 603
+              },
+              "title": "The Matrix"
+            }
+          }
+        ],
+        "watched-history-2.json": null,
+        "ratings-movies.json": [
+          {}
+        ],
+        "lists-watchlist.json": [
+          null
+        ]
+      },
+      "username": null,
+      "skips": [
+        {
+          "kind": "rating",
+          "reason": "unknown_type",
+          "type": "",
+          "title": null
+        },
+        {
+          "kind": "watchlist",
+          "reason": "unknown_type",
+          "type": "",
+          "title": null
+        }
+      ],
+      "movies": [
+        {
+          "tmdbId": 603,
+          "title": "The Matrix",
+          "watches": [
+            {
+              "at": "2020-01-01T20:00:00Z",
+              "type": "watch"
+            }
+          ],
+          "rating": null,
+          "watchlistAt": null,
+          "favoriteAt": null
+        }
+      ],
+      "shows": []
+    },
+    {
+      "name": "the entries of every file count against one limit: one past it",
+      "maxRecords": 3,
+      "files": {
+        "watched-history-1.json": [
+          {
+            "watched_at": "2020-01-01T20:00:00.000Z",
+            "action": "watch",
+            "type": "movie",
+            "movie": {
+              "ids": {
+                "tmdb": 603
+              },
+              "title": "The Matrix"
+            }
+          }
+        ],
+        "ratings-movies.json": [
+          {}
+        ],
+        "lists-watchlist.json": [
+          null
+        ],
+        "hidden-progress-watched.json": [
+          {}
+        ]
+      },
+      "refused": "too_large"
+    }
+  ]
+}

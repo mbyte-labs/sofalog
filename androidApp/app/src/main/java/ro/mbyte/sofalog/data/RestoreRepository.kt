@@ -37,12 +37,16 @@ import ro.mbyte.sofalog.domain.SKIP_MOVIE_UNAVAILABLE
 import ro.mbyte.sofalog.domain.SKIP_PROVIDER_UNAVAILABLE
 import ro.mbyte.sofalog.domain.SKIP_SHOW_NOT_FOUND
 import ro.mbyte.sofalog.domain.SKIP_SHOW_UNAVAILABLE
+import ro.mbyte.sofalog.domain.TraktParse
+import ro.mbyte.sofalog.domain.openTraktArchive
 import ro.mbyte.sofalog.domain.parseSofalogBackup
 import ro.mbyte.sofalog.domain.parseTicketBoxDump
 import ro.mbyte.sofalog.domain.plus
 import ro.mbyte.sofalog.domain.summary
+import ro.mbyte.sofalog.domain.traktSummary
 import ro.mbyte.sofalog.domain.validateSofalogBackup
 import ro.mbyte.sofalog.domain.validateTicketBoxDump
+import ro.mbyte.sofalog.domain.validateTraktExport
 import ro.mbyte.sofalog.domain.withSkips
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -50,9 +54,9 @@ import java.time.Instant
 import kotlin.coroutines.coroutineContext
 
 /** Which kind of file a restore page reads. */
-enum class RestoreSource { TICKET_BOX, SOFALOG }
+enum class RestoreSource { TICKET_BOX, SOFALOG, TRAKT }
 
-/** Where a restore page stands. Both pages share it: one file, one job, at a time. */
+/** Where a restore page stands. Every page shares it: one file, one job, at a time. */
 sealed interface RestoreState {
     /** Nothing picked. [notice] says why the last file was refused. */
     data class Idle(val notice: String = "") : RestoreState
@@ -68,19 +72,24 @@ sealed interface RestoreState {
         val watchlist: Int,
         val favorites: Int,
         val source: RestoreSource = RestoreSource.TICKET_BOX,
-        /** The app's own backup only: a Ticket Box file has neither. */
+        /** The app's own backup only: a Ticket Box file has neither, a Trakt export no copies. */
         val copies: Int = 0,
         val dropped: Int = 0,
+        /** A Trakt export only: whose it is, the titles it names, and the entries it holds that cannot be imported. */
+        val account: String? = null,
+        val movies: Int = 0,
+        val shows: Int = 0,
+        val skipped: Int = 0,
     ) : RestoreState
 
-    /** A job: running, or its report once it ended. */
-    data class Active(val job: RestoreJob) : RestoreState
+    /** A job: running, or its report once it ended. [source] is the kind of file it imports. */
+    data class Active(val job: RestoreJob, val source: RestoreSource = RestoreSource.TICKET_BOX) : RestoreState
 }
 
 /**
- * Restoring a backup on the device: a Ticket Box export (D-023) or the app's own backup file
- * (D-040). It reads the FILE — nothing here calls Trakt. The two differ in how the file is parsed
- * and in what a group replaces; the run itself is one. The job lives in the app's scope: it survives leaving the page and a rotation, not the
+ * Restoring a backup on the device: a Ticket Box export (D-023), the app's own backup file
+ * (D-040) or a Trakt export archive (D-045). It reads the FILE — nothing here calls Trakt. The
+ * three differ in how the file is parsed and in what a group replaces; the run itself is one. The job lives in the app's scope: it survives leaving the page and a rotation, not the
  * process. Committed groups stay committed, and the import replaces rather than duplicates, so
  * running the same file again is the recovery for anything that cut it short.
  */
@@ -176,13 +185,39 @@ class RestoreRepository(
             out.toByteArray()
         } ?: return RestoreState.Idle("That file couldn't be read.")
         val now = Instant.parse(clock.read().now)
+        if (from == RestoreSource.TRAKT) {
+            val export = when (val parsed = openTraktArchive(bytes)) {
+                is TraktParse.Rejected -> return RestoreState.Idle(parsed.message)
+                is TraktParse.Ok -> parsed.export
+            }
+            val (plan, skips) = validateTraktExport(export, now)
+            held = plan to skips
+            heldBytes = bytes
+            // Counted from the plan, as the server's preview counts the same file: what the
+            // restore would bring, not how many lines the export has.
+            val summary = plan.traktSummary()
+            return RestoreState.Ready(
+                fileName = name ?: "Trakt export",
+                exportedAt = null,
+                watches = summary.watches,
+                ratings = summary.ratings,
+                watchlist = summary.watchlist,
+                favorites = summary.favorites,
+                source = from,
+                dropped = summary.dropped,
+                account = export.username,
+                movies = summary.movies,
+                shows = summary.shows,
+                skipped = skips.size,
+            )
+        }
         if (from == RestoreSource.SOFALOG) {
             val backup = when (val parsed = parseSofalogBackup { ByteArrayInputStream(bytes) }) {
                 is BackupParse.Rejected -> return RestoreState.Idle(parsed.message)
                 is BackupParse.Ok -> parsed.backup
             }
             held = validateSofalogBackup(backup, now, copyKinds)
-        heldBytes = bytes
+            heldBytes = bytes
             val summary = backup.summary()
             return RestoreState.Ready(
                 fileName = name ?: "Sofalog backup",
@@ -216,12 +251,18 @@ class RestoreRepository(
      * Starts the import of the file that is ready. False when there is none, or a job already runs.
      * [toTmdb] is the user's answer to "also send this file to TMDB", per kind: what the import adds
      * or updates of a picked kind is queued for the linked account; nothing else is.
+     *
+     * [overwrite] is a Trakt export's "replace my whole library" (D-045): the library is deleted
+     * first — what Delete data's "movies and shows" removes — and the export imported after. It
+     * is refused for any other file, and for an export that names no title: that would only delete.
      */
     @Synchronized
-    fun start(toTmdb: ImportToTmdb = ImportToTmdb.NONE): Boolean {
+    fun start(toTmdb: ImportToTmdb = ImportToTmdb.NONE, overwrite: Boolean = false): Boolean {
         if (linked()) return false
         val (plan, skips) = held ?: return false
         if (_state.value !is RestoreState.Ready) return false
+        val from = source ?: RestoreSource.TICKET_BOX
+        if (overwrite && (from != RestoreSource.TRAKT || plan.groups == 0)) return false
         held = null
         heldBytes = null
         val job = RestoreJob(
@@ -230,10 +271,10 @@ class RestoreRepository(
             progress = RestoreProgress(groupsTotal = plan.groups),
             report = RestoreReport(moviesTotal = plan.movies.size, showsTotal = plan.shows.size).withSkips(skips),
         )
-        _state.value = RestoreState.Active(job)
+        _state.value = RestoreState.Active(job, from)
         running = scope.launch {
-            runRestore(plan, writes, clock, toTmdb) { change ->
-                _state.update { if (it is RestoreState.Active) RestoreState.Active(change(it.job)) else it }
+            runRestore(plan, writes, clock, toTmdb, before = if (overwrite) writes::deleteLibraryForRestore else null) { change ->
+                _state.update { if (it is RestoreState.Active) it.copy(job = change(it.job)) else it }
             }
         }
         return true
@@ -275,17 +316,24 @@ class RestoreRepository(
  * a call can die when the app is paused in the background), written in one transaction and
  * counted. After three consecutive outages nothing more is fetched: groups already held still
  * import, the rest are skipped. Every exit path lands in a finished job.
+ *
+ * [before] runs ahead of the first group, inside the same guard: a Trakt restore that replaces the
+ * whole library deletes it there (D-045). It is its own transaction — a run cut short after it
+ * leaves the library partly restored, and the same file again finishes it.
  */
 internal suspend fun runRestore(
     plan: RestorePlan,
     writes: RestoreWrites,
     clock: Clock,
     toTmdb: ImportToTmdb = ImportToTmdb.NONE,
+    before: (suspend () -> Unit)? = null,
     update: ((RestoreJob) -> RestoreJob) -> Unit,
 ) {
     val breaker = ProviderBreaker()
     var error: String? = null
     try {
+        coroutineContext.ensureActive()
+        before?.invoke()
         suspend fun resolve(movie: Boolean, id: Long, skipAll: (String) -> Unit): RestoreResolved? {
             var retried = false
             while (true) {

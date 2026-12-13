@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -121,11 +122,15 @@ class ServerClient(http: OkHttpClient) {
 
     /**
      * A file restored while linked: [file] is posted exactly as picked to that kind's importer —
-     * the Ticket Box route the web uses, or the backup route. Answers the job's first snapshot (a
-     * 202); a 409 is [ServerException.Reason.CONFLICT] — a file import already runs for this user.
+     * the Ticket Box route the web uses, the backup route, or the Trakt route. Answers the job's
+     * first snapshot (a 202); a 409 is [ServerException.Reason.CONFLICT] — a file import already
+     * runs for this user. [overwrite] is the Trakt restore's mode (D-045) — the server deletes the
+     * whole library before it imports — and is read for that kind alone.
      */
-    suspend fun startImport(address: String, token: String, kind: ServerRestoreKind, file: ByteArray): RestoreJob {
-        val text = send(address, importPath(kind), "POST", token, file)
+    suspend fun startImport(address: String, token: String, kind: ServerRestoreKind, file: ByteArray, overwrite: Boolean = false): RestoreJob {
+        val trakt = kind == ServerRestoreKind.TRAKT
+        val path = if (trakt) "${importPath(kind)}?mode=${if (overwrite) "overwrite" else "merge"}" else importPath(kind)
+        val text = send(address, path, "POST", token, file, type = if (trakt) ZIP_TYPE else JSON_TYPE)
             ?: throw ServerException(ServerException.Reason.REFUSED)
         return runCatching { parseServerRestoreJob(text, kind.wire) }.getOrElse { throw ServerException(ServerException.Reason.REFUSED) }
     }
@@ -139,6 +144,7 @@ class ServerClient(http: OkHttpClient) {
     private fun importPath(kind: ServerRestoreKind) = when (kind) {
         ServerRestoreKind.TICKET_BOX -> "api/v1/video/restore/ticket-box"
         ServerRestoreKind.SOFALOG -> "api/v1/video/sync/backup"
+        ServerRestoreKind.TRAKT -> "api/v1/video/restore/trakt"
     }
 
     /**
@@ -177,6 +183,7 @@ class ServerClient(http: OkHttpClient) {
         token: String?,
         body: ByteArray? = null,
         notFoundIsNull: Boolean = false,
+        type: MediaType = JSON_TYPE,
     ): String? {
         val url = runCatching { "$address/$path".toHttpUrl() }.getOrElse { throw ServerException(ServerException.Reason.UNREACHABLE) }
         return withContext(Dispatchers.IO) {
@@ -185,7 +192,7 @@ class ServerClient(http: OkHttpClient) {
                 val request = Request.Builder().url(url).apply {
                     header("Accept", "application/json")
                     if (token != null) header("Authorization", "Bearer $token")
-                    method(method, body?.toRequestBody(JSON_TYPE))
+                    method(method, body?.toRequestBody(type))
                 }.build()
                 http.newCall(request).execute().use { response ->
                     when {
@@ -219,5 +226,6 @@ class ServerClient(http: OkHttpClient) {
 
     private companion object {
         val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
+        val ZIP_TYPE = "application/zip".toMediaType()
     }
 }

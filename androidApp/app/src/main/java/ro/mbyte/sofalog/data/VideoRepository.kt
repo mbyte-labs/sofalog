@@ -241,6 +241,12 @@ interface RestoreWrites {
     suspend fun writeRestoreMovie(target: RestoreResolved, group: MovieGroup, toTmdb: ImportToTmdb): RestoreCounts
     suspend fun writeRestoreShow(target: RestoreResolved, group: ShowGroup, toTmdb: ImportToTmdb): Pair<RestoreCounts, List<RestoreSkip>>
     suspend fun restoreTitle(movie: Boolean, tmdbId: Long): String?
+
+    /**
+     * Empties the library ahead of a restore that replaces all of it — a Trakt export in its
+     * "replace my whole library" mode (D-045): what Delete data's "movies and shows" removes.
+     */
+    suspend fun deleteLibraryForRestore()
 }
 
 /** One page of a trending or popular list, in TMDB's own paging. */
@@ -427,6 +433,10 @@ class VideoRepository(
         sync.deleteAllSync()
         dao.deleteLibrary()
         outbox.clearRevision()
+    }
+
+    override suspend fun deleteLibraryForRestore() {
+        deleteLibrary()
     }
 
     /**
@@ -1751,8 +1761,9 @@ class VideoRepository(
             if (restoreListed(true, TARGET_MOVIE, movieId, group.tmdbId, group.favoriteAt, group.exact, now, toTmdb.favorites)) {
                 c = c.copy(favoritesInserted = 1)
             }
-            // Copies are a shelf label of this device's library: never mirrored anywhere.
-            if (group.exact) dao.deleteTargetCopies(TARGET_MOVIE, movieId)
+            // Copies are a shelf label of this device's library: never mirrored anywhere. A file
+            // that carries none (a Trakt export) leaves the title's as they are.
+            if (group.exact && !group.keepCopies) dao.deleteTargetCopies(TARGET_MOVIE, movieId)
             group.copies.forEach { dao.insertCopy(CopyEntity(TARGET_MOVIE, movieId, it.kind, it.at)) }
             c.copy(copiesInserted = group.copies.size)
         }
@@ -1827,7 +1838,7 @@ class VideoRepository(
             if (restoreListed(true, TARGET_SHOW, showId, group.tmdbId, group.favoriteAt, group.exact, reading.now, toTmdb.favorites)) {
                 c = c.copy(favoritesInserted = 1)
             }
-            if (group.exact) dao.deleteShowCopies(showId)
+            if (group.exact && !group.keepCopies) dao.deleteShowCopies(showId)
             copies.forEach { dao.insertCopy(it) }
             c = c.copy(copiesInserted = copies.size)
             if (group.exact) {

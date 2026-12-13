@@ -17,6 +17,7 @@ import (
 	"mbyte.ro/sofalog/features/video/details"
 	"mbyte.ro/sofalog/features/video/devicesync"
 	"mbyte.ro/sofalog/features/video/discover"
+	"mbyte.ro/sofalog/features/video/erase"
 	"mbyte.ro/sofalog/features/video/history"
 	"mbyte.ro/sofalog/features/video/imdb"
 	"mbyte.ro/sofalog/features/video/jellyfin"
@@ -53,6 +54,7 @@ type Service struct {
 	devicesync  *devicesync.Service
 	people      *people.Service
 	discover    *discover.Service
+	erase       *erase.Service
 	media       *media.Service
 	restore     *restore.Service
 	stats       *stats.Service
@@ -81,6 +83,10 @@ func NewService(database *db.DB, tmdb *provider.TMDB, cache *assets.Cache, youtu
 	// The restore feature is also the batch's import gate: no command applies
 	// while one of its jobs is replacing that user's titles.
 	restoreSvc := restore.NewService(c)
+	tmdbSvc := tmdbaccount.NewService(c)
+	// A Trakt restore that overwrites deletes the library first, so like the
+	// delete itself it waits for the TMDB setup pull (D-045).
+	restoreSvc.GatePulls(tmdbSvc)
 	return &Service{
 		core:     c,
 		upnext:   upnext.NewService(c),
@@ -99,12 +105,15 @@ func NewService(database *db.DB, tmdb *provider.TMDB, cache *assets.Cache, youtu
 			Lists:   listSvc,
 			Copies:  copySvc,
 		}, restoreSvc),
-		people:      people.NewService(c),
-		discover:    discover.NewService(c),
+		people:   people.NewService(c),
+		discover: discover.NewService(c),
+		// Deleting a library is refused while either background job is still
+		// writing that user's titles (D-044); erase names neither feature.
+		erase:       erase.NewService(c, erase.Gates{Imports: restoreSvc, Pulls: tmdbSvc}),
 		media:       media.NewService(c),
 		restore:     restoreSvc,
 		stats:       stats.NewService(c),
-		tmdbaccount: tmdbaccount.NewService(c),
+		tmdbaccount: tmdbSvc,
 		refresh:     refresh.NewService(c),
 	}
 }
@@ -151,5 +160,6 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	tmdbaccount.NewHandler(h.svc.tmdbaccount, h.cookie).RegisterRoutes(mux)
 	jellyfin.NewHandler(h.svc.jellyfin).RegisterRoutes(mux)
 	imdb.NewHandler(h.svc.imdb).RegisterRoutes(mux)
+	erase.NewHandler(h.svc.erase).RegisterRoutes(mux)
 	devicesync.NewHandler(h.svc.devicesync).RegisterRoutes(mux)
 }

@@ -81,6 +81,8 @@ class SnapshotApplyTest {
         override suspend fun restoreTitle(movie: Boolean, tmdbId: Long): String? =
             if ((movie to tmdbId) in catalog) "Held $tmdbId" else null
 
+        override suspend fun deleteLibraryForRestore() = Unit
+
         override suspend fun unresolvedSeasons(showId: Long, group: ShowGroup) = missingSeasons
 
         override suspend fun refreshShowSeasons(tmdbId: Long, seasons: Set<Int>) {

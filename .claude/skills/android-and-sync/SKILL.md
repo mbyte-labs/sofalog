@@ -16,7 +16,7 @@ update its notes file in the same commit — and `SPEC.md` if a rule changed.
 | Part | Notes |
 |---|---|
 | D-040's scope and the fifteen protocol rules (push/pull, commands, instants, retries, imports, http, files) | [notes/protocol.md](notes/protocol.md) |
-| The app as built: shared fixtures, foreground refresh, pull-to-refresh, Settings, IMDb (D-041), Discover, person, Stats, Upcoming, Lists, on-device TMDB link and Ticket Box restore, the backup file, the detail pages, the device half of pairing, the outbox and its push, the snapshot pull and its first-link gate, the first link's upload, the configuration applied (zone, country, OMDb offer), restores on the server while linked, the TMDB screen's server link, the Jellyfin-owned copy kind | [notes/device.md](notes/device.md) |
+| The app as built: shared fixtures, foreground refresh, pull-to-refresh, Settings, IMDb (D-041), Discover, person, Stats, Upcoming, Lists, on-device TMDB link and Ticket Box restore, the Trakt export restore (D-045), the backup file, the detail pages, the device half of pairing, the outbox and its push, the snapshot pull and its first-link gate, the first link's upload, the configuration applied (zone, country, OMDb offer), restores on the server while linked, the TMDB screen's server link, the Jellyfin-owned copy kind | [notes/device.md](notes/device.md) |
 | Server: `episodes.tmdb_id`, API tokens, the Devices page, browser pairing, the token self-revoke | [notes/server-tokens-and-pairing.md](notes/server-tokens-and-pairing.md) |
 | Server: the snapshot and the command batch (`devicesync`) | [notes/server-snapshot-and-batch.md](notes/server-snapshot-and-batch.md) |
 | Server: the configuration read | [notes/server-config.md](notes/server-config.md) |

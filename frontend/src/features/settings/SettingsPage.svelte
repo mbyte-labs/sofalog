@@ -17,7 +17,7 @@
       href: '/settings/restore',
       title: 'Backup & restore',
       blurb:
-        'Download a backup of your library, or bring one back — from sofalog, the Android app or a Ticket Box export.',
+        'Download a backup of your library, or bring one back — from sofalog, the Android app, a Ticket Box export or your Trakt account.',
     },
     {
       href: '/settings/tmdb',
@@ -34,6 +34,11 @@
       href: '/settings/devices',
       title: 'Devices',
       blurb: 'Pair the Android app with this server, and revoke a device.',
+    },
+    {
+      href: '/settings/delete',
+      title: 'Delete data',
+      blurb: 'Remove your movies and shows, or everything sofalog keeps for your account.',
     },
     {
       href: '/settings/account',

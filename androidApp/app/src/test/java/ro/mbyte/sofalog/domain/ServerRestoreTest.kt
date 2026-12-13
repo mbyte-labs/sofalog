@@ -43,7 +43,8 @@ class ServerRestoreTest {
         ServerRestoreKind.entries.forEach { assertEquals(it, ServerRestoreKind.fromWire(it.wire)) }
         assertEquals("ticket_box", ServerRestoreKind.TICKET_BOX.wire)
         assertEquals("sofalog_backup", ServerRestoreKind.SOFALOG.wire)
-        assertNull(ServerRestoreKind.fromWire("trakt"))
+        assertEquals("trakt", ServerRestoreKind.TRAKT.wire)
+        assertNull(ServerRestoreKind.fromWire("letterboxd"))
     }
 
     @Test

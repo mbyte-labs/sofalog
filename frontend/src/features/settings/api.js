@@ -1,6 +1,7 @@
 // Settings feature API calls, built on the shared /api/v1 client — this module
-// never touches fetch. Two things live here: the two file restores — a Ticket
-// Box dump and sofalog's own backup file (D-043), each one POST that starts a
+// never touches fetch. Two things live here: the three file restores — a Ticket
+// Box dump, sofalog's own backup file (D-043) and a Trakt export archive
+// (D-045), each one POST that starts a
 // background import and one GET that reads its progress; the job is per user
 // and lives in server memory only, so a restart forgets it — and re-running
 // the import is safe, because it replaces per item — plus the backup file's
@@ -58,7 +59,7 @@ import { api } from '../../lib/api/client.js'
  * @property {number} ratings_upserted
  * @property {number} watchlist_inserted
  * @property {number} favorites_inserted
- * @property {number} copies_inserted always 0 for a Ticket Box dump
+ * @property {number} copies_inserted always 0 for a Ticket Box dump and a Trakt export
  * @property {number} shows_dropped always 0 for a Ticket Box dump
  * @property {number} skipped_total
  * @property {Record<string, number>} skipped_by_reason
@@ -67,7 +68,7 @@ import { api } from '../../lib/api/client.js'
 
 /**
  * @typedef {Object} RestoreJob
- * @property {'ticket_box' | 'sofalog_backup'} kind
+ * @property {'ticket_box' | 'sofalog_backup' | 'trakt'} kind
  * @property {'running' | 'done' | 'failed'} state
  * @property {string} started_at RFC3339
  * @property {string | null} finished_at RFC3339, null while running
@@ -131,6 +132,65 @@ export function getBackupImport() {
 }
 
 /**
+ * What a Trakt export holds that a restore would bring, counted by the
+ * server with the rules the restore itself applies.
+ *
+ * @typedef {Object} TraktPreview
+ * @property {string | null} username the Trakt account, when the export says
+ * @property {number} movies distinct movies the restore would touch
+ * @property {number} shows
+ * @property {number} watches rewatches included
+ * @property {number} ratings movie, show and episode ratings
+ * @property {number} watchlist
+ * @property {number} favorites
+ * @property {number} dropped hidden shows that would become dropped
+ * @property {number} skipped entries sofalog cannot take
+ */
+
+/** @typedef {'merge' | 'overwrite'} TraktMode */
+
+/**
+ * Read a Trakt export — the zip Trakt's own export gives, uploaded as it is —
+ * and count what restoring it would bring (D-045). Writes nothing.
+ *
+ * Errors: `validation` (422) with a human message when the file is not a zip
+ * or not a Trakt export; `invalid_body` (400) when it is over 32 MB.
+ *
+ * @param {Blob} archive
+ * @returns {Promise<TraktPreview>}
+ */
+export function previewTraktExport(archive) {
+  return api.upload('/video/restore/trakt/preview', archive, 'application/zip')
+}
+
+/**
+ * Start restoring a Trakt export. `merge` makes every title the export names
+ * match it and leaves the rest of the library alone; `overwrite` deletes the
+ * whole library first.
+ *
+ * Errors: `conflict` (409) when an import is already running for this user,
+ * or — for `overwrite` — while the TMDB account setup is still importing;
+ * `validation` (422) as for the preview.
+ *
+ * @param {Blob} archive
+ * @param {TraktMode} mode
+ * @returns {Promise<RestoreJob>} 202, the job as just started
+ */
+export function startTraktRestore(archive, mode) {
+  return api.upload(`/video/restore/trakt?mode=${mode}`, archive, 'application/zip')
+}
+
+/**
+ * The caller's current or most recent Trakt restore; `not_found` (404) means
+ * none since the server started.
+ *
+ * @returns {Promise<RestoreJob>}
+ */
+export function getTraktRestore() {
+  return api.get('/video/restore/trakt')
+}
+
+/**
  * Where the backup file downloads from (D-043). A browser NAVIGATION, not a
  * fetch: the server answers with `Content-Disposition: attachment` and the
  * file's name, so the browser saves it. Built against the document base so a
@@ -174,6 +234,8 @@ const SKIP_REASON_LABELS = {
   season_not_found: "Season not in TMDB's listing",
   not_listed_yet: 'Not on TMDB yet',
   copy_kind_managed: 'Jellyfin copies come from the scan',
+  dropped_target_unsupported: 'Only a whole show can be dropped',
+  dropped_not_started: 'Hidden show with no watches',
 }
 
 /**
@@ -191,7 +253,7 @@ const RERUN = "Run the import again later — it replaces rather than duplicates
 /** @type {Record<string, string>} */
 const SKIP_REASON_EXPLANATIONS = {
   missing_tmdb_id:
-    'The file gives no TMDB id for this item, so there is nothing to look it up by. Ticket Box exports one only when it knew it.',
+    'The file gives no TMDB id for this item, so there is nothing to look it up by. The app it came from writes one only when it knows it.',
   unknown_type: "The file names a kind of item sofalog doesn't track.",
   missing_position: 'Episodes are matched by season and episode number, and the file left one out.',
   invalid_timestamp: "The date isn't in a format sofalog can read.",
@@ -213,6 +275,10 @@ const SKIP_REASON_EXPLANATIONS = {
   not_listed_yet: `The entry is less than a day old and TMDB doesn't list it yet. ${RERUN}`,
   copy_kind_managed:
     "While a Jellyfin server is configured, the scan decides what is on it; the file's Jellyfin copies are left out.",
+  dropped_target_unsupported:
+    'Trakt hid one season from your progress. sofalog drops a show as a whole, so nothing changed for it.',
+  dropped_not_started:
+    'Trakt hid this show from your progress, but the export has no watch for it — and only a show you have started can be dropped.',
 }
 
 /**
@@ -485,4 +551,16 @@ export function jellyfinErrorLabel(code) {
     default:
       return 'The scan failed on the server. Check its log.'
   }
+}
+
+/**
+ * Delete the signed-in user's whole video library (D-044): watch history,
+ * statuses, ratings, watchlist, favorites and owned copies. Settings, the TMDB
+ * link and paired devices stay, and nothing is deleted on TMDB. A `conflict`
+ * means an import is running. Idempotent.
+ *
+ * @returns {Promise<null>}
+ */
+export function deleteLibrary() {
+  return api.del('/video/library')
 }

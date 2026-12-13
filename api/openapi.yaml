@@ -2793,6 +2793,39 @@ paths:
         "422":
           $ref: "#/components/responses/ValidationError"
 
+  /video/library:
+    delete:
+      operationId: deleteVideoLibrary
+      summary: Delete the user's whole video library
+      description: >
+        Settings → Delete data (D-044). Removes everything the signed-in user
+        has recorded about movies and shows — watch history, statuses
+        (dropped shows included), ratings, watchlist, favorites and owned
+        copies — and the TMDB changes still waiting to be sent, in one
+        transaction. Idempotent: deleting an empty library is a 204.
+
+
+        Kept: the account and its settings, sessions and paired devices, the
+        TMDB account link, and the shared catalog and artwork. **Nothing is
+        deleted on TMDB** — the queue is emptied, no removal is sent. A paired
+        device takes the now-empty library at its next snapshot.
+
+
+        Refused with a 409 while a file import or the TMDB setup pull is
+        running for the account. **Answers a session only**: an API token is
+        refused with a 403 before anything is removed. Never a provider call.
+      security:
+        - sessionCookie: []
+      responses:
+        "204":
+          description: The library is empty.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
   /video/backup:
     get:
       operationId: getBackupFile
@@ -2989,8 +3022,9 @@ paths:
         server cannot read too (a field of the wrong JSON type): its `target`
         and `tmdbId` still name its title, and with a `target` the server
         cannot read, the movie and the show of that `tmdbId` are both held.
-        **While a file import runs for the user** — `POST /video/sync/backup`
-        or `POST /video/restore/ticket-box` — every command not already
+        **While a file import runs for the user** — `POST /video/sync/backup`,
+        `POST /video/restore/ticket-box` or `POST /video/restore/trakt` —
+        every command not already
         settled is answered `retry` (`import_running`): the import replaces
         each title's state with the file's as it reaches it, and would erase
         a command applied to a title it had not reached. A command the server fails on
@@ -3129,8 +3163,8 @@ paths:
         those four reasons.
 
 
-        One job per user at a time, **across both kinds**: a start while this
-        user's Ticket Box restore runs is a 409 too. The job lives in server
+        One job per user at a time, **across all three kinds**: a start while
+        this user's Ticket Box or Trakt restore runs is a 409 too. The job lives in server
         memory; a restart forgets it, the titles it had committed stay, and
         sending the file again converges. The body cap is 32 MiB. Answers a
         session as well as an API token.
@@ -3172,8 +3206,8 @@ paths:
       description: >
         The poll target while an import runs, and the report afterwards. A
         finished job stays readable until the same user starts another
-        backup import; the Ticket Box restore keeps its own under its own
-        route. 404 when this user has started none since the server booted —
+        backup import; the Ticket Box and Trakt restores keep theirs under
+        their own routes. 404 when this user has started none since the server booted —
         which is also what a restart leaves behind. Answers a session as well
         as an API token.
       responses:
@@ -3355,7 +3389,8 @@ paths:
 
         One job per user at a time (a second start while one runs is a 409 —
         and so is a start while this user's backup-file import,
-        `POST /video/sync/backup`, runs). The job lives in server memory: a restart forgets it, the groups it had
+        `POST /video/sync/backup`, or Trakt restore, `POST /video/restore/trakt`,
+        runs). The job lives in server memory: a restart forgets it, the groups it had
         committed stay, and re-running the same file converges on the same end
         state. The body cap is 32 MiB, well above any real export.
       requestBody:
@@ -3401,6 +3436,183 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /video/restore/trakt:
+    post:
+      operationId: startTraktRestore
+      summary: Restore a Trakt account from its export archive
+      description: >
+        Takes the zip Trakt's own export gives a user — the archive as the
+        request body, not JSON and not a form — and makes the caller's library
+        match it (D-045). sofalog reads the FILE; nothing here calls Trakt.
+
+
+        **What is read.** Files are matched by their bare name, wherever they
+        sit in the archive, pages in numeric order: `watched-history-N.json`
+        (movie and episode watches; `action` `watch`, `checkin` or `scrobble`
+        becomes the `watch_type`, and a rewatch is its own row),
+        `ratings-movies-N.json`, `ratings-shows-N.json`,
+        `ratings-episodes-N.json` (1–10, with `rated_at`),
+        `lists-watchlist.json` and `lists-favorites.json` (movies and shows),
+        `hidden-progress-watched.json` (a hidden show becomes **dropped** at
+        its `hidden_at`, when the export has at least one watch for it) and
+        `user-profile.json` for the account's name. `ratings-seasons.json` is
+        read only to report each entry as skipped (D-020). Every other file —
+        personal lists, comments, notes, the collection, playback progress,
+        the watched aggregates — is never opened. Titles are addressed by
+        their TMDB id; an entry without one is skipped.
+
+
+        **`mode` decides what happens to the rest of the library.**
+        `merge`: every movie and show the export names has its watch history,
+        ratings, watchlist and favorite rows and — for a show — its drop made
+        to match the export, including the removal of what the export lacks
+        for that title; a title the export does not name is untouched, and a
+        named title's owned copies are kept, since the export carries none.
+        `overwrite`: the caller's whole library is deleted first — exactly
+        what `DELETE /video/library` removes, owned copies included (D-044) —
+        and the export is then imported, so the library ends up holding what
+        Trakt has and nothing else. The delete is one transaction and is not
+        undone when the import after it is interrupted; sending the archive
+        again finishes it. An `overwrite` is a 409 while this user's TMDB
+        setup pull runs, and a 422 for an export that names no movie or show.
+
+
+        The write is the backup importer's (`POST /video/sync/backup`): a diff
+        per title, one transaction per title, so the same export twice writes
+        nothing; titles not yet in the catalog are materialised from TMDB
+        (D-015), which is why a whole account runs for minutes. The request
+        reads and validates the archive synchronously, starts the import as a
+        job and answers 202 with the job's first snapshot. Entries sofalog
+        cannot take are **skipped and reported, never a failure**. For a user
+        who has linked their TMDB account, what changed is queued for the
+        one-way push (D-029).
+
+
+        One job per user at a time, **across all three kinds**: a start while
+        this user's Ticket Box restore or backup import runs is a 409. The job
+        lives in server memory; a restart forgets it, the titles it had
+        committed stay, and sending the archive again converges. The body cap
+        is 32 MiB; the files read may unzip to 256 MiB together and hold
+        500,000 entries together. Answers a
+        session as well as an API token — a linked device hands the archive
+        over rather than importing it itself.
+      parameters:
+        - name: mode
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [merge, overwrite]
+      requestBody:
+        required: true
+        content:
+          application/zip:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "202":
+          description: >
+            The archive was accepted and the import started — for `overwrite`,
+            the library has not been deleted yet; the job does that first.
+            The body is the job's first snapshot, `kind` `trakt`; its
+            `report.skipped` already lists what validation refused.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestoreJob"
+        "400":
+          description: >
+            The upload could not be read, or is larger than 32 MiB (code
+            `invalid_body`). A body that is not a zip archive is a 422.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          description: >
+            `mode` is missing or not one of the two; or the body is not a zip
+            archive, holds none of the files a Trakt export has, holds one of
+            them that is not the JSON Trakt writes, or is too large once
+            unzipped or holds too many entries; or `overwrite` was asked with
+            an export that names no
+            movie or show. Nothing was started and nothing was deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      operationId: getTraktRestore
+      summary: This user's running or most recent Trakt restore
+      description: >
+        The poll target while a restore runs, and the report afterwards. A
+        finished job stays readable until the same user starts another Trakt
+        restore; the other two imports keep theirs under their own routes.
+        404 when this user has started none since the server booted — which
+        is also what a restart leaves behind. Answers a session as well as an
+        API token.
+      responses:
+        "200":
+          description: The job's current snapshot, `kind` `trakt`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestoreJob"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /video/restore/trakt/preview:
+    post:
+      operationId: previewTraktExport
+      summary: What restoring a Trakt export would bring, without doing it
+      description: >
+        Reads the same archive `POST /video/restore/trakt` takes, by the same
+        rules, and counts what a restore would bring (D-045). It writes
+        nothing, starts no job, calls no provider and is not refused while an
+        import runs: the Restore page shows the counts before the user picks a
+        mode. The counts are of the export alone — they say nothing of what
+        the library already holds, so a restore's own report can count fewer
+        rows written.
+      requestBody:
+        required: true
+        content:
+          application/zip:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The export's counts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraktPreview"
+        "400":
+          description: >
+            The upload could not be read, or is larger than 32 MiB (code
+            `invalid_body`). A body that is not a zip archive is a 422.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          description: >
+            The body is not a zip archive, holds none of the files a Trakt
+            export has, holds one of them that is not the JSON Trakt writes,
+            or is too large once unzipped or holds too many entries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /video/movies/{id}/assets/{file}:
     get:
@@ -5765,17 +5977,18 @@ components:
         done. `report` counts what has landed so far while `running` and is
         final once `done` or `failed`. `error` is set only when `failed` —
         `cancelled` when the server shut down mid-run, `internal` otherwise;
-        the groups committed before that stay committed. Two routes answer
+        the groups committed before that stay committed. Three routes answer
         this shape, each with its own `kind`.
       type: object
       required: [kind, state, started_at, finished_at, progress, report, error]
       properties:
         kind:
           type: string
-          enum: [ticket_box, sofalog_backup]
+          enum: [ticket_box, sofalog_backup, trakt]
           description: >
             `ticket_box` from `/video/restore/ticket-box`, `sofalog_backup`
-            from `/video/sync/backup`. A route only ever answers its own.
+            from `/video/sync/backup`, `trakt` from `/video/restore/trakt`.
+            A route only ever answers its own.
         state:
           type: string
           enum: [running, done, failed]
@@ -5793,6 +6006,40 @@ components:
           oneOf:
             - $ref: "#/components/schemas/RestoreError"
             - type: "null"
+    TraktPreview:
+      description: >
+        What a Trakt export holds that a restore would bring, counted by the
+        rules the restore itself applies (D-045). `skipped` counts the entries
+        validation refuses — a season rating, a season or episode on the
+        watchlist, an entry with no TMDB id, a hidden show nobody started —
+        and not what TMDB may later turn out not to list.
+      type: object
+      required: [username, movies, shows, watches, ratings, watchlist, favorites, dropped, skipped]
+      properties:
+        username:
+          type: [string, "null"]
+          description: The Trakt account the export is of, when `user-profile.json` says.
+        movies:
+          type: integer
+          description: Distinct movies the restore would touch.
+        shows:
+          type: integer
+          description: Distinct shows the restore would touch.
+        watches:
+          type: integer
+          description: Watch entries, rewatches included.
+        ratings:
+          type: integer
+          description: Movie, show and episode ratings.
+        watchlist:
+          type: integer
+        favorites:
+          type: integer
+        dropped:
+          type: integer
+          description: Hidden shows that would become dropped.
+        skipped:
+          type: integer
     RestoreProgress:
       description: >
         A group is one movie or one show — the unit of work and of the
@@ -5829,9 +6076,10 @@ components:
         What the import did. `history_replaced` is the number of this user's
         pre-existing watch rows removed to make way for the file's.
         `skipped` lists the first 200 refusals only; `skipped_total` and
-        `skipped_by_reason` always count every one. A `sofalog_backup` job
-        counts rows it actually wrote: a row the server already held as the
-        file states it is counted nowhere.
+        `skipped_by_reason` always count every one. A `sofalog_backup` or
+        `trakt` job counts rows it actually wrote: a row the server already
+        held as the file states it is counted nowhere. A `trakt` job in
+        `overwrite` mode does not count the library it deleted first.
       type: object
       required:
         [movies_total, shows_total, movies_materialised, shows_materialised,
@@ -5866,12 +6114,13 @@ components:
           type: integer
           description: >
             Owned copies the title did not hold before. Always 0 for a
-            `ticket_box` job, whose file carries none.
+            `ticket_box` or `trakt` job, whose file carries none.
         shows_dropped:
           type: integer
           description: >
-            Shows whose drop the file's `droppedAt` set or re-dated. Always 0
-            for a `ticket_box` job.
+            Shows whose drop the file set or re-dated — a backup's
+            `droppedAt`, a Trakt export's hidden show. Always 0 for a
+            `ticket_box` job.
         skipped_total:
           type: integer
         skipped_by_reason:
@@ -5894,16 +6143,16 @@ components:
           type: string
           enum: [history, rating, watchlist, favorite, copy, dropped, title]
           description: >
-            What kind of entry it was. `copy`, `dropped` and `title` come
-            from a `sofalog_backup` job only: an owned copy, a show's
-            `droppedAt`, and a title with no usable TMDB id (one skip for the
-            whole title).
+            What kind of entry it was. `copy` and `title` come from a
+            `sofalog_backup` job only: an owned copy, and a title with no
+            usable TMDB id (one skip for the whole title). `dropped` is a
+            backup's `droppedAt` or a Trakt export's hidden show or season.
         type:
           type: string
           description: >
-            The entry's `type` as a Ticket Box file gave it; for a
-            `sofalog_backup` job, what the entry belongs to — `movie`,
-            `show`, `season` (a season copy) or `episode`.
+            The entry's `type` as a Ticket Box file or a Trakt export gave
+            it; for a `sofalog_backup` job, what the entry belongs to —
+            `movie`, `show`, `season` (a season copy) or `episode`.
         tmdb_id:
           type: [integer, "null"]
           format: int64
@@ -5936,13 +6185,16 @@ components:
             - season_not_found
             - not_listed_yet
             - copy_kind_managed
+            - dropped_target_unsupported
+            - dropped_not_started
         title:
           type: [string, "null"]
           description: >
             The movie's title, or for a show, season or episode entry the
             show's, when sofalog's catalog holds it; filled when the job
             finishes. Null for an item TMDB never gave sofalog — except in a
-            `sofalog_backup` job, where the file's own `title` stands in.
+            `sofalog_backup` or `trakt` job, where the file's own title
+            stands in.
         hint:
           type: [string, "null"]
           enum: [specials_numbering, season_missing, past_season_end, numbering_gap, null]
@@ -8198,8 +8450,10 @@ components:
     Conflict:
       description: >
         The request collides with something already in place (code
-        `conflict`) — for the restore and the backup-file import, a job of
-        either kind already running for this user.
+        `conflict`) — for the three file imports (the Ticket Box restore, the
+        Trakt restore and the backup-file import), a file import of any kind
+        already running for this user; for the library delete and a Trakt
+        restore in `overwrite` mode, also the TMDB account's setup pull.
       content:
         application/json:
           schema:
@@ -8229,7 +8483,9 @@ components:
         the account. Three operations
         answer a token and nothing else: `GET /video/sync/config`,
         `GET /video/sync/omdb-key`, and `DELETE /token`, where a token
-        revokes itself. A request that
+        revokes itself. One operation under /video answers a session and
+        nothing else: `DELETE /video/library` (D-044), a 403 for a token.
+        A request that
         carries a token is judged by it alone — an unknown or revoked one is
         a 401 even beside a valid session cookie. A bearer credential without
         the `sfl_` prefix is not a sofalog token and is ignored, as if the

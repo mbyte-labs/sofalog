@@ -35,7 +35,7 @@ server/features/video   COMPONENT: movies + shows. video.go is wiring only (buil
   common/               What 2+ features share: Core (deps + shared catalog operations as
                         methods), catalog stores, status.go (the status single writer), DTOs.
   upnext/ upcoming/ history/ watches/ ratings/ lists/ copies/ jellyfin/ details/ people/
-  discover/ media/ restore/ tmdbaccount/ refresh/ stats/ imdb/ devicesync/
+  discover/ media/ restore/ tmdbaccount/ refresh/ stats/ imdb/ devicesync/ erase/
                         One package per feature; each imports common, never a sibling.
   videotest/            Test-only support (DB, seeds, provider stubs); imported from _test.go only.
 server/features/games   COMPONENT (M4, not created yet) — same shape.
@@ -58,7 +58,11 @@ One feature needs other features' **behaviour**, not their data: `devicesync`'s 
 replays a linked device's writes through `watches`, `ratings`, `lists` and `copies` (D-040). It
 still imports none of them — `devicesync/service.go` declares small interfaces over `common`
 types, and `video.go` passes the four services in (plus `restore`, as the `ImportGate` that makes
-commands wait while a file import runs). The structs both sides name live in
+commands wait while a file import runs). Two more features ask a sibling one yes/no question the
+same way, and import none either: `erase` takes `Gates{Imports, Pulls}` (the restore service's
+`ImportRunning`, the tmdbaccount service's `PullRunning` — D-044) and `restore` takes a `PullGate`
+through `GatePulls` (a Trakt overwrite waits for the setup pull — D-045); each declares its own
+interface and `video.go` hands the service in. The structs both sides name live in
 `common/service_writes.go`, aliased in the owning package. Every write a command can replay takes
 `opts ...common.WriteOption` and calls `o.Begin(ctx, tx)` as the first statement of its
 transaction: that hook is where the batch records the command id, so the id and the effect are
