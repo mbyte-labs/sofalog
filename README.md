@@ -127,8 +127,8 @@ directly, and a backup file you write from *Settings → Backup & Restore* is th
 also restore a Ticket Box export and mirror ratings, watchlist and favorites to your TMDB account.
 
 Get it from [Google Play](https://play.google.com/store/apps/details?id=ro.sofalog) or as a signed
-APK from the [GitHub releases](https://github.com/mbyte-labs/sofalog/releases) (tags
-`android-v*`). Google Play re-signs what it delivers with its own key, so a Play install and a
+APK from the [GitHub releases](https://github.com/mbyte-labs/sofalog/releases) (each release
+carries the server image and the APK of the same version). Google Play re-signs what it delivers with its own key, so a Play install and a
 GitHub install cannot update each other: switching means uninstalling, so write a backup file first.
 
 It can also be linked to a sofalog server, as a client of your own account while still usable

@@ -407,8 +407,11 @@ Without a keystore the release build still succeeds and is left unsigned
    and the debug build is not, so only this build shows what R8 broke. It cannot be installed over
    a debug build (different signature): use a device without one, or uninstall first, which
    deletes the library — write a backup file before.
-5. Tag `android-v<versionName>` (plain `v*` tags are the server's) and attach the APK to the
-   GitHub release; mark a beta as a pre-release.
+5. The app ships in the **same GitHub release as the server** (from 1.3.0 on): one `v<version>`
+   tag, with the web app's `package.json` and this `versionName` at the same version. Attach the
+   APK to that release as `sofalog-<version>.apk` and give the notes a section per app, with the
+   APK's version code and SHA-256; mark a beta as a pre-release. (Releases up to 1.2.0 used a
+   separate `android-v*` tag.)
 6. Upload the AAB to Play Console, internal testing first.
 
 The TMDB key is compiled into the app and can be read out of a published APK. Build releases
