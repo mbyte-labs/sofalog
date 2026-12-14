@@ -36,7 +36,8 @@
   import DetailHero from '../common/components/DetailHero.svelte'
   import DroppedNotice from './DroppedNotice.svelte'
   import HistoryTimeline from './HistoryTimeline.svelte'
-  import RatingBar from '../common/components/RatingBar.svelte'
+  import RateDialog from '../common/components/RateDialog.svelte'
+  import YourScore from './YourScore.svelte'
   import WatchLogDialog from '../common/components/WatchLogDialog.svelte'
   import WatchNowSection from './WatchNowSection.svelte'
   import '../common/detail-page.css'
@@ -90,8 +91,17 @@
   let tracking = $state(false)
   /** @type {string | null} one-line failure notice under the buttons */
   let trackError = $state(null)
-  /** @type {string | null} rating failure, shown by the bar itself */
+  /** @type {string | null} rating failure, shown by the rate dialog */
   let rateError = $state(null)
+
+  // The page only shows the rating; the rate dialog sets it. Opening it
+  // forgets the last failure, which belonged to an earlier try.
+  let rateOpen = $state(false)
+
+  function openRate() {
+    rateError = null
+    rateOpen = true
+  }
 
   /** @param {unknown} err */
   function trackErrorMessage(err) {
@@ -190,8 +200,6 @@
     if (view.state !== 'loaded' || tracking) return
     tracking = true
     rateError = null
-    const previous = userRating
-    userRating = value
     try {
       if (value == null) {
         const id = view.details.episode.id
@@ -200,8 +208,11 @@
         const res = await rateTarget({ targetType: 'episode', ...trackTarget(), rating: value })
         view.details.episode.id = res.target_id
       }
+      // Not optimistic: the dialog waits with `busy`, closes on the server's
+      // yes and keeps a failure in place.
+      userRating = value
+      rateOpen = false
     } catch (err) {
-      userRating = previous
       rateError = trackErrorMessage(err)
     } finally {
       tracking = false
@@ -353,8 +364,9 @@
           <DroppedNotice showTitle={details.show_title} href={showHref(details)} />
         {/if}
 
-        <!-- External score and the user's own rating, same anatomy as the
-             other detail pages' ratings row. -->
+        <!-- The provider scores and, third, the user's own — same anatomy as
+             the other detail pages' ratings row: shown here, set in the rate
+             dialog. -->
         <div class="section s-ratings">
           <div class="ratings-row">
             <div class="ratings-block">
@@ -381,17 +393,8 @@
                     episode={episode.episode_number}
                   />
                 {/if}
+                <YourScore value={userRating} disabled={tracking} onclick={openRate} />
               </div>
-            </div>
-
-            <div class="ratings-block rate-block">
-              <h2 class="section-label">Your rating</h2>
-              <RatingBar
-                bind:value={userRating}
-                onrate={onRate}
-                disabled={tracking}
-                note={rateError}
-              />
             </div>
           </div>
         </div>
@@ -475,6 +478,18 @@
         </div>
       </div>
     </div>
+
+    {#if rateOpen}
+      <RateDialog
+        title="{details.show_title} — {code(details)} {title(details)}"
+        initial={userRating}
+        busy={tracking}
+        error={rateError}
+        onconfirm={onRate}
+        onremove={() => onRate(null)}
+        oncancel={() => (rateOpen = false)}
+      />
+    {/if}
 
     {#if logOpen}
       <WatchLogDialog

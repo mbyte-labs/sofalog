@@ -429,8 +429,8 @@
           />
         {/if}
 
-        <!-- External score and the user's own rating, same anatomy as the
-             other detail pages' ratings row. -->
+        <!-- TMDB's season score and, beside it, the user's episode average —
+             the other detail pages' ratings row without a stack to press. -->
         <div class="section s-ratings">
           <div class="ratings-row">
             <div class="ratings-block">
@@ -450,8 +450,9 @@
 
             <!-- Not a control (D-020): the slot holds the average of this
                  user's episode ratings, the shared read the show page also
-                 carries under its own bar. -->
-            <div class="ratings-block rate-block">
+                 carries beside its scores. A season has no stack of the
+                 user's in the row above, since it is not itself rated. -->
+            <div class="ratings-block avg-block">
               <h2 class="section-label">Your rating</h2>
               <EpisodeAverage
                 value={avgRating}

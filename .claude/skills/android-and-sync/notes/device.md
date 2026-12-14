@@ -90,7 +90,15 @@ page is at parity too — episode grid, season-wide bulk mark, per-season copies
 off the season's own compacted body, `domain/SeasonSnapshot.kt` — and so is the episode page,
 which reads that same season body (regulars, guest stars, score and votes) and never fetches an
 episode of its own: its still is the hero, its copies and streaming are the season's and the
-show's, read-only, and it rates and logs the episode itself); what is and is not
+show's, read-only, and it rates and logs the episode itself). **The user's rating is the third
+score of the Ratings row, and the page never takes a touch that writes it**: `RatingsSection`
+draws `YourScore` — the provider stack's shape under `AppLogo`, with no tile or accent colour: its
+"Rate ›" / "Change ›" caption is what marks it as pressable — beside TMDB's and IMDb's, only where `onRate` is set (not on a
+season). The stack opens `ui/common/RateSheet.kt`: `RatingBar(clearable = false)`, then Save, and
+Remove rating when one exists; nothing is written before one of the two. `RatingBar` answers the
+first touch, so it sits only behind a confirm button (the rate sheet, `WatchLogForm`) — never
+put it back in a scrolling page, where a scroll rates. Stats' "Waiting for your rating" uses the
+same sheet. What is and is not
 there yet is listed in `androidApp/README.md`. The shared cases live in `fixtures/video-rules/`
 and are run by `RuleFixturesTest` (Kotlin) and by `status_fixtures_test.go` /
 `upnext/fixtures_test.go` (Go); the Stats cases by `StatsFixturesTest` and

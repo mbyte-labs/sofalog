@@ -39,7 +39,8 @@ one word of SPEC §9 (D-039). `GET /video/stats?period=all|YYYY` answers the who
 - **Chart.js is the SPA's one chart dependency** (`stats/chartjs.js` is its only importer,
   dynamically imported by `StatsBarChart.svelte`), themed purely through its options from the app's
   CSS variables read at mount; the heatmap, the TV/movies split and the genre and completion
-  meters are plain CSS. The "Rate" action in "Waiting for your rating" is `RateDialog.svelte`
+  meters are plain CSS. The "Rate" action in "Waiting for your rating" is the shared
+  `common/components/RateDialog.svelte` (the one the detail pages open from their own score)
   over the existing `rateMovie`, then a silent refetch of the page.
 
 A "mark all previous watched" bulk action was dropped by decision and is out of scope (SPEC §9); do

@@ -12,4 +12,5 @@ season — a float, and a derived read, since a season is not itself rateable, D
 carries the show-wide pair too — `user_episode_rating` and `user_rated_episodes`, two scalar
 subqueries in `UserShowFlags` — **server-computed** because a mean of the seasons' means would
 weight seasons, not episodes; null / 0 when untracked. The display is `EpisodeAverage.svelte`,
-shared by the season page's "Your rating" slot and the show page's card under its `RatingBar`.
+shared by the season page's "Your rating" slot and the show page's "Your average" card beside
+its scores (the show's own rating is the third stack of that row, `details/YourScore.svelte`).

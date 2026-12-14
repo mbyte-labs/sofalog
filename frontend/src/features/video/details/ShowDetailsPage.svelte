@@ -52,7 +52,8 @@
   import EpisodeAverage from './EpisodeAverage.svelte'
   import HistoryTimeline from './HistoryTimeline.svelte'
   import MediaGallery from './MediaGallery.svelte'
-  import RatingBar from '../common/components/RatingBar.svelte'
+  import RateDialog from '../common/components/RateDialog.svelte'
+  import YourScore from './YourScore.svelte'
   import SimilarRow from './SimilarRow.svelte'
   import WatchLogDialog from '../common/components/WatchLogDialog.svelte'
   import WatchNowSection from './WatchNowSection.svelte'
@@ -133,8 +134,17 @@
   let tracking = $state(false)
   /** @type {string | null} one-line failure notice under the buttons */
   let trackError = $state(null)
-  /** @type {string | null} rating failure, shown by the bar itself */
+  /** @type {string | null} rating failure, shown by the rate dialog */
   let rateError = $state(null)
+
+  // The page only shows the rating; the rate dialog sets it. Opening it
+  // forgets the last failure, which belonged to an earlier try.
+  let rateOpen = $state(false)
+
+  function openRate() {
+    rateError = null
+    rateOpen = true
+  }
 
   const STATUS_LABELS = {
     watching: 'Watching',
@@ -259,8 +269,6 @@
     if (view.state !== 'loaded' || tracking) return
     tracking = true
     rateError = null
-    const previous = userRating
-    userRating = value
     try {
       if (value == null) {
         const id = view.show.id
@@ -270,8 +278,11 @@
         view.show.id = res.target_id
         view.show.tracked = true
       }
+      // Not optimistic: the dialog waits with `busy`, closes on the server's
+      // yes and keeps a failure in place.
+      userRating = value
+      rateOpen = false
     } catch (err) {
-      userRating = previous
       rateError = trackErrorMessage(err)
     } finally {
       tracking = false
@@ -781,9 +792,8 @@
           </div>
         </div>
 
-        <!-- External scores and the user's own rating are different things,
-             so they get separate labelled cards sharing one row on wide
-             screens (stacking below it). -->
+        <!-- The provider scores and, third, the user's own: shown here, set in
+             the rate dialog — the page holds nothing that writes on a touch. -->
         <div class="section s-ratings">
           <div class="ratings-row">
             <div class="ratings-block">
@@ -805,29 +815,20 @@
                 {#if show.imdb_ratings && show.imdb_id}
                   <ImdbScore imdbId={show.imdb_id} />
                 {/if}
+                <YourScore value={userRating} disabled={tracking} onclick={openRate} />
               </div>
             </div>
 
-            <div class="ratings-block rate-block">
-              <h2 class="section-label">Your rating</h2>
-              <RatingBar
-                bind:value={userRating}
-                onrate={onRate}
-                disabled={tracking}
-                note={rateError}
-              />
-            </div>
-
-            <!-- A third card, a peer of the two above: your episode ratings
+            <!-- A second card beside the scores: your episode ratings
                  across every season folded into one mean — what the season
-                 posters' hearts add up to. Its own card rather than a line
-                 under the bar, because the bar IS your rating and this is a
+                 posters' hearts add up to. Its own card rather than a fourth
+                 stack, because the third stack IS your rating and this is a
                  different figure. Server-computed, weighted per episode (a
                  mean of the seasons' means would let a season with one rated
                  episode count as much as one with twelve). Read off the loaded
                  show, so the page's re-reads keep it current; rating an
                  episode happens on other pages. On wide screens the row wraps
-                 (detail-page.css), so this sits beside "Your rating" when it
+                 (detail-page.css), so this sits beside the scores when it
                  fits and drops to its own line when it does not. -->
             <div class="ratings-block avg-block">
               <h2 class="section-label">Your average</h2>
@@ -1117,6 +1118,18 @@
         </div>
       </div>
     </div>
+
+    {#if rateOpen}
+      <RateDialog
+        title={show.title}
+        initial={userRating}
+        busy={tracking}
+        error={rateError}
+        onconfirm={onRate}
+        onremove={() => onRate(null)}
+        oncancel={() => (rateOpen = false)}
+      />
+    {/if}
 
     {#if logOpen}
       <WatchLogDialog

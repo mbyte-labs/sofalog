@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
@@ -102,7 +103,9 @@ import ro.mbyte.sofalog.domain.MovieVideo
 import ro.mbyte.sofalog.domain.SimilarTitle
 import ro.mbyte.sofalog.domain.Streaming
 import ro.mbyte.sofalog.domain.watchAge
-import ro.mbyte.sofalog.ui.common.RatingBar
+import ro.mbyte.sofalog.ui.common.AppLogo
+import ro.mbyte.sofalog.ui.common.RateSheet
+import ro.mbyte.sofalog.ui.common.ratingColor
 import ro.mbyte.sofalog.ui.common.formatDay
 import ro.mbyte.sofalog.ui.common.formatWatchDay
 import ro.mbyte.sofalog.ui.common.formatWatchInstant
@@ -658,11 +661,11 @@ fun RatingsSection(
     voteAverage: Double?,
     votes: Long?,
     userRating: Int?,
-    /** Null for a title that is not itself rated — a season: [extra] then takes the bar's place. */
+    /** Null for a title that is not itself rated — a season: the row then has no stack of the user's. */
     onRate: ((Int?) -> Unit)?,
     wide: Boolean,
     page: Dp,
-    /** A further block under the pair — the show page's episode average. */
+    /** A further block beside the scores (under them on a phone) — the user's episode average. */
     extra: (@Composable () -> Unit)? = null,
     /** Said under the score instead of the vote count, where TMDB publishes none. */
     scoreCaption: String? = null,
@@ -673,18 +676,35 @@ fun RatingsSection(
     imdb: ImdbSlot? = null,
     /** Dims even a real vote count — the episode page, as on the web. */
     dimVotes: Boolean = false,
+    /** What the rate sheet says it is rating — the page's title. Read only where [onRate] is set. */
+    rateSubject: String = "",
 ) {
+    // The page only shows the rating — as the third score — and never takes a touch that writes:
+    // a thumb scrolling past must not rate. The stack opens the sheet, and only Save or Remove
+    // rating there reaches [onRate].
+    var rating by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(start = page, end = page, top = 28.dp)) {
         Paired(
-            wide,
+            wide && extra != null,
             first = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SectionLabel("Ratings")
                     // The web's `.scores` row: one centred stack per provider, a hairline between.
                     val dim = MaterialTheme.colorScheme.onSurfaceVariant
                     Row(
-                        Modifier.height(IntrinsicSize.Min),
-                        horizontalArrangement = Arrangement.spacedBy(if (wide) 40.dp else 24.dp),
+                        // Where they do not fit — a small phone, a large font — the row scrolls
+                        // rather than squeeze its last stack, the one that is pressed.
+                        Modifier.horizontalScroll(rememberScrollState()).height(IntrinsicSize.Min),
+                        // Three stacks have to fit a narrow phone beside a seven-figure vote count.
+                        horizontalArrangement = Arrangement.spacedBy(
+                            when {
+                                wide -> 40.dp
+                                imdb != null && onRate != null -> 18.dp
+                                else -> 24.dp
+                            },
+                        ),
+                        // Centred, so the user's stack can pad its ripple and its rows still line up.
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ScoreStack(
                             value = voteAverage?.let { "%.1f".format(Locale.ENGLISH, it) } ?: "—",
@@ -711,24 +731,68 @@ fun RatingsSection(
                                 Icon(DetailIcons.Imdb, contentDescription = "IMDb", modifier = Modifier.size(36.dp), tint = ImdbYellow)
                             }
                         }
+                        if (onRate != null) {
+                            Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+                            YourScore(userRating, onClick = { rating = true })
+                        }
                     }
                 }
             },
-            second = {
-                if (onRate == null) {
-                    extra?.invoke()
-                } else {
-                    Column(Modifier.widthIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        SectionLabel("Your rating")
-                        RatingBar(userRating, onRate)
-                        Note(if (userRating != null) "Your rating: $userRating/10" else "What did you think? Tap or slide to rate")
-                    }
-                }
-            },
+            second = { extra?.invoke() },
         )
-        if (onRate != null && extra != null) {
-            Spacer(Modifier.height(20.dp))
-            extra()
+    }
+    if (rating && onRate != null) {
+        RateSheet(
+            subject = rateSubject,
+            initial = userRating,
+            onSave = {
+                onRate(it)
+                rating = false
+            },
+            onDismiss = { rating = false },
+        )
+    }
+}
+
+/**
+ * The user's own score, third in the row: the provider stack's shape with the app's mark, in the
+ * row's own colours. Its caption is an action with a chevron — "Rate ›", "Change ›" — and that
+ * alone says it is the one stack to press.
+ */
+@Composable
+private fun YourScore(rating: Int?, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            // Padded only so the press ripple has room around the stack.
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClickLabel = if (rating == null) "Rate" else "Change your rating", onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+    ) {
+        Column(
+            Modifier.clearAndSetSemantics {
+                contentDescription = rating?.let { "Your rating $it out of 10" } ?: "Not rated by you"
+            },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Box(Modifier.height(36.dp), contentAlignment = Alignment.Center) { AppLogo(size = 36.dp, corner = 9.dp) }
+            Text(
+                rating?.toString() ?: "—",
+                color = rating?.let { ratingColor(it) } ?: scheme.onSurfaceVariant,
+                style = LocalTextStyle.current.copy(fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (rating == null) "Rate" else "Change",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Icon(DetailIcons.ChevronRight, null, Modifier.size(14.dp), tint = scheme.onSurface)
+            }
         }
     }
 }
@@ -749,7 +813,7 @@ private fun ScoreStack(
             color = valueColor,
             style = LocalTextStyle.current.copy(fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
         )
-        Text(caption, style = MaterialTheme.typography.bodySmall, color = captionColor)
+        Text(caption, style = MaterialTheme.typography.bodySmall, color = captionColor, maxLines = 1, softWrap = false)
     }
 }
 

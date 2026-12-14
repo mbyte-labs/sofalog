@@ -431,6 +431,7 @@ fun ShowScreen(
                             wide = wide,
                             page = page,
                             imdb = imdb,
+                            rateSubject = show.title,
                             extra = {
                                 val rated = state.user.episodeRatings.size
                                 EpisodeAverage(

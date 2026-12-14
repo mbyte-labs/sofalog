@@ -328,6 +328,8 @@ fun EpisodeScreen(
                             scoreCaption = "episode score".takeIf { votes == null },
                             imdb = imdb,
                             dimVotes = true,
+                            // The titles stay out of the format string: one may hold a "%".
+                            rateSubject = "${show.title} — $seasonName · " + "E%02d ".format(Locale.ENGLISH, episodeNumber) + title,
                         )
                     }
                     item(key = "watch-now") {

@@ -264,7 +264,16 @@ fun MovieScreen(tmdbId: Long, onMenu: () -> Unit, onOpenMovie: (Long) -> Unit, o
                         )
                     }
                     item(key = "ratings") {
-                        RatingsSection(movie.voteAverage, details.votes, state.user.rating, vm::rate, wide, page, imdb = imdb)
+                        RatingsSection(
+                            movie.voteAverage,
+                            details.votes,
+                            state.user.rating,
+                            vm::rate,
+                            wide,
+                            page,
+                            imdb = imdb,
+                            rateSubject = movie.releaseDate?.take(4)?.takeIf { it.isNotBlank() }?.let { "${movie.title} ($it)" } ?: movie.title,
+                        )
                     }
                     item(key = "details") {
                         DetailsSection(

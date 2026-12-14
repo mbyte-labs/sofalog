@@ -95,6 +95,7 @@ import ro.mbyte.sofalog.domain.watchedAgo
 import ro.mbyte.sofalog.ui.common.AppLogo
 import ro.mbyte.sofalog.ui.common.CenteredLoading
 import ro.mbyte.sofalog.ui.common.CenteredMessage
+import ro.mbyte.sofalog.ui.common.RateSheet
 import ro.mbyte.sofalog.ui.common.attempt
 import ro.mbyte.sofalog.ui.common.formatWatchDay
 import ro.mbyte.sofalog.ui.common.ratingColor
@@ -192,7 +193,15 @@ fun StatsScreen(
         }
     }
     rating?.let { target ->
-        RateSheet(target.title, target.busy, target.error, onSave = vm::rate, onDismiss = vm::closeRate)
+        RateSheet(
+            subject = target.title.year?.let { "${target.title.name()} ($it)" } ?: target.title.name(),
+            initial = null,
+            // Unrated going in, so Save is only offered with a value chosen.
+            onSave = { it?.let(vm::rate) },
+            onDismiss = vm::closeRate,
+            busy = target.busy,
+            error = target.error,
+        )
     }
 }
 

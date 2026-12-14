@@ -100,7 +100,10 @@ watchlist and favorite tabs top-left (an episode wears its show's), the kind bot
 entry; every entry of the movie or episode (offered when there is more than one); and for an
 episode, every watch of its season or of its whole show.
 The movie page is the web page's, section for section: a hero over the blurred poster, outbound
-links and production facts, TMDB's score beside the user's own rating (set and cleared in place),
+links and production facts, the Ratings row — TMDB's score, IMDb's, and the user's own as a third
+stack under the app's mark (its caption is the action, "Rate ›" or "Change ›"; tapping it
+opens a sheet with the 1–10 bar, Save and, when rated, Remove rating — nothing is written before
+one of the two, on the movie, show and episode pages alike, so a thumb scrolling past cannot rate),
 owned copies and where it streams (one country, `WATCH_REGION` = RO), the history section, cast, a
 media gallery (backdrops, videos, posters) and similar movies. The history section is one block: a
 summary (how many watches, how long since the last), a vertical timeline newest-first — each entry

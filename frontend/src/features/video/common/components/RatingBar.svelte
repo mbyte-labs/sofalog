@@ -7,6 +7,10 @@
   // Omitting `onrate` makes it a plain picker whose value the parent reads
   // later — how the watch-log dialog uses it. Every button here is an explicit
   // type="button" for that case: inside a form, a bare button submits it.
+  //
+  // It answers the first click or tap, so it only ever sits behind a confirm
+  // button — the watch-log dialog, the rate dialog — and never in a scrolling
+  // page, where a thumb passing over it would rate.
 
   import { ratingColor } from '../ratingColor.js'
 
@@ -15,6 +19,7 @@
    *   value?: number | null,
    *   disabled?: boolean,
    *   note?: string | null,
+   *   clearable?: boolean,
    *   onrate?: (rating: number | null) => void,
    * }}
    */
@@ -26,6 +31,10 @@
     // Replaces the default caption: the reason a disabled bar is disabled, or
     // a failure the parent wants to explain.
     note = null,
+    // False makes it choose only: no ✕, and the selected segment stays when
+    // clicked — for a parent with its own way to unset (the rate dialog's
+    // "Remove rating").
+    clearable = true,
     // Fired with the new value after every change, null meaning "unrated".
     // A callback rather than the parent watching `value`, because an effect
     // would also fire on the value the server sent to initialise the bar.
@@ -56,18 +65,20 @@
   <div class="rate-value" class:set={displayRating > 0}>
     <span class="rate-num">{displayRating > 0 ? displayRating : '–'}</span>
     <span class="rate-max">/10</span>
-    <button
-      type="button"
-      class="rate-clear"
-      class:shown={value != null}
-      aria-label="Clear your rating"
-      title="Clear your rating"
-      {disabled}
-      tabindex={value != null && !disabled ? 0 : -1}
-      onclick={() => apply(null)}
-    >
-      ✕
-    </button>
+    {#if clearable}
+      <button
+        type="button"
+        class="rate-clear"
+        class:shown={value != null}
+        aria-label="Clear your rating"
+        title="Clear your rating"
+        {disabled}
+        tabindex={value != null && !disabled ? 0 : -1}
+        onclick={() => apply(null)}
+      >
+        ✕
+      </button>
+    {/if}
   </div>
   <div
     class="rate-bar"
@@ -86,7 +97,7 @@
         {disabled}
         title={disabled ? note : null}
         onmouseenter={() => (hoverRating = i + 1)}
-        onclick={() => apply(value === i + 1 ? null : i + 1)}
+        onclick={() => apply(clearable && value === i + 1 ? null : i + 1)}
       ></button>
     {/each}
   </div>

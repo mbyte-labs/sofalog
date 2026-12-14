@@ -1718,8 +1718,8 @@ cannot be undone: SQLite cannot alter a `CHECK` after the fact, and once the bas
 ([D-016](#d-016--pre-release-the-schema-is-one-editable-baseline-not-a-migration-chain)) the column
 is immutable. So the schema stays permissive and the **service** refuses — one entry in
 `RateableTargets` in `server/features/video/common/service_tracking.go`, with the refusal surfacing as a
-422. Reversing this decision is adding `"season"` to that slice and wiring the shared rating bar
-into the season page's "Your rating" slot; nothing else changes, and `seasons.id` is the id it
+422. Reversing this decision is adding `"season"` to that slice and wiring the shared rating control
+(the score stack and its rate dialog) into the season page's ratings row; nothing else changes, and `seasons.id` is the id it
 would target.
 
 The season page's "Your rating" slot therefore holds no control: it renders the **average of this

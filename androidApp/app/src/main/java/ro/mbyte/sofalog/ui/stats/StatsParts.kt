@@ -10,29 +10,21 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +47,6 @@ import ro.mbyte.sofalog.domain.titleHue
 import ro.mbyte.sofalog.domain.titleInitials
 import ro.mbyte.sofalog.ui.common.Poster
 import ro.mbyte.sofalog.ui.common.PosterShape
-import ro.mbyte.sofalog.ui.common.RatingBar
 import ro.mbyte.sofalog.ui.common.ratingColor
 import ro.mbyte.sofalog.ui.details.parts.Fact
 import ro.mbyte.sofalog.ui.details.parts.SectionLabel
@@ -373,54 +364,6 @@ internal fun StatsPosterTile(title: StatsTitle, rating: Int, width: Dp, onOpen: 
         )
         title.year?.let {
             Text(it.toString(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-/**
- * The rate sheet: one movie, the 1–10 picker, Save and Cancel. The parent owns the write — [onSave]
- * starts it, [busy] holds the sheet while it runs and [error] is its failure, shown in place.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun RateSheet(
-    title: StatsTitle,
-    busy: Boolean,
-    error: String?,
-    onSave: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var rating by remember(title.kind, title.id) { mutableStateOf<Int?>(null) }
-    ModalBottomSheet(
-        // A write in flight finishes first: the sheet closes on its result, not under it.
-        onDismissRequest = { if (!busy) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
-        Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text("Rate", style = MaterialTheme.typography.titleLarge)
-            Text(
-                title.year?.let { "${title.name()} ($it)" } ?: title.name(),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            SectionLabel("Your rating", Modifier.padding(top = 4.dp))
-            RatingBar(rating, onChange = { if (!busy) rating = it })
-            Caption(rating?.let { "Your rating: $it/10" } ?: "What did you think? Tap to rate")
-            error?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = { rating?.let(onSave) },
-                    enabled = !busy && rating != null,
-                    modifier = Modifier.weight(1f),
-                ) { Text(if (busy) "Saving…" else "Save") }
-                OutlinedButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") }
-            }
-            Spacer(Modifier.height(4.dp))
         }
     }
 }

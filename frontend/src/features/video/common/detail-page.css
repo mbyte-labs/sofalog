@@ -203,7 +203,7 @@
   font-size: 0.7rem;
 }
 
-/* ── Ratings (provider scores beside your own) ──────────────────────── */
+/* ── Ratings (provider scores, then your own as a third stack) ──────── */
 
 .detail .ratings-row {
   display: flex;
@@ -566,32 +566,19 @@
     font-size: clamp(2rem, 2.6vw, 3rem);
   }
 
-  /* The two rating groups share one row: provider scores at their natural
-         width on the left, your own rating beside them (capped by .rate's
-         max-width, not stretched to the screen edge). */
+  /* The scores keep their natural width on the left; a second card — the
+     show page's "Your average", the season page's — sits beside them. */
   .detail .ratings-row {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: flex-start;
-    /* Row gap is the stacked layout's gap, for the show page's third card
-       when it wraps onto its own line; .rate-block's basis is the capped bar,
-       so that only happens when the three genuinely do not fit. */
+    /* Row gap is the stacked layout's gap, for when the second card wraps
+       onto its own line. */
     gap: 1.75rem 3.5rem;
   }
 
   .detail .ratings-block {
     min-width: 0;
-  }
-
-  /* Grows to the bar's own cap and no further: the RatingBar inside stops at
-     30rem, so a wider card is only empty space — and on the show page that
-     space pushed the "Your average" card to the far edge instead of letting
-     it sit right after the bar. The 20rem basis is what makes the row wrap
-     honestly: without it a zero-basis card never counts as needing room, and
-     a third card would squeeze the bar rather than drop to its own line. */
-  .detail .rate-block {
-    flex: 1 1 20rem;
-    max-width: 30rem;
   }
 
   .detail .scores {

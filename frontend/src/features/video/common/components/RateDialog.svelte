@@ -1,26 +1,46 @@
 <script>
-  // "Rate" for a watched movie waiting for a rating: the WatchLogDialog's
-  // modal mechanics (scrim-as-button, Escape, focus trap, scroll lock, focus
-  // back to the opener) around one RatingBar. The parent owns the request and
-  // passes `busy` / `error`; the dialog stays open on a failure so a second
-  // try costs nothing.
+  // The one way a page sets a rating — the detail pages' "Rate" / "Change" and
+  // the Stats page's movies waiting for one: the WatchLogDialog's modal
+  // mechanics (scrim-as-button, Escape, focus trap, scroll lock, focus back to
+  // the opener) around one RatingBar. Nothing is written until Save or Remove
+  // rating; closing it any other way leaves the rating as it was. The parent
+  // owns the request and passes `busy` / `error`; the dialog stays open on a
+  // failure so a second try costs nothing.
 
-  import RatingBar from '../common/components/RatingBar.svelte'
+  import RatingBar from './RatingBar.svelte'
 
   /**
+   * `initial` is the rating already saved: the dialog opens on it, Save is
+   * offered once the choice differs from it, and "Remove rating" exists only
+   * when there is one to remove.
+   *
    * @type {{
    *   title: string,
-   *   year?: number | null,
+   *   year?: number | string | null,
+   *   initial?: number | null,
    *   busy?: boolean,
    *   error?: string | null,
    *   onconfirm: (rating: number) => void,
+   *   onremove?: () => void,
    *   oncancel: () => void,
    * }}
    */
-  let { title, year = null, busy = false, error = null, onconfirm, oncancel } = $props()
+  let {
+    title,
+    year = null,
+    initial = null,
+    busy = false,
+    error = null,
+    onconfirm,
+    onremove = undefined,
+    oncancel,
+  } = $props()
 
+  // Seeded once, on purpose: the dialog is mounted per opening, and the
+  // choice is the user's from then on.
   /** @type {number | null} */
-  let rating = $state(null)
+  // svelte-ignore state_referenced_locally
+  let rating = $state(initial)
 
   /** @type {HTMLFormElement | undefined} */
   let panelEl = $state()
@@ -48,9 +68,15 @@
   function confirm(event) {
     event.preventDefault()
     // A value below 1 is ignored — the bar cannot produce one, but Save is
-    // disabled until a value exists all the same.
-    if (busy || rating == null || rating < 1) return
+    // disabled until a value exists all the same. Saving the value already
+    // saved would be a write that changes nothing.
+    if (busy || rating == null || rating < 1 || rating === initial) return
     onconfirm(rating)
+  }
+
+  function remove() {
+    if (busy) return
+    onremove?.()
   }
 
   function cancel() {
@@ -106,7 +132,8 @@
 
     <div class="rd-rating">
       <span class="rd-field-label">Your rating</span>
-      <RatingBar bind:value={rating} disabled={busy} />
+      <!-- The bar only chooses here: unsetting is "Remove rating", below. -->
+      <RatingBar bind:value={rating} disabled={busy} clearable={false} />
     </div>
 
     {#if error}
@@ -114,9 +141,14 @@
     {/if}
 
     <div class="rd-actions">
-      <button type="submit" class="rd-save" disabled={busy || rating == null}>
+      <button type="submit" class="rd-save" disabled={busy || rating == null || rating === initial}>
         {busy ? 'Saving…' : 'Save'}
       </button>
+      {#if initial != null && onremove}
+        <button type="button" class="rd-remove" onclick={remove} disabled={busy}>
+          Remove rating
+        </button>
+      {/if}
       <button type="button" class="rd-cancel" onclick={cancel} disabled={busy}>Cancel</button>
     </div>
   </form>
@@ -191,13 +223,15 @@
     font-size: 0.8rem;
   }
 
+  /* Stacked, as in the Android sheet: Save, then Remove rating when there is
+     one, then Cancel — spaced so a thumb does not land on the wrong one. */
   .rd-actions {
     display: flex;
-    gap: 0.5rem;
+    flex-direction: column;
+    gap: 0.75rem;
   }
 
   .rd-save {
-    flex: 1;
     padding: 0.6rem 1.2rem;
     border: none;
     border-radius: 999px;
@@ -214,9 +248,26 @@
     background: var(--cta-strong);
   }
 
-  .rd-cancel {
+  .rd-remove {
     padding: 0.6rem 1rem;
     border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--err);
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: border-color var(--ease-lift);
+  }
+
+  .rd-remove:hover:enabled {
+    border-color: var(--err);
+  }
+
+  /* The quiet one of the three: text only. */
+  .rd-cancel {
+    padding: 0.6rem 1rem;
+    border: none;
     border-radius: 999px;
     background: transparent;
     color: var(--text-dim);
@@ -227,16 +278,17 @@
 
   .rd-cancel:hover:enabled {
     color: var(--text);
-    border-color: var(--text-dim);
   }
 
   .rd-save:focus-visible,
+  .rd-remove:focus-visible,
   .rd-cancel:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 
   .rd-save:disabled,
+  .rd-remove:disabled,
   .rd-cancel:disabled {
     opacity: 0.55;
     cursor: not-allowed;
@@ -267,6 +319,7 @@
 
   @media (hover: none) {
     .rd-save,
+    .rd-remove,
     .rd-cancel {
       min-height: 2.75rem;
     }

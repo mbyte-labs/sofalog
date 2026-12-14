@@ -33,9 +33,15 @@ import androidx.compose.ui.unit.sp
  * The 1–10 rating picker — the web RatingBar's shape: the value as a number, then ten pill
  * segments filled up to it, all in the value's colour. Tap a segment or slide along the bar;
  * tapping the current value again, or Clear, unsets it. The parent owns the value.
+ *
+ * It answers the first touch, so it only ever sits behind a confirm button — a form or the rate
+ * sheet — and never in a scrolling page, where a thumb passing over it would rate.
+ *
+ * With [clearable] false it only chooses: no Clear, and the current value stays when tapped —
+ * for a caller that has its own way to unset.
  */
 @Composable
-fun RatingBar(value: Int?, onChange: (Int?) -> Unit, modifier: Modifier = Modifier) {
+fun RatingBar(value: Int?, onChange: (Int?) -> Unit, modifier: Modifier = Modifier, clearable: Boolean = true) {
     val color = value?.let { ratingColor(it) } ?: MaterialTheme.colorScheme.onSurfaceVariant
     val current by rememberUpdatedState(value)
     val change by rememberUpdatedState(onChange)
@@ -49,8 +55,10 @@ fun RatingBar(value: Int?, onChange: (Int?) -> Unit, modifier: Modifier = Modifi
             )
             Spacer(Modifier.weight(1f))
             // Kept in the layout when unset, so choosing a rating does not shift the bar.
-            TextButton(onClick = { onChange(null) }, enabled = value != null) {
-                Text(if (value != null) "Clear" else "")
+            if (clearable) {
+                TextButton(onClick = { onChange(null) }, enabled = value != null) {
+                    Text(if (value != null) "Clear" else "")
+                }
             }
         }
         Row(
@@ -70,7 +78,7 @@ fun RatingBar(value: Int?, onChange: (Int?) -> Unit, modifier: Modifier = Modifi
                     Modifier
                         .weight(1f)
                         .height(44.dp)
-                        .clickable(role = Role.Button) { onChange(if (value == step) null else step) }
+                        .clickable(role = Role.Button) { onChange(if (clearable && value == step) null else step) }
                         .semantics { contentDescription = "Rate $step out of 10" },
                     contentAlignment = Alignment.Center,
                 ) {

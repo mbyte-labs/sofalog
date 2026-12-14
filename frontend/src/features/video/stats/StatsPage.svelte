@@ -21,7 +21,7 @@
   import RatingTrendSection from './RatingTrendSection.svelte'
   import CrowdSection from './CrowdSection.svelte'
   import UnratedSection from './UnratedSection.svelte'
-  import RateDialog from './RateDialog.svelte'
+  import RateDialog from '../common/components/RateDialog.svelte'
   import ActivitySection from './ActivitySection.svelte'
   import DecadesSection from './DecadesSection.svelte'
   import RewatchedList from './RewatchedList.svelte'

@@ -35,7 +35,7 @@ frontend/
 │   │   │   ├── common/         api.js (every /video endpoint), format.js, posterPlaceholder.js,
 │   │   │   │                   ratingColor.js, detail-page.css, components/ used by 2+ features
 │   │   │   │                   (BrandIcon, ChoiceDialog, CreditCard, DetailHero, ImdbScore,
-│   │   │   │                   RatingBar, WatchLogDialog)
+│   │   │   │                   RateDialog, RatingBar, WatchLogDialog)
 │   │   │   ├── upnext/ upcoming/ history/ lists/ search/ trending/ details/ people/ stats/
 │   │   │   │                   each: its page(s) plus the components and helpers only it uses
 │   │   └── games/              (M4 — not created yet)
@@ -196,7 +196,7 @@ shrink once, in `app.css`'s 767px block, and every page follows. A page-specific
   `overscroll-behavior: contain`; horizontal rails carry `overscroll-behavior-x: contain` so an
   end-of-rail swipe doesn't become browser back-navigation.
 - A form dialog becomes a **bottom sheet** at ≤599px so its confirm button sits under the thumb —
-  `WatchLogDialog.svelte` is the app's only form modal and the template for any future one.
+  `WatchLogDialog.svelte` is the template (`RateDialog.svelte` follows it) for any future one.
 
 **PWA icons are a five-file set**: `logo.svg` plus rasterized `icon-192.png`, `icon-512.png`,
 `maskable-512.png` (art inside the central 80% safe zone, full-bleed tile background) and
@@ -284,6 +284,13 @@ merge problem.
   first-class for game hours and achievements.
 - Ratings are integers 1–10 everywhere, including on individual episodes. Re-rating overwrites; there
   is no rating history to display.
+- **A page shows the user's rating and never takes a click or tap that writes it.** On the movie,
+  show and episode pages it is the third stack of the Ratings row (`details/YourScore.svelte`:
+  the app's mark, the number, "Rate ›" / "Change ›"), which opens `RateDialog.svelte` — the bar,
+  Save, and Remove rating when one exists; nothing is written before one of the two. `RatingBar`
+  answers the first touch, so it sits only behind a confirm button (`RateDialog`,
+  `WatchLogDialog`) — never in a scrolling page, where a thumb passing over it rates. The Android
+  app's detail pages are built the same way.
 - **The TMDB attribution notice must be visible in the UI**: "This product uses the TMDB API but is
   not endorsed or certified by TMDB". It lives on **Settings → Data Sources and nowhere else** — that
   page is the single home for every provider disclosure, and it is permanent (the sidebar's account

@@ -5,12 +5,13 @@
   import { formatDay, languageName, localDayOf } from '../common/format.js'
   import BrandIcon from '../common/components/BrandIcon.svelte'
   import ImdbScore from '../common/components/ImdbScore.svelte'
+  import YourScore from './YourScore.svelte'
   import CastRow from './CastRow.svelte'
   import ChoiceDialog from '../common/components/ChoiceDialog.svelte'
   import DetailHero from '../common/components/DetailHero.svelte'
   import HistoryTimeline from './HistoryTimeline.svelte'
   import MediaGallery from './MediaGallery.svelte'
-  import RatingBar from '../common/components/RatingBar.svelte'
+  import RateDialog from '../common/components/RateDialog.svelte'
   import SimilarRow from './SimilarRow.svelte'
   import WatchLogDialog from '../common/components/WatchLogDialog.svelte'
   import WatchNowSection from './WatchNowSection.svelte'
@@ -292,22 +293,29 @@
     }
   }
 
-  /** @type {number | null} 1–10; RatingBar owns the interaction, not the value */
+  /** @type {number | null} 1–10, what the page shows as the third score */
   let userRating = $state(null)
-  /** @type {string | null} a rating failure, shown in place of the bar's caption */
+  /** @type {string | null} a rating failure, shown by the rate dialog */
   let rateError = $state(null)
 
+  // The page only shows the rating; the rate dialog sets it. Opening it
+  // forgets the last failure, which belonged to an earlier try.
+  let rateOpen = $state(false)
+
+  function openRate() {
+    rateError = null
+    rateOpen = true
+  }
+
   /**
-   * Persist a rating change. Optimistic like the tracking toggles: RatingBar
-   * has already moved, so a failure puts the old value back. A cleared rating
-   * is a delete, not a low score.
+   * Persist what the rate dialog asked for. Not optimistic: the dialog stays
+   * up with `busy` until the server answers, closes on success and keeps the
+   * failure in place otherwise. A removed rating is a delete, not a low score.
    *
    * @param {number | null} next
    */
   async function onRate(next) {
     if (view.state !== 'loaded' || tracking) return
-    // The last value the server acknowledged — what to fall back to.
-    const was = view.movie.user_rating
     tracking = true
     rateError = null
     try {
@@ -320,8 +328,9 @@
         adoptTracked(await rateMovie({ ...trackTarget(), rating: next }))
       }
       view.movie.user_rating = next
+      userRating = next
+      rateOpen = false
     } catch (err) {
-      userRating = was
       rateError = trackErrorMessage(err)
     } finally {
       tracking = false
@@ -510,9 +519,8 @@
           </div>
         </div>
 
-        <!-- External scores and the user's own rating are different things,
-             so they get separate labelled cards sharing one row on wide
-             screens (stacking below it). -->
+        <!-- The provider scores and, third, the user's own: shown here, set in
+             the rate dialog — the page holds nothing that writes on a touch. -->
         <div class="section s-ratings">
           <div class="ratings-row">
             <div class="ratings-block">
@@ -534,17 +542,8 @@
                 {#if movie.imdb_ratings && movie.imdb_id}
                   <ImdbScore imdbId={movie.imdb_id} />
                 {/if}
+                <YourScore value={userRating} disabled={tracking} onclick={openRate} />
               </div>
-            </div>
-
-            <div class="ratings-block rate-block">
-              <h2 class="section-label">Your rating</h2>
-              <RatingBar
-                bind:value={userRating}
-                onrate={onRate}
-                disabled={tracking}
-                note={rateError}
-              />
             </div>
           </div>
         </div>
@@ -677,6 +676,19 @@
         initialRating={userRating}
         onconfirm={onLogWatch}
         oncancel={() => (logOpen = false)}
+      />
+    {/if}
+
+    {#if rateOpen}
+      <RateDialog
+        title={movie.title}
+        year={movie.year}
+        initial={userRating}
+        busy={tracking}
+        error={rateError}
+        onconfirm={onRate}
+        onremove={() => onRate(null)}
+        oncancel={() => (rateOpen = false)}
       />
     {/if}
 
