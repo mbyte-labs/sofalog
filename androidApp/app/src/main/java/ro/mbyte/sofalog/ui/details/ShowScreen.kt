@@ -357,9 +357,9 @@ fun ShowScreen(
     val perSeason = remember(refs, watchedIds, bundle?.today) {
         if (bundle == null) emptyMap() else seasonProgress(refs, watchedIds, bundle.today)
     }
-    // Specials last: they are an appendix, whatever number TMDB files them under.
+    // Ascending by season number, so Specials (season 0) lead the grid, as on the web.
     val seasons = remember(bundle?.seasons) {
-        bundle?.seasons.orEmpty().sortedBy { if (it.seasonNumber == 0) Int.MAX_VALUE else it.seasonNumber }
+        bundle?.seasons.orEmpty().sortedBy { it.seasonNumber }
     }
     val regularSeasons = seasons.filter { it.seasonNumber > 0 }
     val timeline = remember(bundle?.watches, bundle?.episodes) {

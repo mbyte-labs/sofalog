@@ -48,3 +48,8 @@ show reached by its LOCAL id — how the watchlist links it, and how the show pa
 after every write — never refreshed at all: not on age, not on a widened append, not on a changed
 region. Adding a second early return there re-breaks it; the regression tests name the id path
 explicitly.
+
+**The Seasons grid is plain ascending by season number, so Specials (season 0) come FIRST.**
+`showSeasons` sorts it on the server, and Android's `ShowScreen` sorts the same way; the SPA renders
+the server's order. It used to put Specials last; the user wants them leading the grid. Every
+"non-special" filter (copies, the date dialog) tests `season_number`, never position.

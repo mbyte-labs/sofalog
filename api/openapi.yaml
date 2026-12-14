@@ -4998,8 +4998,8 @@ components:
         seasons:
           type: array
           description: >
-            Every season TMDB lists, ordered ascending with Specials (season 0)
-            last. Uncapped: how many to show at once is presentation, so the
+            Every season TMDB lists, ordered ascending, so Specials (season 0)
+            come first. Uncapped: how many to show at once is presentation, so the
             client owns it.
           items:
             $ref: "#/components/schemas/ShowSeason"

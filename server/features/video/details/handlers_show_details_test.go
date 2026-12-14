@@ -191,8 +191,8 @@ func TestGetShowDetails(t *testing.T) {
 			t.Errorf("imdb_id = %v", got.IMDBID)
 		}
 
-		// Seasons: ascending, Specials last, never in TMDB's response order.
-		wantOrder := []int{1, 2, 0}
+		// Seasons: ascending, so Specials first, never in TMDB's response order.
+		wantOrder := []int{0, 1, 2}
 		if len(got.Seasons) != len(wantOrder) {
 			t.Fatalf("seasons = %d entries, want %d", len(got.Seasons), len(wantOrder))
 		}
@@ -201,22 +201,22 @@ func TestGetShowDetails(t *testing.T) {
 				t.Errorf("seasons[%d].season_number = %d, want %d", i, got.Seasons[i].SeasonNumber, want)
 			}
 		}
-		if got.Seasons[0].Poster == nil || *got.Seasons[0].Poster != "api/v1/video/posters/w185/s1.jpg" {
-			t.Errorf("seasons[0].poster = %v, want the relative w185 proxy URL", got.Seasons[0].Poster)
+		if got.Seasons[1].Poster == nil || *got.Seasons[1].Poster != "api/v1/video/posters/w185/s1.jpg" {
+			t.Errorf("seasons[1].poster = %v, want the relative w185 proxy URL", got.Seasons[1].Poster)
 		}
-		if got.Seasons[0].Year == nil || *got.Seasons[0].Year != "2008" {
-			t.Errorf("seasons[0].year = %v, want 2008", got.Seasons[0].Year)
+		if got.Seasons[1].Year == nil || *got.Seasons[1].Year != "2008" {
+			t.Errorf("seasons[1].year = %v, want 2008", got.Seasons[1].Year)
 		}
 		// TMDB reports 0 for an unrated season — null is the honest rendering.
-		if got.Seasons[2].Rating != nil {
-			t.Errorf("seasons[2].rating = %v, want null", *got.Seasons[2].Rating)
+		if got.Seasons[0].Rating != nil {
+			t.Errorf("seasons[0].rating = %v, want null", *got.Seasons[0].Rating)
 		}
-		if got.Seasons[1].Rating == nil || *got.Seasons[1].Rating != 8.3 {
-			t.Errorf("seasons[1].rating = %v, want 8.3", got.Seasons[1].Rating)
+		if got.Seasons[2].Rating == nil || *got.Seasons[2].Rating != 8.3 {
+			t.Errorf("seasons[2].rating = %v, want 8.3", got.Seasons[2].Rating)
 		}
 		// A season with no poster renders a placeholder, not a broken image.
-		if got.Seasons[1].Poster != nil {
-			t.Errorf("seasons[1].poster = %v, want null", *got.Seasons[1].Poster)
+		if got.Seasons[2].Poster != nil {
+			t.Errorf("seasons[2].poster = %v, want null", *got.Seasons[2].Poster)
 		}
 
 		// Cast: aggregate credits in billing order, blank names skipped, photos

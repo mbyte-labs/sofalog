@@ -133,8 +133,8 @@ type ShowDetails struct {
 	Rating *float64            `json:"rating"` // TMDB community score (0–10)
 	Votes  *int64              `json:"votes"`
 	Cast   []common.CastMember `json:"cast"`
-	// Seasons carries every season TMDB lists, ordered ascending with Specials
-	// (season 0) last. Capping is presentation, so the client owns it.
+	// Seasons carries every season TMDB lists, ordered ascending, so Specials
+	// (season 0) come first. Capping is presentation, so the client owns it.
 	Seasons []ShowSeason `json:"seasons"`
 
 	Videos    []common.MovieVideo `json:"videos"`
@@ -454,17 +454,11 @@ func (s *Service) showDetailsFrom(t provider.TMDBTVDetails, raw json.RawMessage,
 }
 
 // showSeasons projects TMDB's seasons array into the grid's entries, ordered
-// ascending with Specials last: season 0 is not the start of a show, and a grid
-// that opens on it reads as a bug.
+// ascending by season number, so Specials (season 0) lead the grid rather than
+// trailing it, and never in TMDB's response order.
 func showSeasons(seasons []provider.TMDBTVSeason, seasonIDs map[int]int64, seasonCopies map[int][]string, jellyfinEpisodes map[int]int, seasonStats map[int]common.SeasonUserStats, link common.AssetLinker) []ShowSeason {
 	ordered := slices.Clone(seasons)
 	slices.SortStableFunc(ordered, func(a, b provider.TMDBTVSeason) int {
-		if (a.SeasonNumber == 0) != (b.SeasonNumber == 0) {
-			if a.SeasonNumber == 0 {
-				return 1
-			}
-			return -1
-		}
 		return a.SeasonNumber - b.SeasonNumber
 	})
 
