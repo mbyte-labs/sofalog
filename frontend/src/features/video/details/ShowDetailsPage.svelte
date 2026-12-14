@@ -633,8 +633,16 @@
     >
       {#snippet info()}
         <h1>{show.title}</h1>
-        {#if show.created_by.length > 0}
-          <p class="directed">Created by {show.created_by.join(', ')}</p>
+        {#if show.creators.length > 0}
+          <p class="directed">
+            Created by
+            {#each show.creators as creator, i (i)}
+              {#if creator.tmdb_id != null}
+                <a href="/video/person-details?tmdb_id={creator.tmdb_id}" use:routeAction>
+                  {creator.name}
+                </a>{:else}{creator.name}{/if}{#if i < show.creators.length - 1},{' '}{/if}
+            {/each}
+          </p>
         {/if}
         <p class="meta-line">
           {#if yearRange(show)}

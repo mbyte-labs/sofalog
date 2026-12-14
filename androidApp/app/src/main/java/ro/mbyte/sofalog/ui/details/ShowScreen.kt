@@ -412,7 +412,7 @@ fun ShowScreen(
                                 details.episodesCount.takeIf { it > 0 }?.let { plural(it, "episode") },
                                 details.episodeRuntimeMin?.let { "~$it min" },
                             ),
-                            byline = details.createdBy.takeIf { it.isNotEmpty() }?.let { Byline("Created by", it.joinToString(", ")) },
+                            byline = details.createdBy.takeIf { it.isNotEmpty() }?.let { Byline("Created by", it, onOpenPerson) },
                             genres = show.genres,
                             tagline = details.tagline,
                             overview = show.overview,

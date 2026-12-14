@@ -82,10 +82,14 @@ type MovieDetails struct {
 	Tagline       *string  `json:"tagline"`
 	Genres        []string `json:"genres"`
 	// TMDB community score (0–10); null when TMDB reports 0 ("unrated").
-	Rating   *float64     `json:"rating"`
-	Votes    *int64       `json:"votes"`
-	Director *string      `json:"director"`
-	Cast     []CastMember `json:"cast"`
+	Rating   *float64 `json:"rating"`
+	Votes    *int64   `json:"votes"`
+	Director *string  `json:"director"`
+	// DirectorTMDBID is the director's TMDB person id — what makes the byline
+	// a link to the person page (D-027). Null with no director, or when the
+	// stored body carries no id for them.
+	DirectorTMDBID *int64       `json:"director_tmdb_id"`
+	Cast           []CastMember `json:"cast"`
 	// The media section, mirroring TMDB's own: videos, then the two image
 	// galleries. Slices are never null — an empty one means TMDB lists none.
 	Videos    []MovieVideo `json:"videos"`
@@ -247,6 +251,7 @@ type MediaSnapshot struct {
 	Credits struct {
 		Cast []SnapshotCastMember `json:"cast"`
 		Crew []struct {
+			ID   int64  `json:"id"` // TMDB person id; 0 when the body has none
 			Name string `json:"name"`
 			Job  string `json:"job"`
 		} `json:"crew"`
@@ -633,6 +638,10 @@ func MovieDetailsFromRow(row MovieRow, files map[string]bool, region string) Mov
 		if member.Job == "Director" && member.Name != "" {
 			name := member.Name
 			d.Director = &name
+			if member.ID > 0 {
+				id := member.ID
+				d.DirectorTMDBID = &id
+			}
 			break
 		}
 	}

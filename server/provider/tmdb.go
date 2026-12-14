@@ -663,6 +663,7 @@ type TMDBTVDetails struct {
 	VoteCount      int64       `json:"vote_count"`
 
 	CreatedBy []struct {
+		ID   int64  `json:"id"` // TMDB person id; 0 when the body has none
 		Name string `json:"name"`
 	} `json:"created_by"`
 	Networks []struct {

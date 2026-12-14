@@ -389,7 +389,16 @@
       {#snippet info()}
         <h1>{movie.title}</h1>
         {#if movie.director}
-          <p class="directed">Directed by {movie.director}</p>
+          <p class="directed">
+            Directed by
+            {#if movie.director_tmdb_id != null}
+              <a href="/video/person-details?tmdb_id={movie.director_tmdb_id}" use:routeAction>
+                {movie.director}
+              </a>
+            {:else}
+              {movie.director}
+            {/if}
+          </p>
         {/if}
         <p class="meta-line">
           {#if movie.year}

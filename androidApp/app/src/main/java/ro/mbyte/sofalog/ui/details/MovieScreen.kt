@@ -253,7 +253,7 @@ fun MovieScreen(tmdbId: Long, onMenu: () -> Unit, onOpenMovie: (Long) -> Unit, o
                                 movie.releaseDate?.take(4),
                                 movie.runtime?.takeIf { it > 0 }?.let(::formatRuntime),
                             ),
-                            byline = details.director?.let { Byline("Directed by", it) },
+                            byline = details.director?.let { Byline("Directed by", listOf(it), onOpenPerson) },
                             genres = movie.genres,
                             tagline = details.tagline,
                             overview = movie.overview,

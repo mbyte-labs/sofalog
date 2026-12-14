@@ -22,7 +22,7 @@ class MovieSnapshotTest {
               {"id": 6384, "name": "Keanu Reeves", "character": "Neo", "profile_path": "/k.jpg", "order": 0},
               {"name": "", "character": "Nobody", "order": 1}
             ],
-            "crew": [{"name": "Someone", "job": "Producer"}, {"name": "Lana Wachowski", "job": "Director"}]
+            "crew": [{"name": "Someone", "job": "Producer"}, {"id": 9340, "name": "Lana Wachowski", "job": "Director"}]
           },
           "external_ids": {"imdb_id": "tt0133093"},
           "videos": {"results": [
@@ -57,7 +57,7 @@ class MovieSnapshotTest {
     fun projectsTheBody() {
         val d = parseMovieDetails(body)
         assertEquals("Free your mind.", d.tagline)
-        assertEquals("Lana Wachowski", d.director)
+        assertEquals(BylinePerson("Lana Wachowski", 9340), d.director)
         assertEquals(26000L, d.votes)
         assertNull("an empty homepage is no homepage", d.homepage)
         assertEquals("tt0133093", d.imdbId)

@@ -79,9 +79,12 @@ data class SimilarTitle(
     val posterPath: String?,
 )
 
+/** A name on a hero's credit line. [tmdbId] opens the person page; null when the body names nobody's id. */
+data class BylinePerson(val name: String, val tmdbId: Long?)
+
 data class MovieDetails(
     val tagline: String?,
-    val director: String?,
+    val director: BylinePerson?,
     val votes: Long?,
     val homepage: String?,
     val imdbId: String?,
@@ -162,7 +165,8 @@ fun parseMovieDetails(body: String, region: String = WatchRegion.current): Movie
     val videos = rankedVideos(snap.videos?.results.orEmpty())
     return MovieDetails(
         tagline = snap.tagline.clean(),
-        director = snap.credits?.crew.orEmpty().firstOrNull { it.job == "Director" && it.name.isNotBlank() }?.name,
+        director = snap.credits?.crew.orEmpty().firstOrNull { it.job == "Director" && it.name.isNotBlank() }
+            ?.let { BylinePerson(it.name, it.id.takeIf { id -> id > 0 }) },
         votes = snap.voteCount.takeIf { it > 0 },
         homepage = snap.homepage.clean(),
         imdbId = (snap.externalIds?.imdbId ?: snap.imdbId).clean(),
@@ -277,7 +281,7 @@ internal data class SnapCast(
 )
 
 @Serializable
-internal data class SnapCrew(val name: String = "", val job: String = "")
+internal data class SnapCrew(val id: Long = 0, val name: String = "", val job: String = "")
 
 @Serializable
 internal data class SnapExternalIds(@SerialName("imdb_id") val imdbId: String? = null)

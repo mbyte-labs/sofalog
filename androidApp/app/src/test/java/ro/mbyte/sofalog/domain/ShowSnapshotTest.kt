@@ -12,7 +12,7 @@ class ShowSnapshotTest {
           "name": "The Show", "tagline": " A tagline ", "homepage": "", "original_language": "en",
           "popularity": 81.25, "vote_count": 1200, "last_air_date": "2024-05-01", "in_production": true,
           "number_of_seasons": 2, "number_of_episodes": 18, "episode_run_time": [45, 60],
-          "created_by": [{"name": "Ann Writer"}, {"name": ""}, {"name": "Bo Maker"}],
+          "created_by": [{"id": 71, "name": "Ann Writer"}, {"name": ""}, {"name": "Bo Maker"}],
           "networks": [{"name": "HBO"}],
           "next_episode_to_air": {"season_number": 3, "episode_number": 1, "air_date": "2026-12-01"},
           "seasons": [
@@ -47,7 +47,7 @@ class ShowSnapshotTest {
         val d = parseShowDetails(body)
         assertEquals("A tagline", d.tagline)
         assertNull(d.homepage)
-        assertEquals(listOf("Ann Writer", "Bo Maker"), d.createdBy)
+        assertEquals(listOf(BylinePerson("Ann Writer", 71), BylinePerson("Bo Maker", null)), d.createdBy)
         assertEquals(listOf("HBO"), d.networks)
         assertEquals(1200L, d.votes)
         assertEquals("tt0000001", d.imdbId)

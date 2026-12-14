@@ -90,6 +90,9 @@ func TestMovieDetails(t *testing.T) {
 		if d.Director == nil || *d.Director != "Lana Wachowski" {
 			t.Errorf("director = %v", d.Director)
 		}
+		if d.DirectorTMDBID == nil || *d.DirectorTMDBID != 9340 {
+			t.Errorf("director_tmdb_id = %v, want 9340", d.DirectorTMDBID)
+		}
 		// Cast is ordered by TMDB's order field, not response order.
 		if len(d.Cast) != 2 || d.Cast[0].Name != "Keanu Reeves" || d.Cast[1].Name != "Carrie-Anne Moss" {
 			t.Errorf("cast = %+v", d.Cast)

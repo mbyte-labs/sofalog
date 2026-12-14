@@ -4092,6 +4092,7 @@ components:
           rating,
           votes,
           director,
+          director_tmdb_id,
           cast,
           videos,
           backdrops,
@@ -4165,6 +4166,14 @@ components:
         director:
           type: string
           nullable: true
+        director_tmdb_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: >
+            The director's TMDB person id — the byline links to the person
+            page by it. Null with no director, or when the stored body carries
+            no id.
         cast:
           type: array
           description: Full credited cast, ordered by billing.
@@ -4854,6 +4863,7 @@ components:
           tagline,
           genres,
           created_by,
+          creators,
           networks,
           next_episode,
           rating,
@@ -4961,6 +4971,22 @@ components:
           description: Creator names — the show analogue of a movie's `director`.
           items:
             type: string
+        creators:
+          type: array
+          description: >
+            `created_by` with each creator's TMDB person id, same entries in
+            the same order — the byline links each name to the person page.
+          items:
+            type: object
+            required: [tmdb_id, name]
+            properties:
+              tmdb_id:
+                type: integer
+                format: int64
+                nullable: true
+                description: Null when the stored body carries no id.
+              name:
+                type: string
         networks:
           type: array
           description: Network names — the show analogue of the budget/revenue facts.

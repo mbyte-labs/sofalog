@@ -52,7 +52,7 @@ func TestGetMovieDetails(t *testing.T) {
 		}
 		for _, key := range []string{
 			"original_title", "release_date", "year", "runtime_min", "overview",
-			"tagline", "rating", "votes", "director", "poster", "poster_full",
+			"tagline", "rating", "votes", "director", "director_tmdb_id", "poster", "poster_full",
 			"homepage", "imdb_id", "trailer_url", "original_language",
 			"budget", "revenue", "popularity", "user_rating",
 		} {

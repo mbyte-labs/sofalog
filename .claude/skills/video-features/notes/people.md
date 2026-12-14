@@ -3,7 +3,10 @@
 **A person details page shipped too** — pulled forward on request; it belonged to no milestone
 (D-027). Every cast card whose `CastMember.tmdb_id` is non-null — on all four detail pages, guest
 stars included — is a link to `video/person-details?tmdb_id=`; a null id (a stored body without one;
-TMDB always sends it) renders the same card as a plain block. `GET /video/people/details` is the
+TMDB always sends it) renders the same card as a plain block. The hero's byline links there too: a
+movie's "Directed by" name by `director_tmdb_id`, each of a show's "Created by" names by its entry
+in `creators` (`created_by` with ids, same order) — a null id is plain text, and the link keeps the
+byline's own colour (underline on hover only). Android does the same through `Byline.onOpenPerson`. `GET /video/people/details` is the
 details views' rule with **no tracked half**: no table, no snapshot, no per-user state, so every view
 is live from TMDB (`/person/{id}` + `combined_credits,external_ids`), stores nothing, and 503s on
 any outage — the one read route that always can. The filmography is marked against the library by

@@ -134,7 +134,7 @@ const MatrixDetailsBody = `{
     ],
     "crew": [
       {"name": "Joel Silver", "job": "Producer"},
-      {"name": "Lana Wachowski", "job": "Director"}
+      {"id": 9340, "name": "Lana Wachowski", "job": "Director"}
     ]
   },
   "recommendations": {"page": 1, "total_pages": 1, "total_results": 4, "results": [

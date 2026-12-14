@@ -18,7 +18,7 @@ data class NextEpisode(val season: Int, val number: Int, val airDate: String?)
 
 data class ShowDetails(
     val tagline: String?,
-    val createdBy: List<String>,
+    val createdBy: List<BylinePerson>,
     val networks: List<String>,
     val votes: Long?,
     val homepage: String?,
@@ -72,7 +72,7 @@ fun parseShowDetails(body: String, region: String = WatchRegion.current): ShowDe
     val videos = snap.videos?.results.orEmpty()
     return ShowDetails(
         tagline = snap.tagline.clean(),
-        createdBy = snap.createdBy.mapNotNull { it.name.clean() },
+        createdBy = snap.createdBy.mapNotNull { c -> c.name.clean()?.let { BylinePerson(it, c.id.takeIf { id -> id > 0 }) } },
         networks = snap.networks.mapNotNull { it.name.clean() },
         votes = snap.voteCount.takeIf { it > 0 },
         homepage = snap.homepage.clean(),
@@ -150,7 +150,7 @@ private data class ShowSnapshot(
 )
 
 @Serializable
-private data class SnapNamed(val name: String? = null)
+private data class SnapNamed(val id: Long = 0, val name: String? = null)
 
 @Serializable
 private data class SnapNextEpisode(

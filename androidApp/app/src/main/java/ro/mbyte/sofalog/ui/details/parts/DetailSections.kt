@@ -41,6 +41,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedIconToggleButton
@@ -100,6 +101,7 @@ import ro.mbyte.sofalog.data.tmdb.TmdbClient
 import ro.mbyte.sofalog.domain.CastMember
 import ro.mbyte.sofalog.domain.MovieImage
 import ro.mbyte.sofalog.domain.MovieVideo
+import ro.mbyte.sofalog.domain.BylinePerson
 import ro.mbyte.sofalog.domain.SimilarTitle
 import ro.mbyte.sofalog.domain.Streaming
 import ro.mbyte.sofalog.domain.watchAge
@@ -161,8 +163,12 @@ internal fun UriHandler.open(url: String) {
 
 // ---------------------------------------------------------------------------------- hero
 
-/** The hero's credit line — "Directed by …", "Created by …": the lead-in dimmed, the names not. */
-data class Byline(val lead: String, val names: String)
+/**
+ * The hero's credit line — "Directed by …", "Created by …": the lead-in dimmed, the names not.
+ * A name whose TMDB id is known opens its person page through [onOpenPerson], and looks no
+ * different for it.
+ */
+data class Byline(val lead: String, val people: List<BylinePerson>, val onOpenPerson: (Long) -> Unit)
 
 /**
  * The backdrop as a band that dissolves into the page, the poster overlapping its lower edge
@@ -399,10 +405,23 @@ private fun HeroFacts(text: String) {
 
 @Composable
 private fun BylineText(byline: Byline) {
+    // Material's Text paints a link with no style of its own in the accent colour, so the
+    // names carry the text's colour explicitly and read as they did before they were links.
+    val nameStyle = TextLinkStyles(SpanStyle(color = LocalContentColor.current))
     Text(
         buildAnnotatedString {
             withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) { append("${byline.lead} ") }
-            append(byline.names)
+            byline.people.forEachIndexed { i, person ->
+                if (i > 0) append(", ")
+                val id = person.tmdbId
+                if (id == null) {
+                    append(person.name)
+                } else {
+                    withLink(LinkAnnotation.Clickable("person-$id", nameStyle) { byline.onOpenPerson(id) }) {
+                        append(person.name)
+                    }
+                }
+            }
         },
         style = MaterialTheme.typography.bodyMedium,
     )

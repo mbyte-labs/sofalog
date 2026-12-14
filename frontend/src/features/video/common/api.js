@@ -385,6 +385,8 @@ export function getDiscoverOptions() {
  *   rating; null when unrated
  * @property {number | null} votes
  * @property {string | null} director
+ * @property {number | null} director_tmdb_id the director's TMDB person id;
+ *   null when there is no director or the stored body has no id
  * @property {CastMember[]} cast full credited cast, ordered by billing
  * @property {MovieVideo[]} videos the media section's Videos tab, ordered so
  *   the first entry is the video `trailer_url` points at; at most 30
@@ -580,6 +582,8 @@ export function getMovieDetails({ tmdbId, id }) {
  * @property {string | null} tagline
  * @property {string[]} genres
  * @property {string[]} created_by creator names — the show's `director`
+ * @property {{ tmdb_id: number | null, name: string }[]} creators
+ *   `created_by` with each creator's TMDB person id, same order
  * @property {string[]} networks network names
  * @property {{ season: number, number: number, title: string | null,
  *   air_date: string | null } | null} next_episode TMDB's next episode to air

@@ -32,6 +32,18 @@
   font-size: 0.9rem;
 }
 
+/* A name on the byline is a link to its person page, but reads as the byline
+   always did: the text's own colour, an underline only on hover or focus. */
+.detail .directed a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.detail .directed a:hover,
+.detail .directed a:focus-visible {
+  text-decoration: underline;
+}
+
 .detail .meta-line {
   margin: 0;
   font-size: 0.9rem;

@@ -18,6 +18,13 @@ import (
 	"mbyte.ro/sofalog/provider"
 )
 
+// ShowCreator is one entry of ShowDetails.Creators. TMDBID is null when the
+// stored body carries no id, in which case the name renders without a link.
+type ShowCreator struct {
+	TMDBID *int64 `json:"tmdb_id"`
+	Name   string `json:"name"`
+}
+
 // ShowDetailsParams carries the raw query strings of GET /video/shows/details;
 // the service owns validation. Exactly one of ID and TMDBID, exactly as the
 // movie view: ID is the local shows.id a tracked show has, TMDBID addresses a
@@ -126,7 +133,10 @@ type ShowDetails struct {
 	// CreatedBy and Networks are the show analogues of a movie's director and
 	// its budget/revenue facts.
 	CreatedBy []string `json:"created_by"`
-	Networks  []string `json:"networks"`
+	// Creators is CreatedBy with each creator's TMDB person id — what makes
+	// the byline a link to the person page (D-027). Same entries, same order.
+	Creators []ShowCreator `json:"creators"`
+	Networks []string      `json:"networks"`
 
 	NextEpisode *ShowEpisodeStub `json:"next_episode"`
 
@@ -365,6 +375,7 @@ func (s *Service) showDetailsFrom(t provider.TMDBTVDetails, raw json.RawMessage,
 		Tagline:        common.NilIfEmpty(t.Tagline),
 		Genres:         []string{},
 		CreatedBy:      []string{},
+		Creators:       []ShowCreator{},
 		Networks:       []string{},
 		Cast:           []common.CastMember{},
 		Seasons:        []ShowSeason{},
@@ -395,6 +406,12 @@ func (s *Service) showDetailsFrom(t provider.TMDBTVDetails, raw json.RawMessage,
 	for _, c := range t.CreatedBy {
 		if c.Name != "" {
 			d.CreatedBy = append(d.CreatedBy, c.Name)
+			creator := ShowCreator{Name: c.Name}
+			if c.ID > 0 {
+				id := c.ID
+				creator.TMDBID = &id
+			}
+			d.Creators = append(d.Creators, creator)
 		}
 	}
 	for _, n := range t.Networks {

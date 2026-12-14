@@ -65,7 +65,7 @@ func TestGetShowDetails(t *testing.T) {
 			}
 		}
 		for _, key := range []string{
-			"genres", "created_by", "networks", "cast", "seasons",
+			"genres", "created_by", "creators", "networks", "cast", "seasons",
 			"videos", "backdrops", "posters", "similar",
 		} {
 			v, ok := body[key].([]any)
@@ -96,7 +96,7 @@ func TestGetShowDetails(t *testing.T) {
 				"poster_path": "/show.jpg", "vote_average": 8.9, "vote_count": 1234,
 				"homepage": "https://example.test", "original_language": "en",
 				"popularity": 321.5,
-				"created_by": [{"name": "Vince Gilligan"}, {"name": ""}],
+				"created_by": [{"id": 66633, "name": "Vince Gilligan"}, {"name": ""}],
 				"networks": [{"name": "AMC"}],
 				"next_episode_to_air": {
 					"season_number": 6, "episode_number": 2,
@@ -180,6 +180,10 @@ func TestGetShowDetails(t *testing.T) {
 		}
 		if len(got.CreatedBy) != 1 || got.CreatedBy[0] != "Vince Gilligan" {
 			t.Errorf("created_by = %v, want [Vince Gilligan]", got.CreatedBy)
+		}
+		if len(got.Creators) != 1 || got.Creators[0].Name != "Vince Gilligan" ||
+			got.Creators[0].TMDBID == nil || *got.Creators[0].TMDBID != 66633 {
+			t.Errorf("creators = %+v, want [Vince Gilligan 66633]", got.Creators)
 		}
 		if len(got.Networks) != 1 || got.Networks[0] != "AMC" {
 			t.Errorf("networks = %v, want [AMC]", got.Networks)
