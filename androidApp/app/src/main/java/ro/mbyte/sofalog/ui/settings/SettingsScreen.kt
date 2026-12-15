@@ -13,9 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -66,8 +63,9 @@ fun SettingsSectionTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Settings: the web app's sections, as far as they exist on a device. Log out is the Server page's
- * unlink, offered here while linked. Users is not here: a device token is refused on every
+ * Settings: the web app's sections, as far as they exist on a device. There is no Log out: a
+ * device has a link, not a session, and unlinking is on the Server page. Users is not here: a
+ * device token is refused on every
  * `/auth/` route (D-040), so the phone can never manage accounts; Jellyfin is a server-side scan
  * and has no place here either.
  */
@@ -81,13 +79,9 @@ fun SettingsScreen(
     onAccount: () -> Unit,
     onServer: () -> Unit,
 ) {
-    val link = serverLink()
-    val server by link.status.collectAsStateWithLifecycle()
+    val server by serverLink().status.collectAsStateWithLifecycle()
     val status by tmdbAccount().status.collectAsStateWithLifecycle(TmdbLinkStatus())
-    // Unlinking from Log out says how it went here, as the Server page would.
-    val message by link.message.collectAsStateWithLifecycle()
-    var confirmUnlink by remember { mutableStateOf(false) }
-    SettingsPage("Settings", onMenu, message, { link.message.value = null }) {
+    SettingsPage("Settings", onMenu) {
         ActionCard(
             DetailIcons.Box,
             "Backup & Restore",
@@ -117,7 +111,11 @@ fun SettingsScreen(
         ActionCard(
             DetailIcons.Server,
             "Server",
-            "Link this phone to your own sofalog server by signing in on it in your browser.",
+            if (server.linked) {
+                "Linked to your sofalog server. Sync now or unlink this phone."
+            } else {
+                "Link this phone to your own sofalog server by signing in on it in your browser."
+            },
             onServer,
             badge = when {
                 !server.loaded -> null
@@ -127,22 +125,10 @@ fun SettingsScreen(
             },
         )
         ActionCard(
-            DetailIcons.Close,
-            "Log out",
-            "Remove this app's link to a sofalog server. What is on this device stays.",
-            onClick = { confirmUnlink = true },
-            enabled = server.linked,
-            badge = if (server.loaded && !server.linked) "Not linked to a server" else null,
-        )
-        ActionCard(
             DetailIcons.Globe,
             "About",
             "The story behind sofalog, where your data lives, and where to find the community.",
             onAbout,
         )
-    }
-
-    if (confirmUnlink) {
-        UnlinkSheet(server.address.orEmpty()) { confirmUnlink = false }
     }
 }

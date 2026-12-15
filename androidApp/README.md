@@ -91,8 +91,8 @@ every page, each one carries the menu button in its top bar; going back is the s
   pending TMDB outbox) and keeps the settings and the TMDB link. *Everything* also unlinks the
   TMDB account, clears every table and the image cache, and lands on Up Next as on a first
   launch. Neither deletes anything on TMDB.
-- **Log out** unlinks from the server, behind the Server page's own confirm; it is disabled while
-  the app is not linked. There is no **Users** page: the server refuses a device's token on every
+- There is no **Log out**: the Server page's **Unlink** removes the link to the server, behind
+  one confirm. There is no **Users** page: the server refuses a device's token on every
   account route, so accounts are managed on the web.
 The History page lists every watch, one card per watch (a rewatch is another card), in month
 sections of the device's zone, with a movies / episodes filter, newest- or oldest-first order and

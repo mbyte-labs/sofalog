@@ -248,12 +248,11 @@ fun ServerScreen(onMenu: () -> Unit) {
 }
 
 /**
- * The one confirm before unlinking, shared by this page's linked card and Settings → Log out so
- * both say the same thing and end in the same [ServerLinkService.unlink]. Its result is said in
- * the service's message, which both pages show.
+ * The one confirm before unlinking, opened from this page's linked card — the only place the app
+ * unlinks from. Its result is said in the service's message, which this page shows.
  */
 @Composable
-fun UnlinkSheet(address: String, onDone: () -> Unit) {
+private fun UnlinkSheet(address: String, onDone: () -> Unit) {
     val service = serverLink()
     ChoiceSheet(
         title = "Unlink from the server?",

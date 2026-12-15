@@ -13,9 +13,10 @@ The long press is a **requirement** of the app, and it differs on purpose from t
 page is read-only (desktop-first, no long press) — never remove it to match the web. **Up Next has a pull-to-refresh** (`VideoRepository.refreshUpNext`): user-triggered, foreground only, it re-fetches every listed show whatever its age plus the season of each card's episode — closed or not, because the card's TMDB score is read from that season's body. **The show page has one too** (`VideoRepository.refreshShowFully`): the root and EVERY season, closed ones and Specials included, so the show's, the seasons' and the episodes' TMDB scores all move; an untracked show re-fetches its live preview and still stores nothing. **Settings is built** (`ui/settings/`, drawer
 entry "Settings"): About (the app's Data Sources: logo and version, the story, where the data lives, community links, and the one home of the TMDB notice), the time zone and the where-to-watch country (a `settings` table;
 `domain/UserZone.kt`'s `UserZone` and `WatchRegion` are the ONE place the rest of the app reads
-them — never `ZoneId.systemDefault()` or the `WATCH_REGION` default directly), with **Log out** —
-enabled only while linked — opening `UnlinkSheet` (`ui/settings/ServerScreen.kt`), the Server page's
-one unlink confirm, so both end in `ServerLinkService.unlink` and Settings shows its message. There
+them — never `ZoneId.systemDefault()` or the `WATCH_REGION` default directly), and **no Log out entry** —
+unlinking is only the Server page's Unlink button and its private `UnlinkSheet` confirm
+(`ui/settings/ServerScreen.kt`), ending in `ServerLinkService.unlink`; the Settings Server card's
+description says so while linked. There
 is **no Users card**: a device token is refused on every `/auth/` route (D-040), so it could never
 work on a phone. **The TMDB account and IMDb ratings share one Settings entry, "External services"**
 (`ui/settings/ExternalServicesScreen.kt`, route `settings/services`): a hub with the two cards and

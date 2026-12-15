@@ -3209,9 +3209,8 @@ server's, shown and not editable, and the zone is the server's or the device's a
 at linking (the configuration read above). The TMDB account shown is
 the server's too; its three sync switches are the one server setting the phone can change. The
 account's server parts
-(name, sign-in, matching) stay on the web. **Log out** — which on a device means "remove the link
-to the server" — is the Server page's unlink and its confirm, offered while linked and disabled
-otherwise. **Users is not in the app**: a token is refused on every `/auth/` route, so a phone can
+(name, sign-in, matching) stay on the web. **There is no Log out**: a device has a link, not a
+session, so removing it is the Server page's Unlink, behind one confirm, and nowhere else. **Users is not in the app**: a token is refused on every `/auth/` route, so a phone can
 never manage accounts.
 
 **The TMDB account link and the Ticket Box restore run on the device** — reversed on request; this
