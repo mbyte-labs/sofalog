@@ -8,8 +8,12 @@ import androidx.compose.ui.graphics.Color
  * maps these onto Material 3's colour roles; the app never takes its colours from the wallpaper.
  */
 
-/** --bg: the page behind everything (also the window background in res/values/colors.xml). */
-val Bg = Color(0xFF1F1E1D)
+/**
+ * The page behind everything (also the window background in res/values/colors.xml). The one token
+ * that is NOT the web's value: --bg is #1F1E1D, and the app goes darker in the same warm grey, to
+ * sit where a native dark app's page does and to let the --surface cards stand off it on a phone.
+ */
+val Bg = Color(0xFF151413)
 
 /** --surface: cards, sheets, the navigation bar. */
 val SurfaceColor = Color(0xFF262624)

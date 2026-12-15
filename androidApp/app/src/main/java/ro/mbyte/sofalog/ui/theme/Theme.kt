@@ -8,7 +8,8 @@ import androidx.compose.ui.graphics.Color
 /*
  * The container shades are the web's tint tokens (--accent-tint-strong, and the same 24 % rule for
  * --cta and --err) composited over --surface, because a Material role must be opaque. The surface
- * ladder steps around --surface in the same warm grey.
+ * ladder climbs from the app's own darker page (Color.kt `Bg`) through --surface in the same warm
+ * grey.
  */
 private val AccentContainer = Color(0xFF204453)
 private val CtaContainer = Color(0xFF3B3359)
@@ -48,8 +49,8 @@ private val SofalogColorScheme = darkColorScheme(
     scrim = Color.Black,
     surfaceBright = Border,
     surfaceDim = Bg,
-    surfaceContainerLowest = Color(0xFF1A1918),
-    surfaceContainerLow = Color(0xFF232221),
+    surfaceContainerLowest = Color(0xFF100F0E),
+    surfaceContainerLow = Color(0xFF1C1B1A),
     surfaceContainer = SurfaceColor,
     surfaceContainerHigh = Color(0xFF2E2D2B),
     surfaceContainerHighest = Color(0xFF353432),
