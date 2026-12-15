@@ -209,6 +209,19 @@ export function formatMonth(ym, short = false) {
   return (short ? monthOnlyFmt : monthYearFmt).format(new Date(Date.UTC(y, m - 1, 1)))
 }
 
+const monthLongFmt = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' })
+
+/**
+ * A calendar month by number, with no year: "October", or "Oct" with
+ * `short` — the Stats page's all-time charts, where one bar is that month of
+ * every year. Anchored at UTC like formatMonth.
+ * @param {number} month 1–12
+ * @param {boolean} [short]
+ */
+export function formatMonthName(month, short = false) {
+  return (short ? monthOnlyFmt : monthLongFmt).format(new Date(Date.UTC(2000, month - 1, 1)))
+}
+
 /**
  * A plain day with its weekday, "Wed 16 Oct 2026" — the heatmap's selected
  * day. Same split-not-parse rule as formatDay.

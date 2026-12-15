@@ -1026,7 +1026,9 @@ has no status of its own.
   rating trend, "you vs the crowd" against TMDB's averages out of the stored snapshots, the watched
   movies still waiting for a rating (rateable from the page), watch activity — plays per month, a
   daily heatmap, weekdays, time of day, streaks, the first play — release decades, the most
-  rewatched titles, show completion and top genres. The server computes every section from the
+  rewatched titles, show completion and top genres. For all time the two per-month charts
+  (ratings, plays) cover the whole history: each calendar month over every year at once, with a
+  second chart of one bar per year that holds something. The server computes every section from the
   log, the ratings and the show states and the page only renders; a section with nothing to show
   is null and hidden. A pure local read — never a provider call
   ([D-039](#d-039--statistics-are-a-read-only-projection-of-your-own-log-computed-on-the-server-in-your-zone)).

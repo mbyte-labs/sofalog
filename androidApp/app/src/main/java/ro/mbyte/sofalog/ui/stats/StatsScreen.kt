@@ -420,7 +420,7 @@ private fun LazyListScope.ratingSections(stats: Stats, layout: Layout, pastYear:
                 true,
                 { StatsSection("Your ratings") { RatingsCard(ratings) } },
                 {
-                    StatsSection("Ratings over time", "Average rating per month (movies & shows)") {
+                    StatsSection("Ratings over time", trendCaption(trend)) {
                         TrendCard(trend, stats.period, pastYear)
                     }
                 },
@@ -433,7 +433,7 @@ private fun LazyListScope.ratingSections(stats: Stats, layout: Layout, pastYear:
     rail()
     trend?.let {
         item("trend") {
-            StatsSection("Ratings over time", "Average rating per month (movies & shows)") { TrendCard(it, stats.period, pastYear) }
+            StatsSection("Ratings over time", trendCaption(it)) { TrendCard(it, stats.period, pastYear) }
         }
     }
 }
@@ -460,22 +460,50 @@ private fun RatingsCard(ratings: StatsRatings) {
     }
 }
 
+/** All time folds every year into the calendar month; a year charts its own twelve. */
+private fun trendCaption(trend: StatsRatingTrend): String =
+    if (trend.calendarMonths != null) {
+        "Average rating per calendar month, all years (movies & shows)"
+    } else {
+        "Average rating per month (movies & shows)"
+    }
+
 @Composable
 private fun TrendCard(trend: StatsRatingTrend, period: String, pastYear: Boolean) {
     fun sample(s: StatsRatingSample) = s.average?.let { "${oneDecimal(it)} avg (${s.count})" } ?: "— (0)"
+    fun body(average: Double?, count: Int) =
+        average?.let { "${oneDecimal(it)} avg · ${plural(count, "rating", "ratings")}" } ?: "No ratings"
     StatCard {
-        StatsBarChart(
-            values = trend.months.map { (it.average ?: 0.0).toFloat() },
-            labels = trend.months.map { formatStatsMonth(it.month, short = true) },
-            description = "Average rating per month",
-            detail = { i ->
-                val m = trend.months[i]
-                val body = m.average?.let { "${oneDecimal(it)} avg · ${plural(m.count, "rating", "ratings")}" } ?: "No ratings"
-                "${formatStatsMonth(m.month, short = false)} · $body"
-            },
-            fixedMax = 10f,
-            thinLabels = true,
-        )
+        val calendar = trend.calendarMonths
+        if (calendar != null) {
+            StatsBarChart(
+                values = calendar.map { (it.average ?: 0.0).toFloat() },
+                labels = calendar.map { formatStatsMonthName(it.month, short = true) },
+                description = "Average rating per calendar month, all years",
+                detail = { i -> "${formatStatsMonthName(calendar[i].month, short = false)} · ${body(calendar[i].average, calendar[i].count)}" },
+                fixedMax = 10f,
+                thinLabels = true,
+            )
+        } else {
+            StatsBarChart(
+                values = trend.months.map { (it.average ?: 0.0).toFloat() },
+                labels = trend.months.map { formatStatsMonth(it.month, short = true) },
+                description = "Average rating per month",
+                detail = { i -> "${formatStatsMonth(trend.months[i].month, short = false)} · ${body(trend.months[i].average, trend.months[i].count)}" },
+                fixedMax = 10f,
+                thinLabels = true,
+            )
+        }
+        trend.years?.takeIf { it.isNotEmpty() }?.let { years ->
+            CardTitle("Average rating per year")
+            StatsBarChart(
+                values = years.map { it.average.toFloat() },
+                labels = years.map { it.year.toString() },
+                description = "Average rating per year",
+                detail = { i -> "${years[i].year} · ${body(years[i].average, years[i].count)}" },
+                fixedMax = 10f,
+            )
+        }
         Facts(
             listOf(
                 (if (pastYear) "Last 90 days of $period" else "Last 90 days") to sample(trend.recent),
@@ -599,15 +627,40 @@ private fun ActivityBlock(
 ) {
     val pastYear = isYear && period.toInt() < today.year
     StatsSection("Watch activity") {
+        // All time folds every year into the calendar month and adds the plays per year; a year
+        // charts its own twelve months.
+        val calendar = activity.calendarMonths
         StatCard {
-            CardTitle(if (isYear) "Plays per month in $period" else "Plays over the last 12 months")
-            StatsBarChart(
-                values = activity.months.map { it.plays.toFloat() },
-                labels = activity.months.map { formatStatsMonth(it.month, short = true) },
-                description = "Plays per month",
-                detail = { i -> "${formatStatsMonth(activity.months[i].month, short = false)} · ${plural(activity.months[i].plays, "play", "plays")}" },
-                thinLabels = !layout.medium,
-            )
+            if (calendar != null) {
+                CardTitle("Plays per month, all years")
+                StatsBarChart(
+                    values = calendar.map { it.plays.toFloat() },
+                    labels = calendar.map { formatStatsMonthName(it.month, short = true) },
+                    description = "Plays per calendar month, all years",
+                    detail = { i -> "${formatStatsMonthName(calendar[i].month, short = false)} · ${plural(calendar[i].plays, "play", "plays")}" },
+                    thinLabels = !layout.medium,
+                )
+            } else {
+                CardTitle("Plays per month in $period")
+                StatsBarChart(
+                    values = activity.months.map { it.plays.toFloat() },
+                    labels = activity.months.map { formatStatsMonth(it.month, short = true) },
+                    description = "Plays per month",
+                    detail = { i -> "${formatStatsMonth(activity.months[i].month, short = false)} · ${plural(activity.months[i].plays, "play", "plays")}" },
+                    thinLabels = !layout.medium,
+                )
+            }
+        }
+        activity.years?.takeIf { it.isNotEmpty() }?.let { years ->
+            StatCard {
+                CardTitle("Plays per year")
+                StatsBarChart(
+                    values = years.map { it.plays.toFloat() },
+                    labels = years.map { it.year.toString() },
+                    description = "Plays per year",
+                    detail = { i -> "${years[i].year} · ${plural(years[i].plays, "play", "plays")}" },
+                )
+            }
         }
         StatCard {
             CardTitle(if (isYear) "Plays per day in $period" else "Plays over the last year")

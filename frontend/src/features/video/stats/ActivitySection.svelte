@@ -1,11 +1,14 @@
 <script>
   // §3.8: plays per month, the daily heatmap, weekdays, time of day, the
-  // habit facts and the first play.
+  // habit facts and the first play. A year charts its own twelve months. All
+  // time charts every play instead: each calendar month over all the years at
+  // once, and one bar per year that holds a play. Which one is the server's
+  // call — `calendar_months` and `years` are null in a year.
   import StatSection from './StatSection.svelte'
   import StatsBarChart from './StatsBarChart.svelte'
   import PlaysHeatmap from './PlaysHeatmap.svelte'
   import TitleRow from './TitleRow.svelte'
-  import { formatDay, formatMonth, plural } from '../common/format.js'
+  import { formatDay, formatMonth, formatMonthName, plural } from '../common/format.js'
   import { dayOf } from '../../../lib/time.js'
   import { PARTS, WEEKDAYS_LONG, WEEKDAYS_SHORT } from './labels.js'
 
@@ -19,8 +22,21 @@
   let { activity, period, isPastYear } = $props()
 
   const isYear = $derived(period !== 'all')
-  const monthLabels = $derived(activity.months.map((m) => formatMonth(m.month, true)))
-  const monthValues = $derived(activity.months.map((m) => m.plays))
+  // One shape for both month charts: the short axis label, the tooltip title.
+  const months = $derived(
+    activity.calendar_months
+      ? activity.calendar_months.map((m) => ({
+          label: formatMonthName(m.month, true),
+          title: formatMonthName(m.month),
+          plays: m.plays,
+        }))
+      : activity.months.map((m) => ({
+          label: formatMonth(m.month, true),
+          title: formatMonth(m.month),
+          plays: m.plays,
+        })),
+  )
+  const years = $derived(activity.years ?? [])
   const hasWeekday = $derived(activity.weekday.some((n) => n > 0))
 
   const tod = $derived.by(() => {
@@ -57,19 +73,31 @@
 <StatSection label="Watch activity" plain>
   <div class="card">
     <p class="card-caption">
-      {isYear ? `Plays per month in ${period}` : 'Plays over the last 12 months'}
+      {activity.calendar_months ? 'Plays per month, all years' : `Plays per month in ${period}`}
     </p>
     <StatsBarChart
-      labels={monthLabels}
-      values={monthValues}
+      labels={months.map((m) => m.label)}
+      values={months.map((m) => m.plays)}
       thinLabels
-      tooltipLines={(i) => [
-        formatMonth(activity.months[i].month),
-        plural(activity.months[i].plays, 'play', 'plays'),
-      ]}
-      ariaLabel="Plays per month"
+      tooltipLines={(i) => [months[i].title, plural(months[i].plays, 'play', 'plays')]}
+      ariaLabel={activity.calendar_months
+        ? 'Plays per calendar month, all years'
+        : 'Plays per month'}
     />
   </div>
+
+  {#if years.length > 0}
+    <div class="card">
+      <p class="card-caption">Plays per year</p>
+      <StatsBarChart
+        labels={years.map((y) => String(y.year))}
+        values={years.map((y) => y.plays)}
+        autoSkip
+        tooltipLines={(i) => [String(years[i].year), plural(years[i].plays, 'play', 'plays')]}
+        ariaLabel="Plays per year"
+      />
+    </div>
+  {/if}
 
   <div class="card">
     <PlaysHeatmap

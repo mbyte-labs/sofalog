@@ -377,6 +377,7 @@
         "years": [2026],
         "activity": {
           "active_days": 0,
+          "calendar_months": null,
           "current_streak": null,
           "first_play": null,
           "longest_streak": 0,
@@ -432,7 +433,8 @@
           ],
           "time_of_day": null,
           "tracking_days": null,
-          "weekday": [0, 0, 0, 0, 0, 0, 0]
+          "weekday": [0, 0, 0, 0, 0, 0, 0],
+          "years": null
         }
       },
       "want_heatmap": {
@@ -1709,6 +1711,7 @@
           }
         ],
         "rating_trend": {
+          "calendar_months": null,
           "delta": -2.3,
           "earlier": {
             "average": 8.666666666666666,
@@ -1781,11 +1784,13 @@
             "count": 3
           },
           "reference_at": "2026-01-01T00:00:00Z",
-          "verdict": "harsher"
+          "verdict": "harsher",
+          "years": null
         },
         "unrated_movies": null,
         "activity": {
           "active_days": 2,
+          "calendar_months": null,
           "current_streak": null,
           "first_play": {
             "episode": null,
@@ -1855,7 +1860,8 @@
             "night": 1
           },
           "tracking_days": null,
-          "weekday": [0, 1, 2, 0, 0, 0, 0]
+          "weekday": [0, 1, 2, 0, 0, 0, 0],
+          "years": null
         }
       },
       "want_heatmap": {
@@ -1864,6 +1870,260 @@
         "cells": {
           "2025-12-30": [1, 1],
           "2025-12-31": [2, 4]
+        }
+      }
+    },
+    {
+      "name": "all time: every play and rating folded by calendar month and by year in the user's zone, a year with nothing left out, episode ratings not counted",
+      "zone": "Europe/Bucharest",
+      "period": "all",
+      "movies": [
+        {
+          "key": "m1",
+          "title": "M1"
+        },
+        {
+          "key": "m2",
+          "title": "M2"
+        },
+        {
+          "key": "m3",
+          "title": "M3"
+        },
+        {
+          "key": "m4",
+          "title": "M4"
+        },
+        {
+          "key": "m5",
+          "title": "M5"
+        }
+      ],
+      "shows": [
+        {
+          "key": "s1",
+          "title": "Show",
+          "episodes": [
+            {
+              "key": "s1e1",
+              "season": 1,
+              "number": 1,
+              "air_date": "2022-01-01"
+            }
+          ]
+        }
+      ],
+      "plays": [
+        {
+          "target": "m1",
+          "at": "2021-03-10T20:00:00Z"
+        },
+        {
+          "target": "m1",
+          "at": "2021-03-11T20:00:00Z"
+        },
+        {
+          "target": "m1",
+          "at": "2023-03-05T20:00:00Z"
+        },
+        {
+          "target": "m1",
+          "at": "2024-12-31T22:30:00Z"
+        },
+        {
+          "target": "m1",
+          "at": "2026-08-18T09:00:00Z"
+        }
+      ],
+      "ratings": [
+        {
+          "target": "m1",
+          "rating": 4,
+          "at": "2021-03-10T20:00:00Z"
+        },
+        {
+          "target": "m2",
+          "rating": 6,
+          "at": "2021-03-11T20:00:00Z"
+        },
+        {
+          "target": "m3",
+          "rating": 8,
+          "at": "2023-03-05T20:00:00Z"
+        },
+        {
+          "target": "m4",
+          "rating": 9,
+          "at": "2024-12-31T22:30:00Z"
+        },
+        {
+          "target": "m5",
+          "rating": 7,
+          "at": "2026-08-10T09:00:00Z"
+        },
+        {
+          "target": "s1e1",
+          "rating": 1,
+          "at": "2022-06-10T20:00:00Z"
+        }
+      ],
+      "want": {
+        "period": "all",
+        "rating_trend": {
+          "calendar_months": [
+            {
+              "month": 1,
+              "count": 1,
+              "average": 9
+            },
+            {
+              "month": 2,
+              "count": 0,
+              "average": null
+            },
+            {
+              "month": 3,
+              "count": 3,
+              "average": 6
+            },
+            {
+              "month": 4,
+              "count": 0,
+              "average": null
+            },
+            {
+              "month": 5,
+              "count": 0,
+              "average": null
+            },
+            {
+              "month": 6,
+              "count": 0,
+              "average": null
+            },
+            {
+              "month": 7,
+              "count": 0,
+              "average": null
+            },
+            {
+              "month": 8,
+              "count": 1,
+              "average": 7
+            },
+            {
+              "month": 9,
+              "count": 0,
+              "average": null
+            },
+            {
+              "month": 10,
+              "count": 0,
+              "average": null
+            },
+            {
+              "month": 11,
+              "count": 0,
+              "average": null
+            },
+            {
+              "month": 12,
+              "count": 0,
+              "average": null
+            }
+          ],
+          "years": [
+            {
+              "year": 2021,
+              "count": 2,
+              "average": 5
+            },
+            {
+              "year": 2023,
+              "count": 1,
+              "average": 8
+            },
+            {
+              "year": 2025,
+              "count": 1,
+              "average": 9
+            },
+            {
+              "year": 2026,
+              "count": 1,
+              "average": 7
+            }
+          ]
+        },
+        "activity": {
+          "calendar_months": [
+            {
+              "month": 1,
+              "plays": 1
+            },
+            {
+              "month": 2,
+              "plays": 0
+            },
+            {
+              "month": 3,
+              "plays": 3
+            },
+            {
+              "month": 4,
+              "plays": 0
+            },
+            {
+              "month": 5,
+              "plays": 0
+            },
+            {
+              "month": 6,
+              "plays": 0
+            },
+            {
+              "month": 7,
+              "plays": 0
+            },
+            {
+              "month": 8,
+              "plays": 1
+            },
+            {
+              "month": 9,
+              "plays": 0
+            },
+            {
+              "month": 10,
+              "plays": 0
+            },
+            {
+              "month": 11,
+              "plays": 0
+            },
+            {
+              "month": 12,
+              "plays": 0
+            }
+          ],
+          "years": [
+            {
+              "year": 2021,
+              "plays": 2
+            },
+            {
+              "year": 2023,
+              "plays": 1
+            },
+            {
+              "year": 2025,
+              "plays": 1
+            },
+            {
+              "year": 2026,
+              "plays": 1
+            }
+          ]
         }
       }
     }

@@ -302,6 +302,9 @@ private class Calc(
 
     fun localMonth(at: String): String? = parseInstant(at)?.atZone(zone)?.let { YearMonth.from(it).toString() }
 
+    /** The calendar year and month an instant falls in, in the user's zone: what all time folds on. */
+    fun localYearMonth(at: String): YearMonth? = parseInstant(at)?.atZone(zone)?.let { YearMonth.from(it) }
+
     /** The page's twelve months, oldest first: the twelve ending now for all time, the year's otherwise. */
     fun monthWindow(): List<String> {
         val first = if (all) YearMonth.from(today).minusMonths(MONTH_BUCKETS - 1L) else YearMonth.of(year, 1)
@@ -347,6 +350,10 @@ private class Calc(
      * The mean per month over the page's twelve months, and the recent window (the 90 days before
      * the reference) against everything earlier in the period. The delta is stated only with three
      * ratings a side, and rounded BEFORE the verdict so the number and the sentence cannot disagree.
+     *
+     * All time adds the two folds the page charts there, over EVERY rating: the mean per calendar
+     * month whatever the year, and the mean per year for the years that hold a rating. The twelve
+     * months alone would show only the last year's ratings.
      */
     fun ratingTrend(ratings: List<StatsRating>): StatsRatingTrend? {
         val rows = titleRatings(ratings)
@@ -360,10 +367,22 @@ private class Calc(
         var recentSum = 0
         var earlierCount = 0
         var earlierSum = 0
+        val calendarCounts = IntArray(MONTH_BUCKETS)
+        val calendarSums = IntArray(MONTH_BUCKETS)
+        val yearCounts = sortedMapOf<Int, Int>()
+        val yearSums = HashMap<Int, Int>()
         for (r in rows) {
             localMonth(r.updatedAt)?.let(index::get)?.let { i ->
                 counts[i]++
                 sums[i] += r.rating
+            }
+            if (all) {
+                localYearMonth(r.updatedAt)?.let { ym ->
+                    calendarCounts[ym.monthValue - 1]++
+                    calendarSums[ym.monthValue - 1] += r.rating
+                    yearCounts[ym.year] = (yearCounts[ym.year] ?: 0) + 1
+                    yearSums[ym.year] = (yearSums[ym.year] ?: 0) + r.rating
+                }
             }
             val t = parseInstant(r.updatedAt) ?: continue
             when {
@@ -393,6 +412,16 @@ private class Calc(
         }
         return StatsRatingTrend(
             months = window.mapIndexed { i, m -> StatsRatingMonth(m, counts[i], mean(sums[i], counts[i])) },
+            calendarMonths = if (all) {
+                List(MONTH_BUCKETS) { i -> StatsRatingCalendarMonth(i + 1, calendarCounts[i], mean(calendarSums[i], calendarCounts[i])) }
+            } else {
+                null
+            },
+            years = if (all) {
+                yearCounts.map { (year, count) -> StatsRatingYear(year, count, (yearSums[year] ?: 0).toDouble() / count) }
+            } else {
+                null
+            },
             recent = recent,
             earlier = earlier,
             delta = delta,
@@ -468,8 +497,25 @@ private class Calc(
         } else {
             null
         }
+        // All time charts every play: per calendar month whatever the year, and per year for the
+        // years that hold one — the twelve months alone would show only the last year.
+        var calendarMonths: List<StatsCalendarMonthPlays>? = null
+        var years: List<StatsYearPlays>? = null
+        if (all) {
+            val perMonth = IntArray(MONTH_BUCKETS)
+            val perYear = sortedMapOf<Int, Int>()
+            for (r in plays) {
+                val ym = localYearMonth(r.watchedAt) ?: continue
+                perMonth[ym.monthValue - 1]++
+                perYear[ym.year] = (perYear[ym.year] ?: 0) + 1
+            }
+            calendarMonths = List(MONTH_BUCKETS) { i -> StatsCalendarMonthPlays(i + 1, perMonth[i]) }
+            years = perYear.map { (year, n) -> StatsYearPlays(year, n) }
+        }
         return StatsActivity(
             months = monthlyPlays(plays),
+            calendarMonths = calendarMonths,
+            years = years,
             heatmap = heatmap,
             weekday = weekday,
             timeOfDay = timeOfDay,

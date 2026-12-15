@@ -16,6 +16,9 @@ import (
 // the day arithmetic, which runs on the named days in UTC.
 func (c *calc) activity(ctx context.Context, plays []playRow) (StatsActivity, error) {
 	a := StatsActivity{Months: c.monthlyPlays(plays)}
+	if c.per.all {
+		a.CalendarMonths, a.Years = c.allTimePlays(plays)
+	}
 	a.Heatmap = c.heatmap(plays)
 	a.Weekday, a.TimeOfDay = c.weekdayAndTimeOfDay(plays)
 	a.LongestStreak, a.CurrentStreak = c.streaks(plays)
@@ -63,6 +66,30 @@ func (c *calc) monthlyPlays(plays []playRow) []StatsMonthPlays {
 		}
 	}
 	return out
+}
+
+// allTimePlays is what the page charts for all time in place of the twelve
+// months, over EVERY play: the plays per calendar month whatever the year
+// (exactly twelve, January first), and the plays per year for the years that
+// hold one, oldest first. Both in the user's zone.
+func (c *calc) allTimePlays(plays []playRow) ([]StatsCalendarMonthPlays, []StatsYearPlays) {
+	calendar := make([]StatsCalendarMonthPlays, monthBuckets)
+	for i := range calendar {
+		calendar[i].Month = i + 1
+	}
+	perYear := map[int]int{}
+	for _, r := range plays {
+		if y, m, ok := c.localYearMonth(r.WatchedAt); ok {
+			calendar[m-1].Plays++
+			perYear[y]++
+		}
+	}
+	years := make([]StatsYearPlays, 0, len(perYear))
+	for y, n := range perYear {
+		years = append(years, StatsYearPlays{Year: y, Plays: n})
+	}
+	sort.Slice(years, func(i, j int) bool { return years[i].Year < years[j].Year })
+	return calendar, years
 }
 
 // heatmap is one cell per day: the 365 days ending today for all time, the

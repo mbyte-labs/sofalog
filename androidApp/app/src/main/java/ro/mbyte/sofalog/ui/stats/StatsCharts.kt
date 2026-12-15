@@ -46,8 +46,10 @@ import androidx.compose.ui.unit.dp
 import ro.mbyte.sofalog.domain.StatsHeatmap
 import ro.mbyte.sofalog.domain.plural
 import java.time.LocalDate
+import java.time.Month
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.ceil
 
@@ -58,6 +60,11 @@ private val weekdayDay = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.EN
 /** A YYYY-MM bucket as "Oct", or "Oct 2026" in full. No zone is involved, so none can move it. */
 internal fun formatStatsMonth(month: String, short: Boolean): String =
     runCatching { YearMonth.parse(month).format(if (short) monthShort else monthYear) }.getOrDefault(month)
+
+/** A calendar month by number, 1–12: "Jan", or "January" — the all-time charts, which have no year. */
+internal fun formatStatsMonthName(month: Int, short: Boolean): String =
+    runCatching { Month.of(month).getDisplayName(if (short) TextStyle.SHORT else TextStyle.FULL, Locale.ENGLISH) }
+        .getOrDefault(month.toString())
 
 /**
  * The page's one chart: a single series of vertical bars. There is no hover on a touch screen, so
@@ -122,6 +129,11 @@ internal fun StatsBarChart(
             selected?.let { i ->
                 drawRect(highlight, Offset(left + slot * i, topPad), Size(slot, plotHeight))
             }
+            // A label is drawn on every bar it fits beside ([thinLabels]: at most every other), so
+            // a long run of bars — one per year of a long history — never writes over itself.
+            val texts = labels.map { measurer.measure(it, tickStyle) }
+            val widest = texts.maxOfOrNull { it.size.width } ?: 0
+            val labelEvery = maxOf(if (thinLabels) 2 else 1, ceil((widest + 6.dp.toPx()) / slot).toInt())
             val barWidth = minOf(slot * 0.72f, 32.dp.toPx())
             val radius = CornerRadius(4.dp.toPx())
             values.forEachIndexed { i, value ->
@@ -138,8 +150,8 @@ internal fun StatsBarChart(
                     }
                     drawPath(bar, colors?.getOrNull(i) ?: barColor)
                 }
-                if (!thinLabels || i % 2 == 0) {
-                    val text = measurer.measure(labels.getOrElse(i) { "" }, tickStyle)
+                val text = texts.getOrNull(i)
+                if (text != null && i % labelEvery == 0) {
                     drawText(text, topLeft = Offset(left + slot * i + (slot - text.size.width) / 2f, size.height - text.size.height))
                 }
             }

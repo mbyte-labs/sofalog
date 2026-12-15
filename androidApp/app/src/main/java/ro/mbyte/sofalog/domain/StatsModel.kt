@@ -94,7 +94,12 @@ data class StatsTopRated(
 
 @Serializable
 data class StatsRatingTrend(
+    /** Twelve, oldest first: a year's January to December, the twelve ending now for all time. */
     val months: List<StatsRatingMonth>,
+    /** All time only: every rating folded into its calendar month whatever its year — twelve. */
+    @SerialName("calendar_months") val calendarMonths: List<StatsRatingCalendarMonth>?,
+    /** All time only: the years holding a movie or show rating, oldest first; the others left out. */
+    val years: List<StatsRatingYear>?,
     val recent: StatsRatingSample,
     val earlier: StatsRatingSample,
     val delta: Double?,
@@ -105,6 +110,13 @@ data class StatsRatingTrend(
 
 @Serializable
 data class StatsRatingMonth(val month: String, val count: Int, val average: Double?)
+
+/** One calendar month ([month] 1–12) over every year at once. */
+@Serializable
+data class StatsRatingCalendarMonth(val month: Int, val count: Int, val average: Double?)
+
+@Serializable
+data class StatsRatingYear(val year: Int, val count: Int, val average: Double)
 
 @Serializable
 data class StatsRatingSample(val count: Int, val average: Double?)
@@ -142,7 +154,12 @@ data class StatsUnratedMovie(
 
 @Serializable
 data class StatsActivity(
+    /** Twelve, oldest first: a year's January to December, the twelve ending now for all time. */
     val months: List<StatsMonthPlays>,
+    /** All time only: every play folded into its calendar month whatever its year — twelve. */
+    @SerialName("calendar_months") val calendarMonths: List<StatsCalendarMonthPlays>?,
+    /** All time only: the years holding a play, oldest first; the others left out. */
+    val years: List<StatsYearPlays>?,
     val heatmap: StatsHeatmap,
     /** Monday first. */
     val weekday: List<Int>,
@@ -159,6 +176,13 @@ data class StatsActivity(
 
 @Serializable
 data class StatsMonthPlays(val month: String, val plays: Int)
+
+/** One calendar month ([month] 1–12) over every year at once. */
+@Serializable
+data class StatsCalendarMonthPlays(val month: Int, val plays: Int)
+
+@Serializable
+data class StatsYearPlays(val year: Int, val plays: Int)
 
 /** One cell per day from [start]: 365 days ending today for all time, the whole year otherwise. */
 @Serializable

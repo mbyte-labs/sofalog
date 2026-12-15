@@ -217,7 +217,9 @@ web page — the headline numbers and the TV / movies split, the most watched sh
 distribution, the highest rated rail, ratings over time, you vs the crowd, the movies waiting for
 a rating (rated in place, in a sheet), watch activity (plays per month, the day heatmap, weekdays,
 time of day, streaks, the first play), decades, most rewatched, show completion and top genres —
-for all time or one calendar year in the user's zone, picked from a row of chips. Nothing is
+for all time or one calendar year in the user's zone, picked from a row of chips. For all time
+the ratings and plays charts cover the whole history: each calendar month over every year at
+once, and one bar per year. Nothing is
 fetched and nothing is stored: `VideoRepository.observeStats` reads the log and the ratings whole
 and `computeStats` in `domain/Stats.kt` folds them, a port of the server's
 `features/video/stats` held to it by `fixtures/video-rules/stats.json`

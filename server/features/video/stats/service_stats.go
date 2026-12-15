@@ -96,9 +96,18 @@ type StatsTopRated struct {
 }
 
 type StatsRatingTrend struct {
-	Months  []StatsRatingMonth `json:"months"`  // exactly 12, oldest first
-	Recent  StatsRatingSample  `json:"recent"`  // the 90 days before the reference
-	Earlier StatsRatingSample  `json:"earlier"` // everything before that window, in the period
+	// Exactly 12, oldest first: January to December of a year, the twelve
+	// months ending with the current one for all time. The page charts these
+	// for a year; for all time it charts CalendarMonths and Years instead.
+	Months []StatsRatingMonth `json:"months"`
+	// All time only (null in a year): every rating folded into its calendar
+	// month whatever its year — exactly 12, January first.
+	CalendarMonths []StatsRatingCalendarMonth `json:"calendar_months"`
+	// All time only (null in a year): one entry per year holding a movie or
+	// show rating, oldest first. A year without one is left out.
+	Years   []StatsRatingYear `json:"years"`
+	Recent  StatsRatingSample `json:"recent"`  // the 90 days before the reference
+	Earlier StatsRatingSample `json:"earlier"` // everything before that window, in the period
 	// Recent minus earlier, rounded to one decimal; null unless both sides
 	// hold at least 3 ratings. Verdict is derived from the rounded value.
 	Delta   *float64 `json:"delta"`
@@ -111,6 +120,20 @@ type StatsRatingMonth struct {
 	Month   string   `json:"month"` // YYYY-MM in the user's zone
 	Count   int      `json:"count"`
 	Average *float64 `json:"average"` // null when count is 0
+}
+
+// StatsRatingCalendarMonth is one calendar month over every year at once.
+type StatsRatingCalendarMonth struct {
+	Month   int      `json:"month"` // 1–12 in the user's zone
+	Count   int      `json:"count"`
+	Average *float64 `json:"average"` // null when count is 0
+}
+
+// StatsRatingYear is one year that holds at least one movie or show rating.
+type StatsRatingYear struct {
+	Year    int     `json:"year"` // in the user's zone
+	Count   int     `json:"count"`
+	Average float64 `json:"average"`
 }
 
 type StatsRatingSample struct {
@@ -148,15 +171,36 @@ type StatsUnratedMovie struct {
 }
 
 type StatsActivity struct {
-	Months        []StatsMonthPlays `json:"months"` // exactly 12, oldest first
-	Heatmap       StatsHeatmap      `json:"heatmap"`
-	Weekday       [7]int            `json:"weekday"`     // Monday first
-	TimeOfDay     *StatsTimeOfDay   `json:"time_of_day"` // null when no play has a real time of day
-	LongestStreak int               `json:"longest_streak"`
-	CurrentStreak *int              `json:"current_streak"` // null in a past year
-	TrackingDays  *int              `json:"tracking_days"`  // all time only, once something was watched
-	ActiveDays    *int              `json:"active_days"`    // a year only
-	FirstPlay     *StatsFirstPlay   `json:"first_play"`     // null without a play
+	// Exactly 12, oldest first: January to December of a year, the twelve
+	// months ending with the current one for all time. The page charts these
+	// for a year; for all time it charts CalendarMonths and Years instead.
+	Months []StatsMonthPlays `json:"months"`
+	// All time only (null in a year): every play folded into its calendar
+	// month whatever its year — exactly 12, January first.
+	CalendarMonths []StatsCalendarMonthPlays `json:"calendar_months"`
+	// All time only (null in a year): one entry per year holding a play,
+	// oldest first, a year without one left out. Empty without a play.
+	Years         []StatsYearPlays `json:"years"`
+	Heatmap       StatsHeatmap     `json:"heatmap"`
+	Weekday       [7]int           `json:"weekday"`     // Monday first
+	TimeOfDay     *StatsTimeOfDay  `json:"time_of_day"` // null when no play has a real time of day
+	LongestStreak int              `json:"longest_streak"`
+	CurrentStreak *int             `json:"current_streak"` // null in a past year
+	TrackingDays  *int             `json:"tracking_days"`  // all time only, once something was watched
+	ActiveDays    *int             `json:"active_days"`    // a year only
+	FirstPlay     *StatsFirstPlay  `json:"first_play"`     // null without a play
+}
+
+// StatsCalendarMonthPlays is one calendar month over every year at once.
+type StatsCalendarMonthPlays struct {
+	Month int `json:"month"` // 1–12 in the user's zone
+	Plays int `json:"plays"`
+}
+
+// StatsYearPlays is one year that holds at least one play.
+type StatsYearPlays struct {
+	Year  int `json:"year"` // in the user's zone
+	Plays int `json:"plays"`
 }
 
 type StatsMonthPlays struct {
@@ -535,6 +579,17 @@ func (c *calc) localMonth(at string) (string, bool) {
 		return "", false
 	}
 	return t.In(c.loc).Format("2006-01"), true
+}
+
+// localYearMonth is the calendar year and month (1–12) an instant falls in, in
+// the user's zone — what the all-time folds bucket on.
+func (c *calc) localYearMonth(at string) (year, month int, ok bool) {
+	t, ok := parseInstant(at)
+	if !ok {
+		return 0, 0, false
+	}
+	lt := t.In(c.loc)
+	return lt.Year(), int(lt.Month()), true
 }
 
 // monthWindow is the page's twelve month buckets, oldest first: the twelve

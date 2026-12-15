@@ -3,7 +3,7 @@
 **Statistics shipped too** — pulled forward on request; they belonged to no milestone and reverse
 one word of SPEC §9 (D-039). `GET /video/stats?period=all|YYYY` answers the whole Stats page
 (`StatsPage.svelte`, route `video/stats`, nav "Stats") as ONE object; the package is
-`features/video/stats`. Seven rules hold it:
+`features/video/stats`. Eight rules hold it:
 
 - **Your own numbers only.** Every query filters on the user; nothing is compared across accounts
   (§9's rule stands, D-028's carve-out is not widened). A pure local read — never a provider call,
@@ -21,6 +21,15 @@ one word of SPEC §9 (D-039). `GET /video/stats?period=all|YYYY` answers the who
   from the instant read in `ClockFor`'s zone; day arithmetic runs on the named days in UTC so DST
   cannot stretch one. A play at EXACTLY local midnight is excluded from the time-of-day chart —
   the bulk `episode_air` / `season_air` modes stamp that instant.
+- **All time charts the whole history, never the last twelve months.** "Ratings over time" and
+  "plays per month" are twelve bars either way: a year's own January–December (`months`), and for
+  all time each **calendar month over every year at once** (`calendar_months`, `month` 1–12) plus
+  a second chart with **one bar per year that holds something** (`years`, oldest first, an empty
+  year left out — ratings count movies and shows only, like the rest of the trend). Both are null
+  in a year, which is how the SPA and the app pick the chart. `months` is still the trailing
+  twelve for all time (the shape is never broken) and nothing renders it there; the heatmap stays
+  the last 365 days. The year axis drops the labels that do not fit (`autoSkip` on
+  `StatsBarChart.svelte`; measured in the Android chart).
 - **No `period` = the server's default**: the current year if it holds ≥ 1 play (ratings never
   decide), else `all`; the applied period is echoed with `years` (first play or first rating
   through the current year, newest first, `[]` when nothing). A year outside the list is computed

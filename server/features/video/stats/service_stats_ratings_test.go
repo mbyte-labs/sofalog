@@ -109,6 +109,62 @@ func TestStatsRatingTrend(t *testing.T) {
 		}
 	})
 
+	// All time charts every rating, not the last twelve months: one calendar
+	// month holds that month of every year, and a year without a movie or
+	// show rating has no entry — both in the user's zone.
+	t.Run("all time folds every rating by calendar month and by year", func(t *testing.T) {
+		t.Parallel()
+		svc := statsService(t)
+		user := videotest.SeedUser(t, svc.DB, "a@example.com")
+		videotest.SetUserTimezone(t, svc.DB, user, "Europe/Bucharest")
+		for i, r := range []struct {
+			rating int
+			at     string
+		}{
+			{4, "2021-03-10T20:00:00Z"}, {6, "2021-03-11T20:00:00Z"},
+			{8, "2023-03-05T20:00:00Z"}, // the same month two years on; 2022 holds nothing
+			{9, "2024-12-31T22:30:00Z"}, // 1 January 2025, 00:30 in Bucharest
+			{7, "2026-08-10T09:00:00Z"},
+		} {
+			m := movie(t, svc, int64(i+1), "M", nil)
+			seedRatingAt(t, svc.DB, user, "movie", m, r.rating, r.at)
+		}
+		show := videotest.SeedShow(t, svc.DB, 99, "Show")
+		e := videotest.SeedEpisode(t, svc.DB, show, 1, 1, videotest.Ptr("2022-01-01"))
+		seedRatingAt(t, svc.DB, user, "episode", e, 1, "2022-06-10T20:00:00Z") // episodes are left out: 2022 stays empty
+
+		got := statsFor(t, svc, user, "all").RatingTrend
+		if got == nil || len(got.CalendarMonths) != 12 {
+			t.Fatalf("trend = %+v", got)
+		}
+		wantMonths := map[int][2]float64{1: {1, 9}, 3: {3, 6}, 8: {1, 7}}
+		for i, m := range got.CalendarMonths {
+			want, rated := wantMonths[i+1]
+			switch {
+			case m.Month != i+1:
+				t.Errorf("calendar month %d is numbered %d", i+1, m.Month)
+			case !rated && (m.Count != 0 || m.Average != nil):
+				t.Errorf("calendar month %d = %+v, want empty", i+1, m)
+			case rated && (m.Count != int(want[0]) || m.Average == nil || *m.Average != want[1]):
+				t.Errorf("calendar month %d = %+v, want %v", i+1, m, want)
+			}
+		}
+		wantYears := []StatsRatingYear{{2021, 2, 5}, {2023, 1, 8}, {2025, 1, 9}, {2026, 1, 7}}
+		if len(got.Years) != len(wantYears) {
+			t.Fatalf("years = %+v, want %+v", got.Years, wantYears)
+		}
+		for i, want := range wantYears {
+			if got.Years[i] != want {
+				t.Errorf("years[%d] = %+v, want %+v", i, got.Years[i], want)
+			}
+		}
+
+		year := statsFor(t, svc, user, "2021").RatingTrend
+		if year == nil || year.CalendarMonths != nil || year.Years != nil {
+			t.Fatalf("a year has neither: %+v", year)
+		}
+	})
+
 	t.Run("under three a side there is no delta", func(t *testing.T) {
 		t.Parallel()
 		svc := statsService(t)

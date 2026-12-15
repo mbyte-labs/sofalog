@@ -93,6 +93,11 @@ func (c *calc) topRated(ctx context.Context, ratings []ratingRow) ([]StatsTopRat
 // earlier in the period. The delta is stated only with at least three ratings
 // a side, rounded to one decimal BEFORE the verdict so the number shown and
 // the sentence can never disagree. Null without a movie or show rating.
+//
+// All time adds the two folds the page charts there, over EVERY rating: the
+// mean per calendar month whatever the year, and the mean per year for the
+// years that hold a rating. The twelve-month window alone would show only the
+// ratings of the last year.
 func (c *calc) ratingTrend(ratings []ratingRow) *StatsRatingTrend {
 	rows := titleRatings(ratings)
 	if len(rows) == 0 {
@@ -109,11 +114,28 @@ func (c *calc) ratingTrend(ratings []ratingRow) *StatsRatingTrend {
 	recentFrom := c.per.ref.Add(-trendWindowDays * 24 * time.Hour)
 	var recent, earlier StatsRatingSample
 	recentSum, earlierSum := 0, 0
+	var calendar []StatsRatingCalendarMonth
+	var calendarSums [monthBuckets]int
+	yearCounts, yearSums := map[int]int{}, map[int]int{}
+	if c.per.all {
+		calendar = make([]StatsRatingCalendarMonth, monthBuckets)
+		for i := range calendar {
+			calendar[i].Month = i + 1
+		}
+	}
 	for _, r := range rows {
 		if m, ok := c.localMonth(r.UpdatedAt); ok {
 			if i, ok := index[m]; ok {
 				months[i].Count++
 				sums[i] += r.Rating
+			}
+		}
+		if c.per.all {
+			if y, m, ok := c.localYearMonth(r.UpdatedAt); ok {
+				calendar[m-1].Count++
+				calendarSums[m-1] += r.Rating
+				yearCounts[y]++
+				yearSums[y] += r.Rating
 			}
 		}
 		t, ok := parseInstant(r.UpdatedAt)
@@ -144,6 +166,20 @@ func (c *calc) ratingTrend(ratings []ratingRow) *StatsRatingTrend {
 		earlier.Average = &v
 	}
 	out := &StatsRatingTrend{Months: months, Recent: recent, Earlier: earlier, ReferenceAt: c.per.ref.UTC().Format(time.RFC3339)}
+	if c.per.all {
+		for i := range calendar {
+			if calendar[i].Count > 0 {
+				v := float64(calendarSums[i]) / float64(calendar[i].Count)
+				calendar[i].Average = &v
+			}
+		}
+		out.CalendarMonths = calendar
+		out.Years = make([]StatsRatingYear, 0, len(yearCounts))
+		for y, n := range yearCounts {
+			out.Years = append(out.Years, StatsRatingYear{Year: y, Count: n, Average: float64(yearSums[y]) / float64(n)})
+		}
+		sort.Slice(out.Years, func(i, j int) bool { return out.Years[i].Year < out.Years[j].Year })
+	}
 	if recent.Count >= trendMinSample && earlier.Count >= trendMinSample {
 		delta := roundTenth(*recent.Average - *earlier.Average)
 		verdict := "steady"

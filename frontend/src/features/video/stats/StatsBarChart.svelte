@@ -23,6 +23,7 @@
    *   colors?: string[] | null,
    *   tooltipLines: (i: number) => string[],
    *   thinLabels?: boolean,
+   *   autoSkip?: boolean,
    *   ariaLabel: string,
    * }}
    */
@@ -39,6 +40,9 @@
     tooltipLines,
     // Label every other bar, so a 12-month axis never collides.
     thinLabels = false,
+    // Let the axis drop the labels that would not fit: a series whose length
+    // is the data's (one bar per year), not a fixed twelve.
+    autoSkip = false,
     ariaLabel,
   } = $props()
 
@@ -90,6 +94,7 @@
     const lines = tooltipLines
     const labelAt = labels
     const thin = thinLabels
+    const skip = autoSkip
     const max = yMax(values)
     // Plain copies: Chart.js defines properties on its data arrays, which a
     // $state proxy (a section's array handed straight through) refuses.
@@ -146,7 +151,7 @@
               color: t.dim,
               font: { family: t.font, size: 11 },
               maxRotation: 0,
-              autoSkip: false,
+              autoSkip: skip,
               callback: (_, i) => (thin && i % 2 === 1 ? '' : labelAt[i]),
             },
           },
@@ -192,6 +197,7 @@
     void values
     void colors
     void fixedMax
+    void autoSkip
     if (!chart) return
     const next = config()
     chart.data = next.data

@@ -36,6 +36,56 @@ func TestStatsMonthsAndHeatmapWindows(t *testing.T) {
 	}
 }
 
+// All time charts every play, not the last twelve months: one calendar month
+// holds that month of every year, and a year with no play has no entry. Both
+// are read in the user's zone — 22:30 UTC on 31 December is already January of
+// the next year in Bucharest.
+func TestStatsAllTimePlaysByMonthAndYear(t *testing.T) {
+	t.Parallel()
+	svc := statsService(t)
+	user := videotest.SeedUser(t, svc.DB, "a@example.com")
+	videotest.SetUserTimezone(t, svc.DB, user, "Europe/Bucharest")
+	m := movie(t, svc, 1, "Alpha", nil)
+	for _, at := range []string{
+		"2021-03-10T20:00:00Z", "2021-03-11T20:00:00Z",
+		"2023-03-05T20:00:00Z", // the same month two years on; 2022 holds nothing
+		"2024-12-31T22:30:00Z", // 1 January 2025, 00:30 in Bucharest
+		"2026-08-18T09:00:00Z",
+	} {
+		videotest.SeedWatch(t, svc.DB, user, "movie", m, at)
+	}
+
+	all := statsFor(t, svc, user, "all").Activity
+	wantMonths := []int{1, 0, 3, 0, 0, 0, 0, 1, 0, 0, 0, 0}
+	if len(all.CalendarMonths) != 12 {
+		t.Fatalf("calendar months = %+v", all.CalendarMonths)
+	}
+	for i, want := range wantMonths {
+		if got := all.CalendarMonths[i]; got.Month != i+1 || got.Plays != want {
+			t.Errorf("calendar month %d = %+v, want %d plays", i+1, got, want)
+		}
+	}
+	wantYears := []StatsYearPlays{{2021, 2}, {2023, 1}, {2025, 1}, {2026, 1}}
+	if len(all.Years) != len(wantYears) {
+		t.Fatalf("years = %+v, want %+v", all.Years, wantYears)
+	}
+	for i, want := range wantYears {
+		if all.Years[i] != want {
+			t.Errorf("years[%d] = %+v, want %+v", i, all.Years[i], want)
+		}
+	}
+
+	year := statsFor(t, svc, user, "2021").Activity
+	if year.CalendarMonths != nil || year.Years != nil {
+		t.Fatalf("a year has neither: calendar months = %+v, years = %+v", year.CalendarMonths, year.Years)
+	}
+
+	empty := statsFor(t, svc, videotest.SeedUser(t, svc.DB, "b@example.com"), "all").Activity
+	if len(empty.CalendarMonths) != 12 || empty.Years == nil || len(empty.Years) != 0 {
+		t.Fatalf("no play: calendar months = %+v, years = %+v", empty.CalendarMonths, empty.Years)
+	}
+}
+
 func TestHeatLevels(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

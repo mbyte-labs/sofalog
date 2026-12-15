@@ -7164,15 +7164,37 @@ components:
         come in binge bursts and would track what was watched, not how it was
         judged.
       type: object
-      required: [months, recent, earlier, delta, verdict, reference_at]
+      required: [months, calendar_months, years, recent, earlier, delta, verdict, reference_at]
       properties:
         months:
           type: array
           minItems: 12
           maxItems: 12
-          description: Oldest first — the 12 months ending with the current one, or January to December of the year.
+          description: >
+            Oldest first — the 12 months ending with the current one, or
+            January to December of the year. The page charts these for a year;
+            for all time it charts `calendar_months` and `years`, which cover
+            every rating rather than the last twelve months.
           items:
             $ref: "#/components/schemas/StatsRatingMonth"
+        calendar_months:
+          type: array
+          nullable: true
+          minItems: 12
+          maxItems: 12
+          description: >
+            All time only (null in a year): every movie and show rating folded
+            into its calendar month whatever its year, January first.
+          items:
+            $ref: "#/components/schemas/StatsRatingCalendarMonth"
+        years:
+          type: array
+          nullable: true
+          description: >
+            All time only (null in a year): one entry per year holding a movie
+            or show rating, oldest first. A year without one is left out.
+          items:
+            $ref: "#/components/schemas/StatsRatingYear"
         recent:
           allOf: [{ $ref: "#/components/schemas/StatsRatingSample" }]
           description: Ratings in the 90 days before `reference_at`.
@@ -7205,6 +7227,36 @@ components:
         average:
           type: number
           nullable: true
+
+    StatsRatingCalendarMonth:
+      description: One calendar month over every year at once.
+      type: object
+      required: [month, count, average]
+      properties:
+        month:
+          type: integer
+          minimum: 1
+          maximum: 12
+          description: The calendar month in the user's zone, 1 = January.
+        count:
+          type: integer
+        average:
+          type: number
+          nullable: true
+          description: Null when `count` is 0.
+
+    StatsRatingYear:
+      type: object
+      required: [year, count, average]
+      properties:
+        year:
+          type: integer
+          description: The calendar year in the user's zone.
+        count:
+          type: integer
+          minimum: 1
+        average:
+          type: number
 
     StatsRatingSample:
       type: object
@@ -7298,15 +7350,38 @@ components:
     StatsActivity:
       type: object
       required:
-        [months, heatmap, weekday, time_of_day, longest_streak, current_streak,
-         tracking_days, active_days, first_play]
+        [months, calendar_months, years, heatmap, weekday, time_of_day,
+         longest_streak, current_streak, tracking_days, active_days, first_play]
       properties:
         months:
           type: array
           minItems: 12
           maxItems: 12
+          description: >
+            Oldest first — the 12 months ending with the current one, or
+            January to December of the year. The page charts these for a year;
+            for all time it charts `calendar_months` and `years`, which cover
+            every play rather than the last twelve months.
           items:
             $ref: "#/components/schemas/StatsMonthPlays"
+        calendar_months:
+          type: array
+          nullable: true
+          minItems: 12
+          maxItems: 12
+          description: >
+            All time only (null in a year): every play folded into its calendar
+            month whatever its year, January first.
+          items:
+            $ref: "#/components/schemas/StatsCalendarMonthPlays"
+        years:
+          type: array
+          nullable: true
+          description: >
+            All time only (null in a year): one entry per year holding a play,
+            oldest first, a year without one left out. Empty without a play.
+          items:
+            $ref: "#/components/schemas/StatsYearPlays"
         heatmap:
           $ref: "#/components/schemas/StatsHeatmap"
         weekday:
@@ -7354,6 +7429,30 @@ components:
           description: YYYY-MM in the user's zone.
         plays:
           type: integer
+
+    StatsCalendarMonthPlays:
+      description: One calendar month over every year at once.
+      type: object
+      required: [month, plays]
+      properties:
+        month:
+          type: integer
+          minimum: 1
+          maximum: 12
+          description: The calendar month in the user's zone, 1 = January.
+        plays:
+          type: integer
+
+    StatsYearPlays:
+      type: object
+      required: [year, plays]
+      properties:
+        year:
+          type: integer
+          description: The calendar year in the user's zone.
+        plays:
+          type: integer
+          minimum: 1
 
     StatsHeatmap:
       description: >

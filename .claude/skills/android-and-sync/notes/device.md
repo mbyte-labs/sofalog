@@ -52,7 +52,7 @@ the device — every section of the web page, for all time or one year in the us
 `computeStats` in `domain/Stats.kt` (a port of the server's `features/video/stats`; change one,
 change the other and `fixtures/video-rules/stats.json`) from `VideoRepository.observeStats`' whole
 read of the log and the ratings — live, never stored, never a provider call; its charts are drawn
-in Compose (no chart dependency) and `domain/StatsLabels.kt` holds the web page's copy. **The Upcoming page is built** (`ui/upcoming/`, drawer entry "Upcoming"): D-026 on the device —
+in Compose (no chart dependency) and `domain/StatsLabels.kt` holds the web page's copy. For all time the two month charts fold every year into the calendar month and a per-year chart follows each (`calendarMonths` / `years`, null in a year — the `video-features` stats notes); `StatsBarChart` draws a label only where it fits, so a long run of years never overlaps. **The Upcoming page is built** (`ui/upcoming/`, drawer entry "Upcoming"): D-026 on the device —
 `VideoRepository.observeUpcoming` reads the window's rows live and `domain/Upcoming.kt` decides
 them (`upcomingEntries` is the server's selection and order, `buildUpcomingCards` the web's fold;
 change one, change the other and `fixtures/video-rules/upcoming.json`). **The Lists hub is built** (`ui/lists/`, drawer

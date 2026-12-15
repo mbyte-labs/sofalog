@@ -1653,6 +1653,21 @@ export function getDropped({ orderBy, order, limit, offset }) {
  */
 
 /**
+ * One calendar month over every year at once (all time).
+ * @typedef {Object} StatsRatingCalendarMonth
+ * @property {number} month 1–12
+ * @property {number} count
+ * @property {number | null} average
+ */
+
+/**
+ * @typedef {Object} StatsRatingYear
+ * @property {number} year
+ * @property {number} count
+ * @property {number} average
+ */
+
+/**
  * @typedef {Object} StatsRatingSample
  * @property {number} count
  * @property {number | null} average
@@ -1660,7 +1675,9 @@ export function getDropped({ orderBy, order, limit, offset }) {
 
 /**
  * @typedef {Object} StatsRatingTrend
- * @property {StatsRatingMonth[]} months exactly 12, oldest first
+ * @property {StatsRatingMonth[]} months exactly 12, oldest first; charted for a year
+ * @property {StatsRatingCalendarMonth[] | null} calendar_months all time only: exactly 12, January first
+ * @property {StatsRatingYear[] | null} years all time only: the years holding a rating, oldest first
  * @property {StatsRatingSample} recent
  * @property {StatsRatingSample} earlier
  * @property {number | null} delta
@@ -1726,7 +1743,9 @@ export function getDropped({ orderBy, order, limit, offset }) {
 
 /**
  * @typedef {Object} StatsActivity
- * @property {{ month: string, plays: number }[]} months exactly 12
+ * @property {{ month: string, plays: number }[]} months exactly 12; charted for a year
+ * @property {{ month: number, plays: number }[] | null} calendar_months all time only: exactly 12, January first
+ * @property {{ year: number, plays: number }[] | null} years all time only: the years holding a play, oldest first
  * @property {StatsHeatmap} heatmap
  * @property {number[]} weekday seven counts, Monday first
  * @property {StatsTimeOfDay | null} time_of_day
