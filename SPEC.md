@@ -3063,7 +3063,7 @@ defaulting to `RO`; changing it costs each tracked title one refetch on its next
   the next recompute on either side settles it.
 - **The server's OMDb key is offered, never imposed.** The configuration read says only
   whether the server has one (`omdbAvailable`). A linked app with no OMDb key of its own tells
-  its user so — at the first link and on Settings → IMDb ratings — and offers to use it; only
+  its user so — at the first link and on Settings → External services → IMDb ratings — and offers to use it; only
   on that yes does it read the key, from `GET /video/sync/omdb-key`, and save it as **the
   device's own key**
   ([D-041](#d-041--imdb-scores-on-the-android-app-come-from-omdb-with-the-users-own-key)) in
@@ -3372,13 +3372,13 @@ report read before the first pull — beside the **discard** half ("Use the serv
 to the foreground and kept on the phone, so the zone and the country it decides hold away from the
 server; the first link's **time-zone question** (follow the server's zone, or keep the phone's
 own — unanswered keeps the phone's own; changeable under Settings → Account) and its **OMDb
-question** (asked when the server has a key and the phone none; also offered on Settings → IMDb
+question** (asked when the server has a key and the phone none; also offered on Settings → External services → IMDb
 ratings); and the **server's where-to-watch country**, read-only on the phone while linked.
 **The sixth piece is built: files go to the server while linked** — a Ticket Box export or the
 app's backup file picked under Backup & Restore is posted as picked to that kind's importer after
 the push, the job followed while on screen and its end followed by a pull; restoring on the phone
 is refused while linked. **The seventh piece is built: the TMDB screen's server link** — while
-linked, Settings → TMDB account shows the server's link from the stored configuration read (none,
+linked, Settings → External services → TMDB account shows the server's link from the stored configuration read (none,
 broken, setup not done, or working), and for a working link whose setup is done its three
 switches, each tap a direct `PUT /video/tmdb/link/sync` whose answer is stored in place of the
 configuration's link, never a queued command. **The eighth and last piece is built: the

@@ -89,7 +89,7 @@ fifteen rules hold it:
   web) or keep the device's own (edited on the device, never sent). Only the device's
   day-measured views follow it; the log is UTC on both sides.
 - **The server's OMDb key is offered, never imposed.** A linked app with no OMDb key of its own
-  offers the server's (at the first link and on Settings → IMDb ratings) when `omdbAvailable`;
+  offers the server's (at the first link and on Settings → External services → IMDb ratings) when `omdbAvailable`;
   only on a yes does it read `GET /video/sync/omdb-key` (token only, 404 with no key,
   `no-store`) and save the answer as the device's own key in `OmdbKeyStore`. A device that has
   a key is not offered it; unlinking leaves it in place.

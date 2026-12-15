@@ -127,7 +127,7 @@ class ImdbRatingsViewModel(
 }
 
 /**
- * Settings → IMDb ratings (SPEC D-041): the user's own OMDb key — how to get one, a field to save
+ * Settings → External services → IMDb ratings (SPEC D-041): the user's own OMDb key — how to get one, a field to save
  * it, and a way to remove it. With a key saved the movie, show and episode pages show IMDb's
  * score beside TMDB's; without one the app never contacts OMDb.
  */

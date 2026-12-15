@@ -59,6 +59,7 @@ import ro.mbyte.sofalog.ui.settings.BackupScreen
 import ro.mbyte.sofalog.ui.settings.RegionPickerScreen
 import ro.mbyte.sofalog.ui.person.PersonScreen
 import ro.mbyte.sofalog.ui.settings.DeleteDataScreen
+import ro.mbyte.sofalog.ui.settings.ExternalServicesScreen
 import ro.mbyte.sofalog.ui.settings.RestoreScreen
 import ro.mbyte.sofalog.ui.settings.ServerScreen
 import ro.mbyte.sofalog.ui.settings.SettingsScreen
@@ -93,6 +94,7 @@ private const val SETTINGS_TICKET_BOX = "settings/restore/ticket-box"
 private const val SETTINGS_SOFALOG_RESTORE = "settings/restore/sofalog"
 private const val SETTINGS_TRAKT_RESTORE = "settings/restore/trakt"
 private const val SETTINGS_BACKUP = "settings/backup"
+private const val SETTINGS_SERVICES = "settings/services"
 private const val SETTINGS_TMDB = "settings/tmdb"
 private const val SETTINGS_IMDB = "settings/imdb"
 private const val SETTINGS_SERVER = "settings/server"
@@ -192,8 +194,7 @@ fun SofalogNav() {
                     onAbout = { push(ABOUT) },
                     onRestore = { push(SETTINGS_RESTORE) },
                     onDelete = { push(SETTINGS_DELETE) },
-                    onTmdb = { push(SETTINGS_TMDB) },
-                    onImdb = { push(SETTINGS_IMDB) },
+                    onServices = { push(SETTINGS_SERVICES) },
                     onAccount = { push(SETTINGS_ACCOUNT) },
                     onServer = { push(SETTINGS_SERVER) },
                 )
@@ -247,6 +248,13 @@ fun SofalogNav() {
             // After everything is deleted the app starts over on its first page, with nothing above it.
             composable(SETTINGS_DELETE) {
                 DeleteDataScreen(onMenu = openMenu, onDeleted = { nav.topLevel(UP_NEXT) })
+            }
+            composable(SETTINGS_SERVICES) {
+                ExternalServicesScreen(
+                    onMenu = openMenu,
+                    onTmdb = { push(SETTINGS_TMDB) },
+                    onImdb = { push(SETTINGS_IMDB) },
+                )
             }
             composable(SETTINGS_TMDB) {
                 TmdbAccountScreen(onMenu = openMenu, onAbout = { push(ABOUT) })

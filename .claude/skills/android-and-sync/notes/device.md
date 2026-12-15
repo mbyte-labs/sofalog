@@ -17,7 +17,9 @@ them — never `ZoneId.systemDefault()` or the `WATCH_REGION` default directly),
 enabled only while linked — opening `UnlinkSheet` (`ui/settings/ServerScreen.kt`), the Server page's
 one unlink confirm, so both end in `ServerLinkService.unlink` and Settings shows its message. There
 is **no Users card**: a device token is refused on every `/auth/` route (D-040), so it could never
-work on a phone. **IMDb scores are built** (D-041, `ui/settings/ImdbRatingsScreen.kt`, Settings entry
+work on a phone. **The TMDB account and IMDb ratings share one Settings entry, "External services"**
+(`ui/settings/ExternalServicesScreen.kt`, route `settings/services`): a hub with the two cards and
+their state badges; the Settings card itself badges only a broken TMDB link. **IMDb scores are built** (D-041, `ui/settings/ImdbRatingsScreen.kt`, External services entry
 "IMDb ratings"): the app's one call to a service other than TMDB, and only with an OMDb key **the
 user supplies** (a linked app with no key is offered its server's and, on a yes, saves it as
 its own — D-040, below under "the configuration applied") — kept encrypted outside Room in `data/omdb/OmdbKeyStore.kt` (the
@@ -328,7 +330,7 @@ Five things hold it:
   `GET /video/sync/omdb-key` (`ServerClient.omdbKey`, a 404 is null) under the link's lock, then
   hands it to `ImdbRepository.saveKey` — the typed key's path: checked with OMDb once, saved
   encrypted in `OmdbKeyStore`, masked, removable — outside the lock. The key is never logged,
-  never in a message, never in Room. Settings → IMDb ratings offers it too
+  never in a message, never in Room. Settings → External services → IMDb ratings offers it too
   (`ImdbRatingsViewModel.serverKeyOffered`, false until both flows have answered so it never
   flashes over a saved key), whatever the first link's answer was. Unlinking leaves it.
 

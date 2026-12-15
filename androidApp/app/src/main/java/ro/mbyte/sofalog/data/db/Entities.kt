@@ -244,7 +244,8 @@ const val SETTING_SERVER_ZONE_MODE = "server_zone_mode"
 
 /**
  * Present once the first link's OMDb question was answered (D-040) — whichever way. Settings →
- * IMDb ratings still offers the server's key after a "not now". Cleared with the link.
+ * External services → IMDb ratings still offers the server's key after a "not now". Cleared with
+ * the link.
  */
 const val SETTING_SERVER_OMDB_ASKED = "server_omdb_asked"
 

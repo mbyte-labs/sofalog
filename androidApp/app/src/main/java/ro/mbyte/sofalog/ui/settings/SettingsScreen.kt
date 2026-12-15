@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbLinkStatus
 import ro.mbyte.sofalog.ui.common.ActionCard
-import ro.mbyte.sofalog.ui.common.imdbRepository
 import ro.mbyte.sofalog.ui.common.serverLink
 import ro.mbyte.sofalog.ui.common.tmdbAccount
 import ro.mbyte.sofalog.ui.details.DetailScaffold
@@ -78,15 +77,13 @@ fun SettingsScreen(
     onAbout: () -> Unit,
     onRestore: () -> Unit,
     onDelete: () -> Unit,
-    onTmdb: () -> Unit,
-    onImdb: () -> Unit,
+    onServices: () -> Unit,
     onAccount: () -> Unit,
     onServer: () -> Unit,
 ) {
     val link = serverLink()
     val server by link.status.collectAsStateWithLifecycle()
     val status by tmdbAccount().status.collectAsStateWithLifecycle(TmdbLinkStatus())
-    val imdbKey by imdbRepository().hasKey.collectAsStateWithLifecycle(false)
     // Unlinking from Log out says how it went here, as the Server page would.
     val message by link.message.collectAsStateWithLifecycle()
     var confirmUnlink by remember { mutableStateOf(false) }
@@ -103,23 +100,13 @@ fun SettingsScreen(
             "Remove your movies and shows, or everything sofalog keeps on this device.",
             onDelete,
         )
+        // The TMDB account and IMDb ratings sit one tap in; a link that broke still shows here.
         ActionCard(
             DetailIcons.Star,
-            "TMDB account",
-            "Link your own TMDB account: import what it holds once, and keep your ratings, watchlist and favorites in sync.",
-            onTmdb,
-            badge = when {
-                status.broken -> "Link again needed"
-                status.linked -> "Linked as @${status.account?.tmdbUsername}"
-                else -> "Not linked"
-            },
-        )
-        ActionCard(
-            DetailIcons.Imdb,
-            "IMDb ratings",
-            "Show IMDb scores on movie, show and episode pages, using your own free OMDb key.",
-            onImdb,
-            badge = if (imdbKey) "Key saved" else "Not set up",
+            "External services",
+            "Your TMDB account and IMDb ratings, each connected with your own account or key.",
+            onServices,
+            badge = if (status.broken) "TMDB: link again needed" else null,
         )
         ActionCard(
             DetailIcons.Person,

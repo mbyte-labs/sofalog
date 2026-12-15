@@ -106,7 +106,7 @@ fun AboutScreen(onMenu: () -> Unit) {
                     }
                     DataRow(
                         "On TMDB",
-                        "Only if you link your own TMDB account under Settings. Then the ratings, " +
+                        "Only if you link your own TMDB account under Settings → External services. Then the ratings, " +
                             "watchlist and favorites you chose to keep in sync are sent to that " +
                             "account, and its lists are read once if you ask for them to be " +
                             "imported. Your watch history is never sent to anyone.",
@@ -116,7 +116,7 @@ fun AboutScreen(onMenu: () -> Unit) {
                     }
                     DataRow(
                         "On OMDb",
-                        "Only if you save your own OMDb key under Settings → IMDb ratings. Then, when " +
+                        "Only if you save your own OMDb key under Settings → External services. Then, when " +
                             "you open a movie, show or episode page, this device asks OMDb for that " +
                             "title's IMDb score, sending the title's IMDb id and your key — nothing " +
                             "about you or what you watched. The key is stored encrypted on this " +
