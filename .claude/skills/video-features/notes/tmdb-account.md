@@ -74,7 +74,7 @@ sixth call site (D-029). Seven rules hold it:
   DTO, and `redact` has `session_id` / `request_token` arms (query and JSON-body forms). Errors name
   the path, never the session.
 
-SPA: `features/settings/TMDBAccountPage.svelte` (route `settings/tmdb`; the Link button is a plain
+SPA: `features/settings/TMDBAccountPage.svelte` (route `settings/tmdb`, reached from Settings → External services, never its own Settings entry; the Link button is a plain
 anchor to `tmdbLinkStartUrl()` — a navigation, not a fetch; reads `?tmdb_link=` once for the
 banner; inline two-step Unlink; "Link again" when broken). While `linked && !setup_done` it renders
 the **setup panel**: per kind a Pull / Push / Skip segmented control (the Trending page's) with a

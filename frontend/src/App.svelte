@@ -23,6 +23,7 @@
   import RestorePage from './features/settings/RestorePage.svelte'
   import RestoreFilePage from './features/settings/RestoreFilePage.svelte'
   import TMDBAccountPage from './features/settings/TMDBAccountPage.svelte'
+  import ExternalServicesPage from './features/settings/ExternalServicesPage.svelte'
   import JellyfinPage from './features/settings/JellyfinPage.svelte'
   import DeleteDataPage from './features/settings/DeleteDataPage.svelte'
   import LoginPage from './features/auth/LoginPage.svelte'
@@ -85,6 +86,8 @@
     // A Trakt export archive, as Trakt's own export gives it (D-045).
     { path: 'settings/restore/trakt', component: RestoreFilePage, props: { source: 'trakt' } },
     { path: 'settings/data-sources', component: DataSourcesPage },
+    // The TMDB account and the IMDb ratings state, as on Android.
+    { path: 'settings/external', component: ExternalServicesPage },
     // The TMDB link callback lands here with ?tmdb_link=<code> (D-029).
     { path: 'settings/tmdb', component: TMDBAccountPage },
     // The Jellyfin library scan's status and "scan now" (D-033).

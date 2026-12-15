@@ -147,8 +147,9 @@
     <ul>
       <li>
         The server is read on a schedule and when someone presses Scan now under
-        <a href="/settings/jellyfin" use:route>Settings &rarr; Jellyfin</a>; never while a page
-        loads.
+        <a href="/settings/jellyfin" use:route>
+          Settings &rarr; External services &rarr; Jellyfin
+        </a>; never while a page loads.
       </li>
       <li>
         Only the library's contents are read — never what anyone has played, and nothing is written

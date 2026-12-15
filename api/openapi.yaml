@@ -2829,6 +2829,26 @@ paths:
         "422":
           $ref: "#/components/responses/ValidationError"
 
+  /video/imdb-status:
+    get:
+      operationId: getIMDbStatus
+      summary: Whether IMDb scores are on for this server
+      description: >
+        Whether the server has an OMDb key, so that movie, show and episode
+        pages show IMDb scores (D-042). The key is server-wide config set by
+        the administrator (`OMDB_API_KEY`), the same for every account; this
+        read never reveals it and never calls OMDb. Settings → External
+        services shows it.
+      responses:
+        "200":
+          description: The state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IMDbStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /video/library:
     delete:
       operationId: deleteVideoLibrary
@@ -5893,6 +5913,16 @@ components:
             When the answer was fetched from OMDb, RFC3339 UTC. Null means
             there is no answer yet — OMDb could not be asked and nothing was
             cached; `rating` and `votes` are then null too.
+
+    IMDbStatus:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+          description: >
+            The server has an OMDb key: details pages show IMDb scores. The
+            same flag as the details DTOs' `imdb_ratings`.
 
     JellyfinStatus:
       description: >

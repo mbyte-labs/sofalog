@@ -76,7 +76,8 @@ mirrors what the household's Jellyfin server holds. Six rules hold it:
   `Token="…"` / `X-Emby-Token` arms; a 401/403 is `provider.ErrJellyfinAuth`, which deliberately
   does not wrap `ErrProviderUnavailable`.
 
-SPA: `features/settings/JellyfinPage.svelte` (route `settings/jellyfin`, a section on
-`SettingsPage.svelte`): not-configured hint naming the env vars, server name, schedule, the last
+SPA: `features/settings/JellyfinPage.svelte` (route `settings/jellyfin`, reached from a card on
+`ExternalServicesPage.svelte` — no Settings entry of its own; the card badges not configured /
+connected / last scan failed from the same status read): not-configured hint naming the env vars, server name, schedule, the last
 report, "Scan now" with 2 s polling while scanning. `DataSourcesPage.svelte` gained a Jellyfin
 article (it is where every outside connection is disclosed, even to your own hardware).

@@ -28,15 +28,10 @@
         'Download a backup of your library, or bring one back — from sofalog, the Android app, a Ticket Box export or your Trakt account.',
     },
     {
-      href: '/settings/tmdb',
-      title: 'TMDB account',
+      href: '/settings/external',
+      title: 'External services',
       blurb:
-        'Link your own TMDB account: import what it holds once, and keep your ratings, watchlist and favorites in sync.',
-    },
-    {
-      href: '/settings/jellyfin',
-      title: 'Jellyfin',
-      blurb: 'Mark what is on your Jellyfin server, and scan it now.',
+        'Link your own TMDB account, scan the Jellyfin server, and see whether IMDb ratings are on for this server.',
     },
     {
       href: '/settings/devices',

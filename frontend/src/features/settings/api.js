@@ -564,3 +564,20 @@ export function jellyfinErrorLabel(code) {
 export function deleteLibrary() {
   return api.del('/video/library')
 }
+
+/**
+ * Whether IMDb scores are on for this server (D-042). The OMDb key behind
+ * them is server-wide config the administrator sets; it is never sent here.
+ *
+ * @typedef {Object} IMDbStatus
+ * @property {boolean} enabled the server has an OMDb key
+ */
+
+/**
+ * Settings → External services' IMDb card. A pure config read: no OMDb call.
+ *
+ * @returns {Promise<IMDbStatus>}
+ */
+export function getIMDbStatus() {
+  return api.get('/video/imdb-status')
+}

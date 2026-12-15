@@ -28,7 +28,8 @@ frontend/
 │   ├── features/
 │   │   ├── auth/               session store, login/setup, Account, Users, Devices and the
 │   │   │                       device pairing approval page (DevicePairPage), components/AuthShell
-│   │   ├── settings/           settings pages (Data Sources, TMDB account, Jellyfin, Restore,
+│   │   ├── settings/           settings pages (Data Sources, External services — the hub over
+│   │   │                       TMDB account, Jellyfin and the IMDb status —, Restore,
 │   │   │                       the file restores — Ticket Box, sofalog backup, Trakt export —
 │   │   │                       and Delete data)
 │   │   ├── video/              movies & TV, one directory per feature:
