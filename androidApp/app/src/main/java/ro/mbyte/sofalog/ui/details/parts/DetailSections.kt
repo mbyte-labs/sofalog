@@ -1196,6 +1196,9 @@ private fun WatchTimeline(
     }
 }
 
+/** The height of the main button and the diameter of the toggles beside it: one value, so they stay matched. */
+private val ActionHeight = 44.dp
+
 /** The page's main button, then the watchlist and favorite toggles. */
 @Composable
 private fun HistoryActions(
@@ -1213,7 +1216,7 @@ private fun HistoryActions(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val button = Modifier.weight(1f).height(52.dp)
+        val button = Modifier.weight(1f).height(ActionHeight)
         if (onLogWatch != null) {
             if (watched) {
                 OutlinedButton(onClick = onLogWatch, enabled = enabled, modifier = button) { Text("Log another watch") }
@@ -1261,7 +1264,7 @@ private fun Toggle(
         checked = checked,
         onCheckedChange = onChange,
         enabled = enabled,
-        modifier = Modifier.size(52.dp),
+        modifier = Modifier.size(ActionHeight),
         colors = IconButtonDefaults.outlinedIconToggleButtonColors(checkedContainerColor = tint.copy(alpha = 0.18f)),
         // The web dims a disabled toggle to 0.55 opacity (a write in flight).
         border = BorderStroke(1.5.dp, tint.copy(alpha = if (enabled) 1f else 0.55f)),

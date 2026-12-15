@@ -83,16 +83,16 @@ fun SettingsScreen(
     val status by tmdbAccount().status.collectAsStateWithLifecycle(TmdbLinkStatus())
     SettingsPage("Settings", onMenu) {
         ActionCard(
+            DetailIcons.Person,
+            "Account",
+            "Your time zone and the country for where-to-watch listings.",
+            onAccount,
+        )
+        ActionCard(
             DetailIcons.Box,
             "Backup & Restore",
             "Restore your library from a sofalog backup, a Ticket Box backup or a Trakt export, or create a backup of what is on this device.",
             onRestore,
-        )
-        ActionCard(
-            DetailIcons.Close,
-            "Delete data",
-            "Remove your movies and shows, or everything sofalog keeps on this device.",
-            onDelete,
         )
         // The TMDB account and IMDb ratings sit one tap in; a link that broke still shows here.
         ActionCard(
@@ -101,12 +101,6 @@ fun SettingsScreen(
             "Your TMDB account and IMDb ratings, each connected with your own account or key.",
             onServices,
             badge = if (status.broken) "TMDB: link again needed" else null,
-        )
-        ActionCard(
-            DetailIcons.Person,
-            "Account",
-            "Your time zone and the country for where-to-watch listings.",
-            onAccount,
         )
         ActionCard(
             DetailIcons.Server,
@@ -123,6 +117,12 @@ fun SettingsScreen(
                 server.awaiting -> "Waiting for the browser"
                 else -> "Not linked"
             },
+        )
+        ActionCard(
+            DetailIcons.Close,
+            "Delete data",
+            "Remove your movies and shows, or everything sofalog keeps on this device.",
+            onDelete,
         )
         ActionCard(
             DetailIcons.Globe,

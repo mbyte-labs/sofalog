@@ -268,8 +268,11 @@
      .section — no margin of its own. */
 /* stretch, not center: the round icon button beside the CTA takes its height
    from the row rather than guessing it, so the two stay matched if the CTA's
-   padding ever changes. */
+   padding ever changes. --action-pad is that one padding: the pill's vertical
+   padding and the circles' all-round padding both read it, and the touch block
+   at the end of this file raises it so the row is 44px under a thumb. */
 .detail .actions {
+  --action-pad: 0.5rem;
   display: flex;
   align-items: stretch;
   gap: 0.75rem;
@@ -278,13 +281,13 @@
 
 .detail .watch-cta {
   flex: 1;
-  padding: 0.75rem 1.5rem;
+  padding: var(--action-pad) 1.25rem;
   border: none;
   border-radius: 999px;
   background: var(--accent);
   color: #fff;
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -315,12 +318,12 @@
   background: transparent;
   border: 1.5px solid var(--accent);
   color: var(--accent);
-  padding: calc(0.75rem - 1.5px) 1.5rem;
+  padding: calc(var(--action-pad) - 1.5px) 1.25rem;
 }
 
 /* A circle the height of the CTA pill, so the pair reads as one control rather
    than a pill next to a browser default button. The height comes from the row's
-   `align-items: stretch`; the width comes from the SAME 0.75rem the CTA uses
+   `align-items: stretch`; the width comes from the SAME --action-pad the CTA uses
    vertically, applied on all four sides around a square glyph — so the two stay
    matched by construction instead of by a hard-coded number. (aspect-ratio does
    not do it: a flex item's base size still comes from its content.) Only the
@@ -331,7 +334,7 @@
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  padding: 0.75rem;
+  padding: var(--action-pad);
   line-height: 0;
   border: 1.5px solid var(--accent);
   border-radius: 999px;
@@ -635,6 +638,13 @@
 @media (hover: none) {
   .detail .ext-link {
     height: 2.75rem;
+  }
+
+  /* The action row back up to a 44px tap target: the circle sets the row's
+     height, and it is this padding twice around a 22px glyph and a 1.5px
+     border. */
+  .detail .actions {
+    --action-pad: 0.59375rem;
   }
 
   /* No sticky lift after taps on touch devices — the search card's rule. */

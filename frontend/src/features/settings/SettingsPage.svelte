@@ -8,6 +8,14 @@
   // either way, so it never grows an entry per section.
   const sections = $derived([
     {
+      href: '/settings/account',
+      title: 'Account',
+      // Under single sign-on there is no password here to change.
+      blurb: session.auth.oidc
+        ? 'Who you are signed in as, and where that comes from.'
+        : 'Change your password.',
+    },
+    {
       href: '/settings/data-sources',
       title: 'Data Sources',
       blurb:
@@ -35,19 +43,6 @@
       title: 'Devices',
       blurb: 'Pair the Android app with this server, and revoke a device.',
     },
-    {
-      href: '/settings/delete',
-      title: 'Delete data',
-      blurb: 'Remove your movies and shows, or everything sofalog keeps for your account.',
-    },
-    {
-      href: '/settings/account',
-      title: 'Account',
-      // Under single sign-on there is no password here to change.
-      blurb: session.auth.oidc
-        ? 'Who you are signed in as, and where that comes from.'
-        : 'Change your password.',
-    },
     // Registration is closed; the admin is the only one who can add accounts.
     ...(session.user?.is_admin
       ? [
@@ -60,6 +55,12 @@
           },
         ]
       : []),
+    // Last on purpose: the destructive page sits at the bottom of the list.
+    {
+      href: '/settings/delete',
+      title: 'Delete data',
+      blurb: 'Remove your movies and shows, or everything sofalog keeps for your account.',
+    },
   ])
 
   async function doLogout() {
