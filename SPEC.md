@@ -915,9 +915,12 @@ Every movie and show details page ends with a **"Similar movies" / "Similar show
 recommendations for the item, at most twenty, in TMDB's own order. Like the providers section it
 **rides the item's snapshot** — the list is appended to the one details call the snapshot already
 makes and stored with it, so a tracked item's rail renders with TMDB unreachable and is as current as
-its `fetched_at`. Each card is a title the library has **no row for**: it links to that title's own
-details page by TMDB id, exactly as a search result does, and its poster is served through the cache
-proxy rather than filed under the item's artwork. A season and an episode page carry no rail — TMDB
+its `fetched_at`. Each card's poster is served through the cache proxy rather than filed under the
+item's artwork, and the rail is **marked against your library** on every view, by a local join and
+never a provider call: a title you already hold links by its local id and shows that you watched it
+(or only started it), dropped it, put it on your watchlist or in your favorites, and your own
+rating; any other card links by TMDB id, exactly as a search result does. A season and an episode
+page carry no rail — TMDB
 publishes recommendations per movie and per show only. See
 [D-024](#d-024--similar-titles-ride-the-item-snapshot).
 
@@ -1954,13 +1957,19 @@ projection time. Nothing about §5's call-site list changes.
   per movie and per show, so `TVSeasonDetails` does not append the section and the season and
   episode DTOs do not borrow it downward the way they borrow `streaming` — a season page recommending
   whole shows would answer a question nobody asked there.
-- **Every entry is a foreign title.** A recommended movie or show has no catalog row and gains none
-  by being recommended (D-015). The card therefore links to its details page by `tmdb_id` — the
-  same address a search result uses — and its poster goes through the poster proxy into
+- **Every entry is a foreign title as far as the snapshot goes.** A recommended movie or show gains
+  no catalog row by being recommended (D-015), and its poster goes through the poster proxy into
   `data/cache`, **never** `data/assets`: it is not this item's artwork, and filing it under the
   item's directory would put it in front of a reconciler that deletes whatever the item's desired
   asset set does not name. The DTO carries no `media_type`, because a movie's list holds movies and
   a show's holds shows — the page already knows the kind.
+- **The rail is marked against the library per request.** The library may already hold a
+  recommended title, so each entry carries the trending entry's marks (D-034) — the local `id`,
+  `watched`, `in_history`, `watchlisted`, `favorited`, `dropped` — and the user's own
+  `user_rating`, joined by `tmdb_id` within the rail's own kind. It is the person page's local join
+  (D-027), computed on read and never stored in the snapshot, for a tracked and an untracked page
+  alike. A card links by the local id when there is one, else by `tmdb_id`. The Android app reads
+  the same marks from its own database.
 - **`similar` is never null.** D-022 distinguishes "no listing to read" from "TMDB named nobody"
   because the page words them differently. A rail does not: "no section yet" and "no
   recommendations" both render the same empty note, so the field is a plain array and the missing

@@ -23,6 +23,9 @@ type LibraryFlag struct {
 	Watchlisted bool
 	Favorited   bool
 	Dropped     bool
+	// Rating is this user's own 1–10 rating of the title itself (never an
+	// episode's), nil when unrated — the similar rail's "your rating" badge.
+	Rating *int
 }
 
 // LibraryMovieFlags returns every movie in the catalog keyed by tmdb_id, with
@@ -47,9 +50,11 @@ SELECT m.id, m.tmdb_id,
        EXISTS (SELECT 1 FROM user_video_watchlist wl
                WHERE wl.user_id = ? AND wl.target_type = 'movie' AND wl.target_id = m.id),
        EXISTS (SELECT 1 FROM user_video_favorites f
-               WHERE f.user_id = ? AND f.target_type = 'movie' AND f.target_id = m.id)
+               WHERE f.user_id = ? AND f.target_type = 'movie' AND f.target_id = m.id),
+       (SELECT r.rating FROM user_video_ratings r
+        WHERE r.user_id = ? AND r.target_type = 'movie' AND r.target_id = m.id)
 FROM movies m`
-	return scanLibraryFlags(false)(d.Read(ctx, q, userID, userID, userID, userID))
+	return scanLibraryFlags(false)(d.Read(ctx, q, userID, userID, userID, userID, userID))
 }
 
 // LibraryShowFlags is the show arm: watched means COMPLETED — the stored status
@@ -83,14 +88,17 @@ SELECT sh.id, sh.tmdb_id,
        EXISTS (SELECT 1 FROM user_video_favorites f
                WHERE f.user_id = ? AND f.target_type = 'show' AND f.target_id = sh.id),
        EXISTS (SELECT 1 FROM user_show_states st
-               WHERE st.user_id = ? AND st.show_id = sh.id AND st.status = 'dropped')
+               WHERE st.user_id = ? AND st.show_id = sh.id AND st.status = 'dropped'),
+       (SELECT r.rating FROM user_video_ratings r
+        WHERE r.user_id = ? AND r.target_type = 'show' AND r.target_id = sh.id)
 FROM shows sh`
-	return scanLibraryFlags(true)(d.Read(ctx, q, userID, userID, userID, userID, userID))
+	return scanLibraryFlags(true)(d.Read(ctx, q, userID, userID, userID, userID, userID, userID))
 }
 
 // scanLibraryFlags folds (id, tmdb_id, watched, in_history, watchlisted,
-// favorited) rows into a map by tmdb_id; withDropped reads the show arm's
-// seventh column, which the movie arm does not select.
+// favorited[, dropped], rating) rows into a map by tmdb_id; withDropped reads
+// the show arm's dropped column, which the movie arm does not select. The
+// rating is each arm's last column, NULL when the title is unrated.
 // Never nil: a person whose credits the library holds none of reads from an
 // empty map like anyone else.
 func scanLibraryFlags(withDropped bool) func(*sql.Rows, error) (map[int64]LibraryFlag, error) {
@@ -107,8 +115,14 @@ func scanLibraryFlags(withDropped bool) func(*sql.Rows, error) (map[int64]Librar
 			if withDropped {
 				dest = append(dest, &f.Dropped)
 			}
+			var rating sql.NullInt64
+			dest = append(dest, &rating)
 			if err := rows.Scan(dest...); err != nil {
 				return nil, err
+			}
+			if rating.Valid {
+				v := int(rating.Int64)
+				f.Rating = &v
 			}
 			out[tmdbID] = f
 		}

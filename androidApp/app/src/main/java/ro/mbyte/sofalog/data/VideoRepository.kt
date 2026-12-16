@@ -653,6 +653,14 @@ class VideoRepository(
         LibraryMarks(movies.associate { it.tmdbId to it.toMark() }, shows.associate { it.tmdbId to it.toMark() })
     }
 
+    /**
+     * The same marks for titles of ONE kind, keyed by TMDB id — the details pages' "Similar" rail,
+     * whose entries are all the page's own kind. Live, like the search cards'.
+     */
+    fun observeLibraryMarks(movie: Boolean, tmdbIds: List<Long>): Flow<Map<Long, LibraryMark>> =
+        (if (movie) dao.observeMovieMarks(tmdbIds) else dao.observeShowMarks(tmdbIds))
+            .map { rows -> rows.associate { it.tmdbId to it.toMark() } }
+
     private fun LibraryMarkRow.toMark() = LibraryMark(userRating, watched, watchlisted, favorited, dropped, finished)
 
     /** The marks of every title the library holds — the person page's read, whose list is too long to name. */

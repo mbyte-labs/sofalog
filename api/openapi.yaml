@@ -6426,13 +6426,29 @@ components:
         One card of the details pages' "Similar" rail — TMDB's recommendations
         for the item (D-024). Always the SAME kind as the page it hangs off: a
         movie's list holds movies and a show's holds shows, which is why there
-        is no `media_type`. Pure provider data out of the item's own snapshot:
-        the title named has no catalog row, so clients reach its details page
-        by `?tmdb_id=`, and its poster is a cache-proxy URL only — it is not
-        the item's artwork and is never filed under the item's asset
-        directory. Nullable fields are always present, serialized as null.
+        is no `media_type`. The title, year, score and poster are provider
+        data out of the item's own snapshot; the poster is a cache-proxy URL
+        only — it is not the item's artwork and is never filed under the
+        item's asset directory. Each entry is marked against the caller's
+        library per request by a local join (no provider call): a title the
+        catalog holds carries its local `id` — clients link by it, else by
+        `?tmdb_id=` — and the caller's own state. Nullable fields are always
+        present, serialized as null.
       type: object
-      required: [tmdb_id, title, year, rating, poster, poster_full]
+      required:
+        - tmdb_id
+        - title
+        - year
+        - rating
+        - poster
+        - poster_full
+        - id
+        - watched
+        - in_history
+        - watchlisted
+        - favorited
+        - dropped
+        - user_rating
       properties:
         tmdb_id:
           type: integer
@@ -6468,6 +6484,40 @@ components:
           description: >
             The same poster at the detail size (`w500`); null exactly when
             `poster` is.
+        id:
+          type: integer
+          format: int64
+          nullable: true
+          description: >
+            Local catalog id of the title, or null when the catalog has no row
+            for it. Every flag below is false and `user_rating` null then.
+        watched:
+          type: boolean
+          description: >
+            A movie: the caller has any watch of it. A show: the caller
+            COMPLETED it (status `watched`, D-012) — never merely started.
+        in_history:
+          type: boolean
+          description: >
+            The caller has any watch of the title at all — for a show, any
+            episode watch, finished or not.
+        watchlisted:
+          type: boolean
+          description: The title is on the caller's watchlist.
+        favorited:
+          type: boolean
+          description: The title is in the caller's favorites.
+        dropped:
+          type: boolean
+          description: A show the caller dropped (D-010). Never true for a movie.
+        user_rating:
+          type: integer
+          minimum: 1
+          maximum: 10
+          nullable: true
+          description: >
+            The caller's own rating of the title itself (never an episode's),
+            or null when unrated.
     PersonDetails:
       description: >
         The person page (D-027): TMDB's `/person/{id}` with combined credits

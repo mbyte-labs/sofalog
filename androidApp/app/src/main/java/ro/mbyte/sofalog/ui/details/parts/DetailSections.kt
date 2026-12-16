@@ -98,6 +98,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.map
 import ro.mbyte.sofalog.data.tmdb.TmdbClient
 import ro.mbyte.sofalog.domain.CastMember
+import ro.mbyte.sofalog.domain.LibraryMark
 import ro.mbyte.sofalog.domain.MovieImage
 import ro.mbyte.sofalog.domain.MovieVideo
 import ro.mbyte.sofalog.domain.BylinePerson
@@ -116,7 +117,11 @@ import ro.mbyte.sofalog.ui.theme.FigureSmall
 import ro.mbyte.sofalog.ui.theme.FinaleBadge
 import ro.mbyte.sofalog.ui.theme.Initials
 import ro.mbyte.sofalog.ui.theme.InitialsLarge
+import ro.mbyte.sofalog.ui.theme.NeutralBadge
 import ro.mbyte.sofalog.ui.theme.OnBadge
+import ro.mbyte.sofalog.ui.theme.StartedItemColor
+import ro.mbyte.sofalog.ui.theme.UserRatingBadge
+import ro.mbyte.sofalog.ui.theme.WatchedItemColor
 import ro.mbyte.sofalog.ui.theme.SeasonPremiereBadge
 import ro.mbyte.sofalog.ui.theme.SofalogShapes
 import ro.mbyte.sofalog.ui.theme.WatchlistItemColor
@@ -1490,11 +1495,23 @@ private fun VideoCard(video: MovieVideo, modifier: Modifier, onClick: () -> Unit
 
 // ------------------------------------------------------------------------------- similar
 
+private val NoMark = LibraryMark()
+
+/** The search card's mark tab at the rail's smaller size; the caller clips the row. */
+@Composable
+private fun SmallMarkTab(icon: ImageVector, label: String, color: Color) {
+    Box(Modifier.background(color).padding(horizontal = 5.dp, vertical = 3.dp)) {
+        Icon(icon, contentDescription = label, tint = OnBadge, modifier = Modifier.size(12.dp))
+    }
+}
+
 @Composable
 fun SimilarSection(
     label: String,
     emptyNote: String,
     similar: List<SimilarTitle>,
+    /** What the library says about each title, by TMDB id; a title it does not hold is absent. */
+    marks: Map<Long, LibraryMark>,
     wide: Boolean,
     page: Dp,
     onOpen: (Long) -> Unit,
@@ -1520,6 +1537,34 @@ fun SimilarSection(
                             Text(initialsFor(item.title), style = Initials, color = Color.White.copy(alpha = 0.5f))
                         } else {
                             AsyncImage(poster, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        }
+                        // The search card's corners at the rail's size: the library tabs top-left,
+                        // the user's own rating top-right.
+                        val mark = marks[item.tmdbId] ?: NoMark
+                        Row(Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(bottomEnd = CornerPoster))) {
+                            if (mark.watched) {
+                                if (mark.finished) {
+                                    SmallMarkTab(DetailIcons.CheckBold, "Watched", WatchedItemColor)
+                                } else {
+                                    SmallMarkTab(DetailIcons.CheckBold, "Partly watched", StartedItemColor)
+                                }
+                            }
+                            if (mark.dropped) SmallMarkTab(DetailIcons.Dropped, "Dropped", NeutralBadge)
+                            if (mark.watchlisted) SmallMarkTab(DetailIcons.Bookmark, "On your watchlist", WatchlistItemColor)
+                            if (mark.favorited) SmallMarkTab(DetailIcons.Heart, "In your favorites", HeartRed)
+                        }
+                        mark.userRating?.let {
+                            Text(
+                                it.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = OnBadge,
+                                modifier = Modifier.align(Alignment.TopEnd)
+                                    .clip(RoundedCornerShape(bottomStart = CornerPoster))
+                                    .background(UserRatingBadge)
+                                    .padding(horizontal = 6.dp, vertical = 3.dp)
+                                    .semantics { contentDescription = "Your rating $it" },
+                            )
                         }
                         item.rating?.let { rating ->
                             Row(

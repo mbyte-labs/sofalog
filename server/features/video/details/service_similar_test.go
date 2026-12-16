@@ -205,3 +205,82 @@ func TestSimilarRefreshGate(t *testing.T) {
 		}
 	})
 }
+
+// The rail is joined against the library per request: a recommended title the
+// user already holds carries its local id, its marks and the user's own
+// rating; one the catalog has no row for stays bare. An untracked page marks
+// its rail too.
+func TestSimilarLibraryMarks(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	t.Run("a movie's rail, viewed untracked", func(t *testing.T) {
+		t.Parallel()
+		stub := &videotest.ProviderStub{Bodies: map[string]string{"/3/movie/603": videotest.MatrixDetailsBody}}
+		svc, _ := detailsService(t, stub)
+		database := svc.DB
+		user := videotest.SeedUser(t, database, "marks@example.com")
+		other := videotest.SeedUser(t, database, "other@example.com")
+		held := videotest.SeedMovie(t, database, 604, "The Matrix Reloaded", nil, nil, `{}`)
+		videotest.SeedWatch(t, database, user, "movie", held.ID, "2024-01-01T00:00:00Z")
+		videotest.SeedRating(t, database, user, "movie", held.ID, 8)
+		videotest.SeedWatchlist(t, database, user, "movie", held.ID, "2024-01-01T00:00:00Z")
+		videotest.SeedFavorite(t, database, user, "movie", held.ID, "2024-01-01T00:00:00Z")
+
+		d, err := svc.MovieDetails(ctx, user, MovieDetailsParams{TMDBID: "603"})
+		if err != nil {
+			t.Fatalf("MovieDetails: %v", err)
+		}
+		if len(d.Similar) != 2 {
+			t.Fatalf("similar = %+v, want two entries", d.Similar)
+		}
+		got := d.Similar[0]
+		if got.ID == nil || *got.ID != held.ID || !got.Watched || !got.InHistory || !got.Watchlisted ||
+			!got.Favorited || got.Dropped || got.UserRating == nil || *got.UserRating != 8 {
+			t.Errorf("held entry = %+v, want every mark and rating 8", got)
+		}
+		bare := d.Similar[1]
+		if bare.ID != nil || bare.Watched || bare.InHistory || bare.Watchlisted || bare.Favorited || bare.UserRating != nil {
+			t.Errorf("foreign entry = %+v, want no marks", bare)
+		}
+
+		// Another user's view of the same page sees the row and none of the state.
+		d, err = svc.MovieDetails(ctx, other, MovieDetailsParams{TMDBID: "603"})
+		if err != nil {
+			t.Fatalf("MovieDetails (other): %v", err)
+		}
+		got = d.Similar[0]
+		if got.ID == nil || got.Watched || got.InHistory || got.Watchlisted || got.Favorited || got.UserRating != nil {
+			t.Errorf("other user's entry = %+v, want the id and no state", got)
+		}
+	})
+
+	t.Run("a show's rail carries dropped", func(t *testing.T) {
+		t.Parallel()
+		stub := &videotest.ProviderStub{Bodies: map[string]string{
+			"/3/tv/1396": `{"id": 1396, "name": "Breaking Bad", "seasons": [],
+				"recommendations": {"results": [{"id": 60059, "name": "Better Call Saul"}]}}`,
+		}}
+		svc, _ := detailsService(t, stub)
+		database := svc.DB
+		user := videotest.SeedUser(t, database, "marks@example.com")
+		held := videotest.SeedShow(t, database, 60059, "Better Call Saul")
+		videotest.SeedShowStatus(t, database, user, held, "dropped")
+		videotest.SeedRating(t, database, user, "show", held, 6)
+		// A movie sharing the show's TMDB id must not mark it.
+		videotest.SeedMovie(t, database, 60059, "Not this", nil, nil, `{}`)
+
+		d, err := svc.ShowDetails(ctx, user, ShowDetailsParams{TMDBID: "1396"})
+		if err != nil {
+			t.Fatalf("ShowDetails: %v", err)
+		}
+		if len(d.Similar) != 1 {
+			t.Fatalf("similar = %+v, want one entry", d.Similar)
+		}
+		got := d.Similar[0]
+		if got.ID == nil || *got.ID != held || !got.Dropped || got.Watched || got.InHistory ||
+			got.UserRating == nil || *got.UserRating != 6 {
+			t.Errorf("entry = %+v, want the show's id, dropped and rating 6", got)
+		}
+	})
+}

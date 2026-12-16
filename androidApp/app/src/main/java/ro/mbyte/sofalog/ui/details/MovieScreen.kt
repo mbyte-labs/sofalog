@@ -42,6 +42,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -49,6 +50,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -60,6 +62,7 @@ import ro.mbyte.sofalog.data.VideoRepository
 import ro.mbyte.sofalog.data.db.MovieEntity
 import ro.mbyte.sofalog.data.db.WatchEntity
 import ro.mbyte.sofalog.domain.ImdbSlot
+import ro.mbyte.sofalog.domain.LibraryMark
 import ro.mbyte.sofalog.domain.MovieDetails
 import ro.mbyte.sofalog.domain.imdbTitleLookup
 import ro.mbyte.sofalog.domain.parseMovieDetails
@@ -136,6 +139,13 @@ class MovieViewModel(
     ) { (row, details), watches, user, extra ->
         MovieUiState(row, details, watches, extra.optimistic ?: user, extra.loadError, extra.busy, extra.message)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MovieUiState())
+
+    /** What the library says about the "Similar" rail's titles, live: a mark made elsewhere shows on return. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val similarMarks: StateFlow<Map<Long, LibraryMark>> = movie.map { (_, details) -> details.similar.map { it.tmdbId } }
+        .distinctUntilChanged()
+        .flatMapLatest { repo.observeLibraryMarks(movie = true, tmdbIds = it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** The IMDb stack; null hides it. Being collected is what asks OMDb for a missing score (D-041). */
     val imdb: StateFlow<ImdbSlot?> = imdbRepo.slot(movie.map { (_, details) -> imdbTitleLookup(details.imdbId) })
@@ -217,6 +227,7 @@ fun MovieScreen(tmdbId: Long, onMenu: () -> Unit, onOpenMovie: (Long) -> Unit, o
     val vm: MovieViewModel = viewModel(factory = viewModelFactory { initializer { MovieViewModel(repo, imdbRepo, tmdbId) } })
     val state by vm.state.collectAsStateWithLifecycle()
     val imdb by vm.imdb.collectAsStateWithLifecycle()
+    val similarMarks by vm.similarMarks.collectAsStateWithLifecycle()
     var overlay by remember { mutableStateOf<MovieOverlay?>(null) }
     val movie = state.movie
 
@@ -328,7 +339,7 @@ fun MovieScreen(tmdbId: Long, onMenu: () -> Unit, onOpenMovie: (Long) -> Unit, o
                         ) { urls, start -> overlay = MovieOverlay.Images(urls, start) }
                     }
                     item(key = "similar") {
-                        SimilarSection("Similar movies", "TMDB lists no similar movies.", details.similar, wide, page, onOpenMovie)
+                        SimilarSection("Similar movies", "TMDB lists no similar movies.", details.similar, similarMarks, wide, page, onOpenMovie)
                     }
                 }
             }

@@ -573,6 +573,63 @@
   line-height: 1;
 }
 
+/* The library mark tabs, the grid card's (CreditCard) at the rail's smaller
+   size: a row flush in the top-left corner, clipped as one piece. */
+.detail .similar-marks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  overflow: hidden;
+  border-radius: 0 0 0.4rem 0;
+}
+
+.detail .similar-marks .mark {
+  display: flex;
+  align-items: center;
+  padding: 0.2rem 0.3rem;
+  color: #fff;
+}
+
+.detail .similar-marks .mark.watched {
+  background: var(--accent);
+}
+
+.detail .similar-marks .mark.watched.started {
+  background: var(--warn);
+  color: #1b1b1f;
+}
+
+.detail .similar-marks .mark.dropped {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.detail .similar-marks .mark.watchlist {
+  background: var(--cta);
+}
+
+.detail .similar-marks .mark.favorite {
+  background: #f2555a;
+}
+
+/* The user's own rating, the watchlist card's red pill top-right. */
+.detail .similar-user-rating {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0 0 0 0.6rem;
+  background: #e8435a;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
 /* ── Wide screens ───────────────────────────────────────────────────── */
 
 @media (min-width: 1100px) {

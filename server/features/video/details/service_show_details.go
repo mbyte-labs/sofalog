@@ -228,6 +228,21 @@ type ShowDetails struct {
 // this page re-reads itself after any write — never refreshed at all: not on
 // staleness, not on a widened append, not on a changed watch region.
 func (s *Service) ShowDetails(ctx context.Context, userID int64, p ShowDetailsParams) (ShowDetails, error) {
+	d, err := s.showDetails(ctx, userID, p)
+	if err != nil || len(d.Similar) == 0 {
+		return d, err
+	}
+	// The rail is marked for a tracked and an untracked show alike: either
+	// one can recommend a title this user already holds.
+	flags, err := common.LibraryShowFlags(ctx, s.DB, userID)
+	if err != nil {
+		return ShowDetails{}, err
+	}
+	common.MarkSimilar(d.Similar, flags)
+	return d, nil
+}
+
+func (s *Service) showDetails(ctx context.Context, userID int64, p ShowDetailsParams) (ShowDetails, error) {
 	byID := p.ID != ""
 	byTMDB := p.TMDBID != ""
 	if byID == byTMDB {

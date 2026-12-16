@@ -36,6 +36,21 @@ type MovieDetailsParams struct {
 //     row never turns into a 503.
 //   - id lookup with no row: a plain 404, never a TMDB call.
 func (s *Service) MovieDetails(ctx context.Context, userID int64, p MovieDetailsParams) (common.MovieDetails, error) {
+	d, err := s.movieDetails(ctx, userID, p)
+	if err != nil || len(d.Similar) == 0 {
+		return d, err
+	}
+	// The rail is marked for a tracked and an untracked movie alike: either
+	// one can recommend a title this user already holds.
+	flags, err := common.LibraryMovieFlags(ctx, s.DB, userID)
+	if err != nil {
+		return common.MovieDetails{}, err
+	}
+	common.MarkSimilar(d.Similar, flags)
+	return d, nil
+}
+
+func (s *Service) movieDetails(ctx context.Context, userID int64, p MovieDetailsParams) (common.MovieDetails, error) {
 	byTMDB, byID := p.TMDBID != "", p.ID != ""
 	if byTMDB == byID {
 		return common.MovieDetails{}, fmt.Errorf("%w: exactly one of tmdb_id and id is required", httpx.ErrValidation)

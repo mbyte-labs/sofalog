@@ -483,9 +483,10 @@ export function getDiscoverOptions() {
  * One card of the details pages' "Similar movies" / "Similar shows" rail —
  * TMDB's recommendations for the item (D-024). Always the same kind as the
  * page it hangs off, so there is no `media_type`: a movie's list holds movies
- * and a show's holds shows. The title named has no catalog row — reach it by
- * `?tmdb_id=`, and treat its poster as the cache proxy's, like a search
- * result's.
+ * and a show's holds shows. Its poster is always the cache proxy's, like a
+ * search result's. The server marks each entry against the library: one the
+ * library holds carries its local `id` (link by it, else by `?tmdb_id=`), the
+ * trending entry's flags and the user's own rating.
  *
  * @typedef {Object} SimilarTitle
  * @property {number} tmdb_id
@@ -495,6 +496,14 @@ export function getDiscoverOptions() {
  *   unrated
  * @property {string | null} poster relative URL of the locally proxied thumb
  * @property {string | null} poster_full the same poster at the detail size
+ * @property {number | null} id local catalog id, null when the library has no
+ *   row for the title
+ * @property {boolean} watched a movie: any watch; a show: COMPLETED
+ * @property {boolean} in_history any watch at all (a show: any episode)
+ * @property {boolean} watchlisted
+ * @property {boolean} favorited
+ * @property {boolean} dropped a show the user dropped; never true for a movie
+ * @property {number | null} user_rating THIS user's own 1–10 rating, or null
  */
 
 /**
