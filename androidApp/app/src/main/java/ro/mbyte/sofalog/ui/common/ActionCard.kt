@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +21,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import ro.mbyte.sofalog.ui.details.parts.DetailIcons
+import ro.mbyte.sofalog.ui.theme.SofalogShapes
 
 /**
  * One row that leads somewhere: an icon disc, a title over a line of explanation, and a chevron.
@@ -58,7 +58,7 @@ fun ActionCard(
     badge: String? = null,
     leading: @Composable () -> Unit,
 ) {
-    Card(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.6f)) {
+    Card(onClick = onClick, enabled = enabled, colors = surfaceCardColors(), modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.6f)) {
         Row(
             Modifier.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -79,7 +79,7 @@ fun ActionCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .padding(top = 6.dp)
-                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant, SofalogShapes.extraSmall)
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }

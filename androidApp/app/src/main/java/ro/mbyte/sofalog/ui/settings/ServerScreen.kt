@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,6 +49,7 @@ import ro.mbyte.sofalog.domain.uploadResendCount
 import ro.mbyte.sofalog.domain.isCleartext
 import ro.mbyte.sofalog.domain.normalizeAccessCode
 import ro.mbyte.sofalog.domain.normalizeServerAddress
+import ro.mbyte.sofalog.ui.common.SurfaceCard
 import ro.mbyte.sofalog.ui.common.attempt
 import ro.mbyte.sofalog.ui.common.formatInstant
 import ro.mbyte.sofalog.ui.common.imdbRepository
@@ -304,7 +304,7 @@ private fun PairForm(
         }
     }
 
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Not linked to a server.", style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
@@ -382,7 +382,7 @@ private fun PairForm(
 
 @Composable
 private fun AwaitingCard(address: String, onReopen: () -> Unit, onCancel: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Allow this phone in your browser, then come back.", style = MaterialTheme.typography.titleMedium)
             SettingsNote(
@@ -405,7 +405,7 @@ private fun LinkedCard(
     onSyncNow: () -> Unit,
     onUnlink: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Linked to ${status.address}", style = MaterialTheme.typography.titleMedium)
             val since = status.linkedAt?.let { ", since ${formatInstant(it)}" } ?: ""
@@ -548,7 +548,7 @@ private fun LinkQuestionsCard(
     onSkipOmdbKey: () -> Unit,
 ) {
     val device = remember { ZoneId.systemDefault().id }
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (questions.zone) {
                 Text("Which time zone should this phone use?", style = MaterialTheme.typography.titleMedium)
@@ -588,7 +588,7 @@ private fun LinkQuestionsCard(
  */
 @Composable
 private fun FirstPullCard(sync: ServerSyncStatus, onUpload: () -> Unit, onTakeServer: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("This phone has a library of its own", style = MaterialTheme.typography.titleMedium)
             if (sync.uploading) {

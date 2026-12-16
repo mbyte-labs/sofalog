@@ -60,7 +60,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -142,6 +141,9 @@ import ro.mbyte.sofalog.ui.details.parts.languageName
 import ro.mbyte.sofalog.ui.details.parts.popularityFact
 import ro.mbyte.sofalog.ui.details.parts.rememberHeroCollapse
 import java.util.Locale
+import ro.mbyte.sofalog.ui.theme.CornerPoster
+import ro.mbyte.sofalog.ui.theme.Initials
+import ro.mbyte.sofalog.ui.theme.SofalogShapes
 
 data class ShowUiState(
     val bundle: ShowBundle? = null,
@@ -782,7 +784,7 @@ private fun SeasonCard(
         ) {
             val poster = TmdbClient.posterUrl(season.posterPath)
             if (poster == null) {
-                Text(initialsFor(name), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.5f))
+                Text(initialsFor(name), style = Initials, color = Color.White.copy(alpha = 0.5f))
             } else {
                 AsyncImage(poster, name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
@@ -792,11 +794,11 @@ private fun SeasonCard(
                     "${progress.watched}/${progress.airedTotal}",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (complete) scheme.onPrimary else Color.White,
+                    color = Color.White,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(6.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(SofalogShapes.extraSmall)
                         .background(if (complete) scheme.primary else Color.Black.copy(alpha = 0.65f))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                         .semantics {
@@ -814,7 +816,7 @@ private fun SeasonCard(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(SofalogShapes.extraSmall)
                         .background(HeartRed)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                         .semantics { contentDescription = "Your rating $text, the average of your episode ratings" },
@@ -823,7 +825,7 @@ private fun SeasonCard(
             score?.let {
                 Row(
                     Modifier.align(Alignment.BottomEnd)
-                        .clip(RoundedCornerShape(topStart = 8.dp))
+                        .clip(RoundedCornerShape(topStart = CornerPoster))
                         .background(Color.Black.copy(alpha = 0.6f))
                         .padding(horizontal = 7.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,

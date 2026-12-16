@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -50,12 +49,15 @@ import ro.mbyte.sofalog.ui.common.PosterShape
 import ro.mbyte.sofalog.ui.common.ratingColor
 import ro.mbyte.sofalog.ui.details.parts.Fact
 import ro.mbyte.sofalog.ui.details.parts.SectionLabel
+import ro.mbyte.sofalog.ui.theme.FigureLarge
+import ro.mbyte.sofalog.ui.theme.InitialsLarge
 import ro.mbyte.sofalog.ui.theme.NeutralBadge
 import ro.mbyte.sofalog.ui.theme.OnBadge
+import ro.mbyte.sofalog.ui.theme.SofalogShapes
 import ro.mbyte.sofalog.ui.theme.StatDown
 import ro.mbyte.sofalog.ui.theme.StatUp
 
-internal val CardShape = RoundedCornerShape(16.dp)
+internal val CardShape = SofalogShapes.large
 
 /** A title's name, or the stand-in for a stored row without one. */
 internal fun StatsTitle.name(): String = title.ifBlank { if (kind == "movie") "A movie" else "A show" }
@@ -113,7 +115,7 @@ internal fun TwoUp(wide: Boolean, first: @Composable () -> Unit, second: @Compos
 internal fun StatTile(value: String, label: String, modifier: Modifier = Modifier) {
     Surface(modifier, shape = CardShape, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(value, style = FigureLarge, maxLines = 1)
             Text(
                 label.uppercase(),
                 style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
@@ -170,7 +172,7 @@ private fun InitialsArt(title: String, modifier: Modifier = Modifier) {
         ),
         contentAlignment = Alignment.Center,
     ) {
-        Text(titleInitials(title), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.35f))
+        Text(titleInitials(title), style = InitialsLarge, color = Color.White.copy(alpha = 0.35f))
     }
 }
 

@@ -18,7 +18,8 @@ private val ErrContainer = Color(0xFF533A39)
 
 private val SofalogColorScheme = darkColorScheme(
     primary = Accent,
-    onPrimary = Color.White,
+    // Dark on the accent: white on #0EA5E9 is under 3:1, the page colour is over 6:1.
+    onPrimary = Bg,
     primaryContainer = AccentContainer,
     onPrimaryContainer = AccentSoft,
     inversePrimary = AccentStrong,
@@ -67,6 +68,7 @@ fun SofalogTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = SofalogColorScheme,
         typography = Typography,
+        shapes = SofalogShapes,
         content = content
     )
 }

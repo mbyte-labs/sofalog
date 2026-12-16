@@ -40,7 +40,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -111,9 +110,15 @@ import ro.mbyte.sofalog.ui.common.ratingColor
 import ro.mbyte.sofalog.ui.common.formatDay
 import ro.mbyte.sofalog.ui.common.formatWatchDay
 import ro.mbyte.sofalog.ui.common.formatWatchInstant
+import ro.mbyte.sofalog.ui.theme.CornerPoster
+import ro.mbyte.sofalog.ui.theme.Figure
+import ro.mbyte.sofalog.ui.theme.FigureSmall
 import ro.mbyte.sofalog.ui.theme.FinaleBadge
+import ro.mbyte.sofalog.ui.theme.Initials
+import ro.mbyte.sofalog.ui.theme.InitialsLarge
 import ro.mbyte.sofalog.ui.theme.OnBadge
 import ro.mbyte.sofalog.ui.theme.SeasonPremiereBadge
+import ro.mbyte.sofalog.ui.theme.SofalogShapes
 import ro.mbyte.sofalog.ui.theme.WatchlistItemColor
 import java.time.Instant
 import java.time.LocalDate
@@ -128,7 +133,7 @@ import java.util.Locale
  * horizontal rails can run edge to edge and still start on the gutter.
  */
 
-internal val TileShape = RoundedCornerShape(8.dp)
+internal val TileShape = SofalogShapes.small
 internal val ImdbYellow = Color(0xFFF5C518)
 private val JellyfinPurple = Color(0xFFAA5CC3)
 private val BluRayBlue = Color(0xFF0095D5)
@@ -301,7 +306,7 @@ private fun HeroPoster(title: String, posterPath: String?, hue: Float, portrait:
         contentAlignment = Alignment.Center,
     ) {
         if (url == null) {
-            Text(initialsFor(title), fontSize = 36.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.55f))
+            Text(initialsFor(title), style = InitialsLarge, color = Color.White.copy(alpha = 0.55f))
         } else {
             AsyncImage(url, title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
@@ -371,7 +376,7 @@ private fun MarkerBadge(marker: EpisodeMarker) {
         maxLines = 1,
         modifier = Modifier
             .padding(top = 4.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(SofalogShapes.extraSmall)
             .background(if (marker == EpisodeMarker.SEASON_PREMIERE) SeasonPremiereBadge else FinaleBadge)
             .padding(horizontal = 9.dp, vertical = 4.dp),
     )
@@ -386,7 +391,7 @@ private fun Overline(text: String, onClick: (() -> Unit)?, modifier: Modifier = 
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(SofalogShapes.extraSmall)
             .clickable(enabled = onClick != null, role = Role.Button, onClickLabel = "Open $text") { onClick?.invoke() }
             .heightIn(min = 32.dp)
             .padding(end = 8.dp)
@@ -784,7 +789,7 @@ private fun YourScore(rating: Int?, onClick: () -> Unit) {
     Box(
         Modifier
             // Padded only so the press ripple has room around the stack.
-            .clip(RoundedCornerShape(14.dp))
+            .clip(SofalogShapes.medium)
             .clickable(role = Role.Button, onClickLabel = if (rating == null) "Rate" else "Change your rating", onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
@@ -799,7 +804,7 @@ private fun YourScore(rating: Int?, onClick: () -> Unit) {
             Text(
                 rating?.toString() ?: "—",
                 color = rating?.let { ratingColor(it) } ?: scheme.onSurfaceVariant,
-                style = LocalTextStyle.current.copy(fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                style = Figure,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -830,7 +835,7 @@ private fun ScoreStack(
         Text(
             value,
             color = valueColor,
-            style = LocalTextStyle.current.copy(fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+            style = Figure,
         )
         Text(caption, style = MaterialTheme.typography.bodySmall, color = captionColor, maxLines = 1, softWrap = false)
     }
@@ -1137,7 +1142,7 @@ private fun WatchTimeline(
     val rail = MaterialTheme.colorScheme.outlineVariant
     val dot = MaterialTheme.colorScheme.primary
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = SofalogShapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
@@ -1329,7 +1334,7 @@ fun CastSection(
                         modifier = card.aspectRatio(2f / 3f).semantics { contentDescription = "Show $hidden more cast members" },
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Text("+$hidden", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text("+$hidden", style = FigureSmall)
                             Text("more", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -1472,7 +1477,7 @@ private fun VideoCard(video: MovieVideo, modifier: Modifier, onClick: () -> Unit
                 style = MaterialTheme.typography.labelSmall,
                 color = if (video.official) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(SofalogShapes.extraSmall)
                     .background(if (video.official) scheme.primaryContainer else scheme.surfaceContainerHigh)
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
@@ -1512,14 +1517,14 @@ fun SimilarSection(
                     ) {
                         val poster = TmdbClient.posterUrl(item.posterPath)
                         if (poster == null) {
-                            Text(initialsFor(item.title), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.5f))
+                            Text(initialsFor(item.title), style = Initials, color = Color.White.copy(alpha = 0.5f))
                         } else {
                             AsyncImage(poster, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         }
                         item.rating?.let { rating ->
                             Row(
                                 Modifier.align(Alignment.BottomEnd)
-                                    .clip(RoundedCornerShape(topStart = 8.dp))
+                                    .clip(RoundedCornerShape(topStart = CornerPoster))
                                     .background(Color.Black.copy(alpha = 0.6f))
                                     .padding(horizontal = 7.dp, vertical = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically,

@@ -44,7 +44,9 @@ import ro.mbyte.sofalog.data.tmdb.TmdbClient
 import ro.mbyte.sofalog.data.tmdb.TmdbException
 import ro.mbyte.sofalog.domain.UserZone
 import ro.mbyte.sofalog.domain.isDateOnlyWatch
+import ro.mbyte.sofalog.ui.theme.CornerBadge
 import ro.mbyte.sofalog.ui.theme.OnBadge
+import ro.mbyte.sofalog.ui.theme.SofalogShapes
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -175,7 +177,7 @@ fun Poster(path: String?, title: String, modifier: Modifier = Modifier) {
 }
 
 /** The poster's corner rounding: what a card clips its badges to. */
-val PosterShape = RoundedCornerShape(8.dp)
+val PosterShape = SofalogShapes.small
 
 /** A corner badge on a poster; [shape] rounds only the corner that faces the artwork. */
 @Composable
@@ -200,7 +202,7 @@ fun PosterTab(text: String, background: Color, last: Boolean) {
         color = OnBadge,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
-            .clip(if (last) RoundedCornerShape(bottomEnd = 6.dp) else RectangleShape)
+            .clip(if (last) RoundedCornerShape(bottomEnd = CornerBadge) else RectangleShape)
             .background(background)
             .padding(horizontal = 9.dp, vertical = 4.dp),
     )

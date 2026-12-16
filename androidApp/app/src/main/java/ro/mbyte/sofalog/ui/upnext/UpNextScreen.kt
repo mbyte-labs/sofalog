@@ -75,6 +75,7 @@ import ro.mbyte.sofalog.domain.EpisodeRef
 import ro.mbyte.sofalog.domain.airsToday
 import ro.mbyte.sofalog.ui.details.parts.DetailIcons
 import ro.mbyte.sofalog.ui.theme.AirsBadge
+import ro.mbyte.sofalog.ui.theme.CornerBadge
 import ro.mbyte.sofalog.ui.theme.FinaleBadge
 import ro.mbyte.sofalog.ui.theme.OnBadge
 import ro.mbyte.sofalog.ui.theme.SeasonPremiereBadge
@@ -300,7 +301,7 @@ private fun UpNextCard(item: UpNextItem, onClick: () -> Unit, onLongClick: () ->
                     it.toString(),
                     UserRatingBadge,
                     OnBadge,
-                    RoundedCornerShape(bottomStart = 6.dp),
+                    RoundedCornerShape(bottomStart = CornerBadge),
                     Modifier.align(Alignment.TopEnd),
                 )
             }
@@ -310,7 +311,7 @@ private fun UpNextCard(item: UpNextItem, onClick: () -> Unit, onLongClick: () ->
                     "♥ %.1f".format(it),
                     Color.Black.copy(alpha = 0.6f),
                     OnBadge,
-                    RoundedCornerShape(topStart = 6.dp),
+                    RoundedCornerShape(topStart = CornerBadge),
                     Modifier.align(Alignment.BottomEnd),
                 )
             }

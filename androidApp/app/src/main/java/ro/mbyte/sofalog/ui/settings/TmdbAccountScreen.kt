@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +70,7 @@ import ro.mbyte.sofalog.domain.pendingLine
 import ro.mbyte.sofalog.domain.pullErrorMessage
 import ro.mbyte.sofalog.domain.pullProgressLine
 import ro.mbyte.sofalog.domain.serverTmdbCard
+import ro.mbyte.sofalog.ui.common.SurfaceCard
 import ro.mbyte.sofalog.ui.common.attempt
 import ro.mbyte.sofalog.ui.common.formatInstant
 import ro.mbyte.sofalog.ui.common.repository
@@ -249,7 +249,7 @@ fun TmdbAccountScreen(onMenu: () -> Unit, onAbout: () -> Unit) {
             s.serverLinked -> ServerLinkedCard(s, serverLink, serverPending, vm::setServerKinds)
             !s.configured -> SettingsNote("This build has no TMDB key, so accounts cannot be linked.")
             s.awaitingApproval -> AwaitingCard(busy, { vm.finish(manual = true) }, vm::reopen, vm::cancelLink)
-            !s.linked -> Card(Modifier.fillMaxWidth()) {
+            !s.linked -> SurfaceCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("No TMDB account is linked.", style = MaterialTheme.typography.titleMedium)
                     SettingsNote(
@@ -307,7 +307,7 @@ private fun ServerLinkedCard(
     onChange: (ServerSyncKinds) -> Unit,
 ) {
     val card = serverTmdbCard(link)
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Your sofalog server sends to TMDB", style = MaterialTheme.typography.titleMedium)
             SettingsNote(
@@ -347,7 +347,7 @@ private fun ServerLinkedCard(
 /** The server's three switches; a tap is a request to the server, made at once. */
 @Composable
 private fun ServerKeepInSyncCard(kinds: ServerSyncKinds, enabled: Boolean, onChange: (ServerSyncKinds) -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Keep in sync", style = MaterialTheme.typography.titleMedium)
             SettingsNote(
@@ -365,7 +365,7 @@ private fun ServerKeepInSyncCard(kinds: ServerSyncKinds, enabled: Boolean, onCha
 
 @Composable
 private fun AwaitingCard(busy: Boolean, onFinish: () -> Unit, onReopen: () -> Unit, onCancel: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Approve the link in your browser, then come back.", style = MaterialTheme.typography.titleMedium)
             SettingsNote("If TMDB does not bring you back here by itself, return to sofalog and finish the link below.")
@@ -380,7 +380,7 @@ private fun AwaitingCard(busy: Boolean, onFinish: () -> Unit, onReopen: () -> Un
 
 @Composable
 private fun SetupCard(draft: SetupDraft, busy: Boolean, pick: ((SetupDraft) -> SetupDraft) -> Unit, onConfirm: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Set up the sync", style = MaterialTheme.typography.titleMedium)
             SettingsNote(
@@ -443,7 +443,7 @@ private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, onChang
 @Composable
 private fun PullCard(pull: TmdbPullJob) {
     val running = pull.state == PULL_RUNNING
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (running) "Importing from TMDB" else "Last import from TMDB", style = MaterialTheme.typography.titleMedium)
             if (running) {
@@ -468,7 +468,7 @@ private fun PullCard(pull: TmdbPullJob) {
 /** One number of a report, as a tile. */
 @Composable
 internal fun Counter(label: String, value: Int, modifier: Modifier = Modifier) {
-    Card(modifier.widthIn(min = 140.dp)) {
+    SurfaceCard(modifier.widthIn(min = 140.dp)) {
         Column(Modifier.padding(12.dp)) {
             Text(value.toString(), style = MaterialTheme.typography.headlineSmall)
             Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -479,7 +479,7 @@ internal fun Counter(label: String, value: Int, modifier: Modifier = Modifier) {
 @Composable
 private fun LinkCard(s: TmdbLinkStatus, busy: Boolean, onRelink: () -> Unit, onUnlink: () -> Unit) {
     val account = s.account ?: return
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Linked as @${account.tmdbUsername}", style = MaterialTheme.typography.titleMedium)
             SettingsNote("Since ${formatInstant(account.linkedAt)}")
@@ -503,7 +503,7 @@ private fun LinkCard(s: TmdbLinkStatus, busy: Boolean, onRelink: () -> Unit, onU
 private fun KeepInSyncCard(s: TmdbLinkStatus, busy: Boolean, onChange: (SyncKinds) -> Unit) {
     val account = s.account ?: return
     val kinds = SyncKinds(account.syncRatings, account.syncWatchlist, account.syncFavorites)
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Keep in sync", style = MaterialTheme.typography.titleMedium)
             SettingsNote(

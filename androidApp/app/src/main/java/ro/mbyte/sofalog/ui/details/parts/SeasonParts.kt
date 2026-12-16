@@ -39,14 +39,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import ro.mbyte.sofalog.data.tmdb.TmdbClient
 import ro.mbyte.sofalog.domain.EpisodeMarker
 import ro.mbyte.sofalog.ui.common.MarkTab
 import ro.mbyte.sofalog.ui.common.formatDay
+import ro.mbyte.sofalog.ui.theme.CornerBadge
+import ro.mbyte.sofalog.ui.theme.CornerPoster
+import ro.mbyte.sofalog.ui.theme.Figure
 import ro.mbyte.sofalog.ui.theme.FinaleBadge
+import ro.mbyte.sofalog.ui.theme.InitialsSmall
 import ro.mbyte.sofalog.ui.theme.SeasonPremiereBadge
+import ro.mbyte.sofalog.ui.theme.SofalogShapes
 import ro.mbyte.sofalog.ui.theme.WatchedItemColor
 import java.util.Locale
 
@@ -73,7 +77,7 @@ fun EpisodeAverage(label: String, mean: Double?, note: String, emptyNote: String
                 tint = if (mean == null) MaterialTheme.colorScheme.onSurfaceVariant else HeartRed,
             )
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(mean?.let { "%.1f".format(Locale.ENGLISH, it) } ?: "–", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(mean?.let { "%.1f".format(Locale.ENGLISH, it) } ?: "–", style = Figure)
                 Text(
                     "/10",
                     style = MaterialTheme.typography.bodyMedium,
@@ -95,7 +99,7 @@ fun DroppedNotice(showTitle: String, page: Dp, onOpenShow: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onOpenShow,
-        shape = RoundedCornerShape(12.dp),
+        shape = SofalogShapes.medium,
         color = scheme.error.copy(alpha = 0.12f),
         border = BorderStroke(1.dp, scheme.error.copy(alpha = 0.5f)),
         modifier = Modifier.fillMaxWidth().padding(start = page, end = page, top = 20.dp),
@@ -114,7 +118,7 @@ fun DroppedNotice(showTitle: String, page: Dp, onOpenShow: () -> Unit) {
     }
 }
 
-private val BadgeShape = RoundedCornerShape(6.dp)
+private val BadgeShape = SofalogShapes.extraSmall
 
 /**
  * One episode of a season's grid: its still wearing what is known about it — a premiere or finale
@@ -161,14 +165,14 @@ fun EpisodeCard(
         ) {
             val still = TmdbClient.stillUrl(stillPath)
             if (still == null) {
-                Text(code, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.5f))
+                Text(code, style = InitialsSmall, color = Color.White.copy(alpha = 0.5f))
             } else {
                 AsyncImage(still, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
             // Tabs stacked flush into the top-left corner, as on Up Next: the marker first, the
             // search card's watched tab under it. Only the stack's last tab rounds its corner.
             Column(Modifier.align(Alignment.TopStart)) {
-                val tabShape = RoundedCornerShape(bottomEnd = 6.dp)
+                val tabShape = RoundedCornerShape(bottomEnd = CornerBadge)
                 marker?.let {
                     Text(
                         it.label,
@@ -205,7 +209,7 @@ fun EpisodeCard(
                 val text = "%.1f".format(Locale.ENGLISH, it)
                 Row(
                     Modifier.align(Alignment.BottomEnd)
-                        .clip(RoundedCornerShape(topStart = 8.dp))
+                        .clip(RoundedCornerShape(topStart = CornerPoster))
                         .background(Color.Black.copy(alpha = 0.6f))
                         .padding(horizontal = 7.dp, vertical = 3.dp)
                         .semantics(mergeDescendants = true) { contentDescription = "TMDB rating $text" },

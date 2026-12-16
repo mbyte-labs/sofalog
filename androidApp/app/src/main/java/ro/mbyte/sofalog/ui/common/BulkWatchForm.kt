@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +32,7 @@ import ro.mbyte.sofalog.domain.wallTimeInstant
 import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import ro.mbyte.sofalog.ui.theme.SofalogShapes
 
 private enum class BulkWhen(val label: String) {
     NOW("Now"),
@@ -153,7 +153,7 @@ private fun Choice(label: String, selected: Boolean, enabled: Boolean = true, on
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(SofalogShapes.small)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
             .heightIn(min = 48.dp)
             .alpha(if (enabled) 1f else 0.45f),

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +42,7 @@ import ro.mbyte.sofalog.data.server.ServerLinkService
 import ro.mbyte.sofalog.data.omdb.OmdbException
 import ro.mbyte.sofalog.domain.OmdbFailure
 import ro.mbyte.sofalog.domain.serverOmdbKeyOffered
+import ro.mbyte.sofalog.ui.common.SurfaceCard
 import ro.mbyte.sofalog.ui.common.attempt
 import ro.mbyte.sofalog.ui.common.imdbRepository
 import ro.mbyte.sofalog.ui.common.repository
@@ -161,7 +161,7 @@ fun ImdbRatingsScreen(onMenu: () -> Unit, onAbout: () -> Unit) {
         TextButton(onClick = onAbout) { Text("About OMDb and your data") }
 
         if (serverKeyOffered) {
-            Card(Modifier.fillMaxWidth()) {
+            SurfaceCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Your server has a key", style = MaterialTheme.typography.titleMedium)
                     SettingsNote(
@@ -179,7 +179,7 @@ fun ImdbRatingsScreen(onMenu: () -> Unit, onAbout: () -> Unit) {
         }
 
         savedKey?.let { masked ->
-            Card(Modifier.fillMaxWidth()) {
+            SurfaceCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("A key is saved", style = MaterialTheme.typography.titleMedium)
                     Text(masked, style = MaterialTheme.typography.bodyLarge)
@@ -196,7 +196,7 @@ fun ImdbRatingsScreen(onMenu: () -> Unit, onAbout: () -> Unit) {
             }
         }
 
-        Card(Modifier.fillMaxWidth()) {
+        SurfaceCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("How to get a key", style = MaterialTheme.typography.titleMedium)
                 Step(1, "Open OMDb's key page and choose the FREE plan (1,000 requests a day).")
@@ -210,7 +210,7 @@ fun ImdbRatingsScreen(onMenu: () -> Unit, onAbout: () -> Unit) {
             }
         }
 
-        Card(Modifier.fillMaxWidth()) {
+        SurfaceCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (savedKey == null) "Your OMDb key" else "Replace the key", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(

@@ -85,6 +85,7 @@ import ro.mbyte.sofalog.ui.common.formatMonth
 import ro.mbyte.sofalog.ui.common.repository
 import ro.mbyte.sofalog.ui.details.parts.DetailIcons
 import ro.mbyte.sofalog.ui.details.parts.HeartRed
+import ro.mbyte.sofalog.ui.theme.CornerBadge
 import ro.mbyte.sofalog.ui.theme.NeutralBadge
 import ro.mbyte.sofalog.ui.theme.OnBadge
 import ro.mbyte.sofalog.ui.theme.UserRatingBadge
@@ -410,7 +411,7 @@ private fun HistoryCard(entry: HistoryItem, onClick: () -> Unit, onLongClick: ()
         Box(Modifier.clip(PosterShape)) {
             Poster(entry.posterPath, art, Modifier.fillMaxWidth())
             // An episode wears its show's watchlist and favorite marks.
-            Row(Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(bottomEnd = 6.dp))) {
+            Row(Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(bottomEnd = CornerBadge))) {
                 if (entry.watchlisted) MarkTab(DetailIcons.Bookmark, "On your watchlist", WatchlistItemColor)
                 if (entry.favorited) MarkTab(DetailIcons.Heart, "In your favorites", HeartRed)
             }
@@ -418,7 +419,7 @@ private fun HistoryCard(entry: HistoryItem, onClick: () -> Unit, onLongClick: ()
                 if (entry is HistoryItem.Movie) "Movie" else "Episode",
                 NeutralBadge,
                 OnBadge,
-                RoundedCornerShape(topEnd = 6.dp),
+                RoundedCornerShape(topEnd = CornerBadge),
                 Modifier.align(Alignment.BottomStart),
             )
             entry.userRating?.let {
@@ -426,7 +427,7 @@ private fun HistoryCard(entry: HistoryItem, onClick: () -> Unit, onLongClick: ()
                     it.toString(),
                     UserRatingBadge,
                     OnBadge,
-                    RoundedCornerShape(bottomStart = 6.dp),
+                    RoundedCornerShape(bottomStart = CornerBadge),
                     Modifier.align(Alignment.TopEnd).semantics { contentDescription = "Your rating $it" },
                 )
             }
@@ -435,7 +436,7 @@ private fun HistoryCard(entry: HistoryItem, onClick: () -> Unit, onLongClick: ()
                     "♥ %.1f".format(it),
                     NeutralBadge,
                     OnBadge,
-                    RoundedCornerShape(topStart = 6.dp),
+                    RoundedCornerShape(topStart = CornerBadge),
                     Modifier.align(Alignment.BottomEnd),
                 )
             }

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -45,6 +44,7 @@ import ro.mbyte.sofalog.domain.countryName
 import ro.mbyte.sofalog.domain.resolveZone
 import ro.mbyte.sofalog.domain.zoneLabel
 import ro.mbyte.sofalog.domain.zoneNames
+import ro.mbyte.sofalog.ui.common.SurfaceCard
 import ro.mbyte.sofalog.ui.common.attempt
 import ro.mbyte.sofalog.ui.common.repository
 import ro.mbyte.sofalog.ui.details.DetailScaffold
@@ -87,7 +87,7 @@ fun AccountScreen(onMenu: () -> Unit, onPickZone: () -> Unit, onPickRegion: () -
     val device = remember { ZoneId.systemDefault().id }
 
     SettingsPage("Account", onMenu, message, { vm.message.value = null }) {
-        Card(Modifier.fillMaxWidth()) {
+        SurfaceCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Time zone", style = MaterialTheme.typography.titleMedium)
                 SettingsNote(
@@ -129,7 +129,7 @@ fun AccountScreen(onMenu: () -> Unit, onPickZone: () -> Unit, onPickRegion: () -
                 }
             }
         }
-        Card(Modifier.fillMaxWidth()) {
+        SurfaceCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Where to watch country", style = MaterialTheme.typography.titleMedium)
                 SettingsNote(
@@ -148,7 +148,7 @@ fun AccountScreen(onMenu: () -> Unit, onPickZone: () -> Unit, onPickRegion: () -
                 }
             }
         }
-        Card(Modifier.fillMaxWidth().alpha(0.6f)) {
+        SurfaceCard(Modifier.fillMaxWidth().alpha(0.6f)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Server account", style = MaterialTheme.typography.titleMedium)
                 SettingsNote(

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,6 +39,7 @@ import ro.mbyte.sofalog.data.RestoreState
 import ro.mbyte.sofalog.data.SharedBackup
 import ro.mbyte.sofalog.domain.RESTORE_RUNNING
 import ro.mbyte.sofalog.domain.backupSummaryLine
+import ro.mbyte.sofalog.ui.common.SurfaceCard
 import ro.mbyte.sofalog.ui.common.attempt
 import ro.mbyte.sofalog.ui.common.backupRepository
 import ro.mbyte.sofalog.ui.common.restoreRepository
@@ -123,7 +123,7 @@ fun BackupScreen(onMenu: () -> Unit) {
                 "favorites, dropped shows and your copies. Restore it from Backup & Restore, on this device " +
                 "or another one.",
         )
-        Card(Modifier.fillMaxWidth()) {
+        SurfaceCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("What is not in it", style = MaterialTheme.typography.titleSmall)
                 SettingsNote(

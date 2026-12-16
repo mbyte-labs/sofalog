@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +36,7 @@ import ro.mbyte.sofalog.R
 import ro.mbyte.sofalog.ui.common.ActionCard
 import ro.mbyte.sofalog.ui.common.AppLogo
 import ro.mbyte.sofalog.ui.common.GitHubMark
+import ro.mbyte.sofalog.ui.common.SurfaceCard
 import ro.mbyte.sofalog.ui.details.parts.DetailIcons
 import ro.mbyte.sofalog.ui.details.parts.open
 import ro.mbyte.sofalog.ui.settings.SettingsNote
@@ -82,13 +82,13 @@ fun AboutScreen(onMenu: () -> Unit) {
         }
 
         AboutSection("The story") {
-            Card(Modifier.fillMaxWidth()) {
+            SurfaceCard(Modifier.fillMaxWidth()) {
                 Text(STORY, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
             }
         }
 
         AboutSection("Your data") {
-            Card(Modifier.fillMaxWidth()) {
+            SurfaceCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     DataRow(
                         "On this device",

@@ -61,6 +61,7 @@ import ro.mbyte.sofalog.ui.common.SegmentedChoice
 import ro.mbyte.sofalog.ui.common.formatWatchDay
 import ro.mbyte.sofalog.ui.common.repository
 import ro.mbyte.sofalog.ui.details.parts.DetailIcons
+import ro.mbyte.sofalog.ui.theme.CornerBadge
 import ro.mbyte.sofalog.ui.theme.OnBadge
 import ro.mbyte.sofalog.ui.theme.UserRatingBadge
 import ro.mbyte.sofalog.ui.theme.WatchedItemColor
@@ -207,7 +208,7 @@ private fun ListCard(entry: ListEntry, subLine: String?, onClick: () -> Unit) {
             Poster(entry.posterPath, entry.title, Modifier.fillMaxWidth())
             // The search card's watched tab: same glyph, same colour.
             if (entry.watched) {
-                Box(Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(bottomEnd = 6.dp))) {
+                Box(Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(bottomEnd = CornerBadge))) {
                     MarkTab(DetailIcons.CheckBold, "Watched", WatchedItemColor)
                 }
             }
@@ -216,7 +217,7 @@ private fun ListCard(entry: ListEntry, subLine: String?, onClick: () -> Unit) {
                     it.toString(),
                     UserRatingBadge,
                     OnBadge,
-                    RoundedCornerShape(bottomStart = 6.dp),
+                    RoundedCornerShape(bottomStart = CornerBadge),
                     Modifier.align(Alignment.TopEnd),
                 )
             }
@@ -225,7 +226,7 @@ private fun ListCard(entry: ListEntry, subLine: String?, onClick: () -> Unit) {
                     "♥ %.1f".format(it),
                     Color.Black.copy(alpha = 0.6f),
                     OnBadge,
-                    RoundedCornerShape(topStart = 6.dp),
+                    RoundedCornerShape(topStart = CornerBadge),
                     Modifier.align(Alignment.BottomEnd),
                 )
             }

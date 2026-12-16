@@ -104,6 +104,7 @@ import ro.mbyte.sofalog.ui.details.DetailScaffold
 import ro.mbyte.sofalog.ui.details.parts.SubLabel
 import java.time.LocalDate
 import kotlin.math.roundToInt
+import ro.mbyte.sofalog.ui.theme.FigureLarge
 
 /** What the page shows: nothing yet, the numbers, or that they could not be computed. */
 sealed interface StatsState {
@@ -532,8 +533,7 @@ private fun CrowdCard(crowd: StatsCrowd, wide: Boolean, onOpen: (StatsTitle) -> 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 signedDelta(crowd.delta),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
+                style = FigureLarge,
                 color = deltaColor(deltaSign(crowd.delta)),
             )
             Text(crowdVerdict(crowd.verdict), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

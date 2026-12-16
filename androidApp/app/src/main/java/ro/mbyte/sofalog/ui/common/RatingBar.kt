@@ -25,9 +25,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import ro.mbyte.sofalog.ui.theme.FigureLarge
 
 /**
  * The 1–10 rating picker — the web RatingBar's shape: the value as a number, then ten pill
@@ -47,7 +46,7 @@ fun RatingBar(value: Int?, onChange: (Int?) -> Unit, modifier: Modifier = Modifi
     val change by rememberUpdatedState(onChange)
     Column(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(value?.toString() ?: "–", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = color)
+            Text(value?.toString() ?: "–", style = FigureLarge, color = color)
             Text(
                 " /10",
                 style = MaterialTheme.typography.bodyMedium,

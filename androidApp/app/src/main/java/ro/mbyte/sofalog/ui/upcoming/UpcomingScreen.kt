@@ -72,6 +72,7 @@ import ro.mbyte.sofalog.ui.common.PosterTab
 import ro.mbyte.sofalog.ui.common.SegmentedChoice
 import ro.mbyte.sofalog.ui.common.repository
 import ro.mbyte.sofalog.ui.details.parts.DetailIcons
+import ro.mbyte.sofalog.ui.theme.CornerBadge
 import ro.mbyte.sofalog.ui.theme.FinaleBadge
 import ro.mbyte.sofalog.ui.theme.NeutralBadge
 import ro.mbyte.sofalog.ui.theme.OnBadge
@@ -251,14 +252,14 @@ private fun UpcomingPoster(card: UpcomingCard, onClick: () -> Unit) {
                     card.chip,
                     NeutralBadge,
                     OnBadge,
-                    RoundedCornerShape(topEnd = 6.dp),
+                    RoundedCornerShape(topEnd = CornerBadge),
                     Modifier.weight(1f, fill = false),
                 )
                 PosterBadge(
                     card.dateLabel,
                     if (card.soon) MaterialTheme.colorScheme.primary else NeutralBadge,
-                    if (card.soon) MaterialTheme.colorScheme.onPrimary else OnBadge,
-                    RoundedCornerShape(topStart = 6.dp),
+                    OnBadge,
+                    RoundedCornerShape(topStart = CornerBadge),
                     Modifier,
                 )
             }

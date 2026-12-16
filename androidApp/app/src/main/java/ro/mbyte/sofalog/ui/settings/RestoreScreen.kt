@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -84,6 +83,7 @@ import ro.mbyte.sofalog.ui.common.ActionCard
 import ro.mbyte.sofalog.ui.common.AppLogo
 import ro.mbyte.sofalog.ui.common.ConfirmDialog
 import ro.mbyte.sofalog.ui.common.GitHubMark
+import ro.mbyte.sofalog.ui.common.SurfaceCard
 import ro.mbyte.sofalog.ui.common.formatInstant
 import ro.mbyte.sofalog.ui.common.restoreRepository
 import ro.mbyte.sofalog.ui.common.serverLink
@@ -397,7 +397,7 @@ private fun RestoreFlow(
                     when (s) {
                         is RestoreState.Ready -> {
                             wide {
-                                Card(Modifier.fillMaxWidth()) {
+                                SurfaceCard(Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Fact("File", s.fileName)
                                         if (s.source == RestoreSource.TRAKT) {
@@ -573,7 +573,7 @@ private fun SendToTmdbRow(label: String, checked: Boolean, onChange: (Boolean) -
 @Composable
 private fun RestoreModeCard(overwrite: Boolean, canReplace: Boolean, onServer: Boolean, onChange: (Boolean) -> Unit) {
     val where = if (onServer) "on your server" else "on this device"
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 12.dp).selectableGroup()) {
             Text(
                 "What should happen to the rest of your library?",
@@ -645,7 +645,7 @@ private fun RestoreModeRow(
 /** Where a Trakt export comes from, and that the file is all sofalog reads. */
 @Composable
 private fun TraktStory() {
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -688,7 +688,7 @@ private fun TraktStepsCard(onServer: Boolean, onOpenTrakt: () -> Unit) {
             },
         "Read the report" to "It counts what was added and lists everything that was skipped, with the reason.",
     )
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("How to restore your Trakt account", style = MaterialTheme.typography.titleSmall)
             steps.forEachIndexed { index, (title, text) ->
@@ -713,7 +713,7 @@ private fun TraktStepsCard(onServer: Boolean, onOpenTrakt: () -> Unit) {
 /** What a Trakt export brings and what it cannot, stated before the file is picked. */
 @Composable
 private fun TraktImportedCard() {
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("What gets imported", style = MaterialTheme.typography.titleSmall)
             SettingsNote(
@@ -735,7 +735,7 @@ private fun TraktImportedCard() {
 /** Where the file comes from: the author's first app, and the one that took its place. */
 @Composable
 private fun TicketBoxStory() {
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -761,7 +761,7 @@ private fun TicketBoxStory() {
 /** What an import does to the library, stated before the file is picked. */
 @Composable
 private fun ImportedCard() {
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("What gets imported", style = MaterialTheme.typography.titleSmall)
             SettingsNote(
@@ -777,7 +777,7 @@ private fun ImportedCard() {
 /** What restoring the app's own backup does to the library, stated before the file is picked. */
 @Composable
 private fun BackupImportedCard(onServer: Boolean) {
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("What gets restored", style = MaterialTheme.typography.titleSmall)
             SettingsNote(
@@ -797,7 +797,7 @@ private fun BackupImportedCard(onServer: Boolean) {
  */
 @Composable
 private fun TmdbCard(onAbout: () -> Unit, onServer: Boolean, noun: String = "backup") {
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 // TMDB's official square logo, the form meant for small sizes: never tinted.
@@ -835,7 +835,7 @@ private fun TmdbCard(onAbout: () -> Unit, onServer: Boolean, noun: String = "bac
  */
 @Composable
 private fun OnServerCard(awaitingFirstPull: Boolean) {
-    Card(Modifier.fillMaxWidth()) {
+    SurfaceCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Restored on your server", style = MaterialTheme.typography.titleSmall)
             SettingsNote(
@@ -998,7 +998,7 @@ private fun SkipCard(skip: RestoreSkip, onOpenMovie: (Long) -> Unit, onOpenShow:
         showId != null -> ({ onOpenShow(showId) })
         else -> null
     }
-    Card(Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (open != null) Modifier.clickable(onClick = open) else Modifier)) {
+    SurfaceCard(Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (open != null) Modifier.clickable(onClick = open) else Modifier)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(skipKindLabel(skip.kind), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             Text(skipTarget(skip), style = MaterialTheme.typography.titleSmall)

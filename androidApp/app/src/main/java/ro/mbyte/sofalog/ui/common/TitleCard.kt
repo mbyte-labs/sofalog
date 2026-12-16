@@ -23,6 +23,7 @@ import ro.mbyte.sofalog.data.SearchHit
 import ro.mbyte.sofalog.domain.LibraryMark
 import ro.mbyte.sofalog.ui.details.parts.DetailIcons
 import ro.mbyte.sofalog.ui.details.parts.HeartRed
+import ro.mbyte.sofalog.ui.theme.CornerBadge
 import ro.mbyte.sofalog.ui.theme.NeutralBadge
 import ro.mbyte.sofalog.ui.theme.OnBadge
 import ro.mbyte.sofalog.ui.theme.StartedItemColor
@@ -42,7 +43,7 @@ fun TitleCard(hit: SearchHit, mark: LibraryMark, sub: List<String> = emptyList()
         Box(Modifier.clip(PosterShape)) {
             Poster(hit.posterPath, hit.title, Modifier.fillMaxWidth())
             // One tab per state that holds, in the detail pages' order and colours.
-            Row(Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(bottomEnd = 6.dp))) {
+            Row(Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(bottomEnd = CornerBadge))) {
                 if (mark.watched) {
                     if (mark.finished) {
                         MarkTab(DetailIcons.CheckBold, "Watched", WatchedItemColor)
@@ -60,7 +61,7 @@ fun TitleCard(hit: SearchHit, mark: LibraryMark, sub: List<String> = emptyList()
                 if (movie) "Movie" else "Show",
                 NeutralBadge,
                 OnBadge,
-                RoundedCornerShape(topEnd = 6.dp),
+                RoundedCornerShape(topEnd = CornerBadge),
                 Modifier.align(Alignment.BottomStart),
             )
             mark.userRating?.let {
@@ -68,7 +69,7 @@ fun TitleCard(hit: SearchHit, mark: LibraryMark, sub: List<String> = emptyList()
                     it.toString(),
                     UserRatingBadge,
                     OnBadge,
-                    RoundedCornerShape(bottomStart = 6.dp),
+                    RoundedCornerShape(bottomStart = CornerBadge),
                     Modifier.align(Alignment.TopEnd).semantics { contentDescription = "Your rating $it" },
                 )
             }
@@ -77,7 +78,7 @@ fun TitleCard(hit: SearchHit, mark: LibraryMark, sub: List<String> = emptyList()
                     "♥ %.1f".format(it),
                     NeutralBadge,
                     OnBadge,
-                    RoundedCornerShape(topStart = 6.dp),
+                    RoundedCornerShape(topStart = CornerBadge),
                     Modifier.align(Alignment.BottomEnd),
                 )
             }

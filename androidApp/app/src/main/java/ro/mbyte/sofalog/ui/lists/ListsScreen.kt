@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +46,7 @@ import ro.mbyte.sofalog.domain.ListSummary
 import ro.mbyte.sofalog.ui.common.repository
 import ro.mbyte.sofalog.ui.details.parts.DetailIcons
 import ro.mbyte.sofalog.ui.settings.SettingsPage
+import ro.mbyte.sofalog.ui.theme.SofalogShapes
 
 internal val ListKey.title: String
     get() = when (this) {
@@ -97,8 +97,8 @@ fun ListsScreen(onMenu: () -> Unit, onOpen: (ListKey) -> Unit) {
     }
 }
 
-private val CardShape = RoundedCornerShape(12.dp)
-private val FanPosterShape = RoundedCornerShape(6.dp)
+private val CardShape = SofalogShapes.medium
+private val FanPosterShape = SofalogShapes.extraSmall
 private val CardHeight = 116.dp
 private val FanPosterWidth = 60.dp
 private val FanPosterHeight = 90.dp
