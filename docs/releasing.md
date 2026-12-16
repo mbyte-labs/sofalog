@@ -48,6 +48,11 @@ The site has a second page, `site/privacy/index.html`, published at
 app's Settings → Data Sources page link to. Play Console stores that URL, so the path must never
 move; a change to the text updates the effective date at the top of the page.
 
+The front page is about the Android app; running the server has its own page,
+`site/self-hosting/index.html`, published at <https://sofalog.mbyte.ro/self-hosting/>. The Android
+pictures in `docs/screenshots/` (`android-*.jpg`, `android-tablet-*.jpg`) are web-sized copies of
+the raw Play Store captures in `androidApp/store/screenshots/`.
+
 To preview locally, assemble into any directory and serve it:
 
 ```bash

@@ -3,12 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>sofalog — a self-hosted media tracker and an Android app</title>
+    <title>sofalog — track your shows and movies on Android</title>
     <meta
       name="description"
-      content="sofalog tracks the movies, shows and games you watch and play. Two applications: a self-hosted, multi-user server with a web app, and an Android app that works on its own or linked to your server. Your library is stored where you are — text and artwork."
+      content="sofalog is a free Android app for phones and tablets that tracks the movies and shows you watch. It works on its own: no account, no ads, and your library stays on your device. Optionally, run your own server and get the full web app too."
     />
-    <meta name="theme-color" content="#1f1e1d" />
+    <meta name="theme-color" content="#151413" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="logo.svg" type="image/svg+xml" />
     <link
@@ -18,25 +18,25 @@
       sizes="192x192"
     />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="site.css?v=2" />
+    <link rel="stylesheet" href="site.css?v=3" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="sofalog" />
     <meta
       property="og:title"
-      content="sofalog — a self-hosted media tracker and an Android app"
+      content="sofalog — track your shows and movies on Android"
     />
     <meta
       property="og:description"
-      content="Two applications for tracking what you watch: a self-hosted, multi-user server with a web app, and an Android app that works on its own or linked to your server. Your library stays with you."
+      content="A free Android app that tracks what you watch. No account, no ads, and your library stays on your device. Optionally, run your own server and get the full web app too."
     />
     <meta property="og:url" content="https://sofalog.mbyte.ro/" />
     <meta
       property="og:image"
-      content="https://sofalog.mbyte.ro/screenshots/up-next.jpg"
+      content="https://sofalog.mbyte.ro/screenshots/android-tablet-up-next.jpg"
     />
-    <meta property="og:image:width" content="1440" />
-    <meta property="og:image:height" content="900" />
+    <meta property="og:image:width" content="1600" />
+    <meta property="og:image:height" content="1000" />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
@@ -65,695 +65,650 @@
           d="M13.544 13.056l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54z"
         />
       </symbol>
+      <!-- The Play mark in one colour, for the filled button. -->
+      <symbol id="i-play-mono" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M3.45.195a1.47 1.47 0 0 0-2.225 1.297v21.017a1.47 1.47 0 0 0 2.225 1.297l18.568-10.508a1.49 1.49 0 0 0 0-2.594z"
+        />
+      </symbol>
+      <symbol id="i-download" viewBox="0 0 24 24">
+        <path
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="M12 3v12m0 0l-5-5m5 5l5-5M4 20h16"
+        />
+      </symbol>
     </svg>
+
     <header class="hero">
+      <div class="wrap topbar">
+        <a class="brand" href="./">
+          <img
+            class="brand-mark"
+            src="logo.svg"
+            alt=""
+            width="38"
+            height="38"
+          />
+          <span class="brand-name">sofalog</span>
+        </a>
+        <nav class="topnav" aria-label="Sections">
+          <a class="nav-extra" href="#features">Features</a>
+          <a class="nav-extra" href="#screenshots">Screenshots</a>
+          <a href="self-hosting/">Self-hosting</a>
+          <a href="https://github.com/mbyte-labs/sofalog"
+            ><svg class="link-icon" width="16" height="16" aria-hidden="true">
+              <use href="#i-github" /></svg
+            >GitHub</a
+          >
+        </nav>
+      </div>
+
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <div class="brand">
-            <svg
-              class="brand-mark"
-              viewBox="0 0 512 512"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <defs>
-                <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stop-color="#2563eb" />
-                  <stop offset="1" stop-color="#1e3a8a" />
-                </linearGradient>
-              </defs>
-              <rect width="512" height="512" rx="116" fill="url(#bg)" />
-              <rect
-                x="144"
-                y="212"
-                width="64"
-                height="114"
-                rx="32"
-                fill="#fbbf24"
-              />
-              <rect
-                x="224"
-                y="164"
-                width="64"
-                height="162"
-                rx="32"
-                fill="#fbbf24"
-              />
-              <rect
-                x="304"
-                y="118"
-                width="64"
-                height="208"
-                rx="32"
-                fill="#fbbf24"
-              />
-              <rect
-                x="80"
-                y="212"
-                width="48"
-                height="150"
-                rx="24"
-                fill="#f97316"
-              />
-              <rect
-                x="384"
-                y="212"
-                width="48"
-                height="150"
-                rx="24"
-                fill="#f97316"
-              />
-              <rect
-                x="72"
-                y="302"
-                width="368"
-                height="60"
-                rx="30"
-                fill="#f97316"
-              />
-              <rect
-                x="108"
-                y="362"
-                width="34"
-                height="28"
-                rx="12"
-                fill="#f97316"
-              />
-              <rect
-                x="370"
-                y="362"
-                width="34"
-                height="28"
-                rx="12"
-                fill="#f97316"
-              />
-            </svg>
-            <span class="brand-name">sofalog</span>
-          </div>
-          <p class="pill">
-            <span class="pill-dot" aria-hidden="true"></span>Work in progress ·
-            movies &amp; TV usable today · games next
-          </p>
-          <h1>Your watch history, on your own server or your own phone.</h1>
+          <p class="kicker">An Android app · phones and tablets</p>
+          <h1>
+            Track what you watch.
+            <span class="hl">Private, on your phone.</span>
+          </h1>
           <p class="lede">
-            sofalog tracks the movies, shows and games you watch and play, and
-            it comes as two applications: a self-hosted, multi-user server with
-            a web app, and an Android app that works on its own or linked to
-            that server. Metadata comes from TMDB (and Steam for games), but
-            your library — the text
-            <em>and</em> the artwork — is stored where you are, so it keeps
-            working even when the provider doesn't.
+            sofalog keeps track of the movies and shows you watch, what comes
+            next and where to watch it. It works
+            <strong>on its own</strong>: there is no account to create and no
+            server to run, and your library stays on your device.
           </p>
           <div class="actions">
-            <a class="btn btn-primary" href="#run">Run the server</a>
-            <a class="btn btn-ghost" href="#apps">Get the Android app</a>
+            <a
+              class="btn btn-primary"
+              href="https://play.google.com/store/apps/details?id=ro.sofalog"
+              ><svg class="link-icon" width="16" height="16" aria-hidden="true">
+                <use href="#i-play-mono" /></svg
+              >Get it on Google Play</a
+            >
             <a
               class="btn btn-ghost"
-              href="https://github.com/mbyte-labs/sofalog"
+              href="https://github.com/mbyte-labs/sofalog/releases"
               ><svg class="link-icon" width="16" height="16" aria-hidden="true">
-                <use href="#i-github" /></svg
-              >View on GitHub</a
+                <use href="#i-download" /></svg
+              >Download the APK</a
             >
           </div>
+          <ul class="chips" aria-label="In short">
+            <li>Free</li>
+            <li>No ads</li>
+            <li>No account</li>
+            <li>Open source</li>
+          </ul>
+          <p class="hero-aside">
+            Want it in a browser too?
+            <a href="#server">Optionally, run your own server</a> and get the
+            full web app.
+          </p>
         </div>
-        <a class="hero-shot" href="screenshots/up-next.jpg">
-          <img
-            src="screenshots/up-next.jpg"
-            width="1440"
-            height="900"
-            alt="sofalog's Up Next page: a grid of show posters, each with the next unwatched episode named beneath it."
-            fetchpriority="high"
-            decoding="async"
-          />
-        </a>
+
+        <div class="hero-devices">
+          <div
+            class="devices"
+            role="img"
+            aria-label="sofalog on three screens: the optional web app on a desktop monitor at the back, and the Android app on a tablet and a phone in front, each showing Up Next as a grid of show posters."
+          >
+            <div class="dev dev-desktop">
+              <div class="dev-screen">
+                <img
+                  src="screenshots/up-next.jpg"
+                  width="1440"
+                  height="900"
+                  alt=""
+                  decoding="async"
+                />
+              </div>
+              <div class="dev-stand"></div>
+            </div>
+            <div class="dev dev-tablet">
+              <img
+                src="screenshots/android-tablet-up-next.jpg"
+                width="1600"
+                height="1000"
+                alt=""
+                decoding="async"
+              />
+            </div>
+            <div class="dev dev-phone">
+              <img
+                src="screenshots/android-up-next.jpg"
+                width="780"
+                height="1740"
+                alt=""
+                fetchpriority="high"
+                decoding="async"
+              />
+            </div>
+          </div>
+          <p class="devices-caption">
+            The Android app on a phone and a tablet, and the optional web app
+            behind them.
+          </p>
+        </div>
       </div>
     </header>
 
     <main>
-      <section class="band" id="apps" aria-labelledby="apps-h">
+      <section class="band promises" id="free" aria-labelledby="free-h">
         <div class="wrap">
-          <p class="kicker">Two applications</p>
-          <h2 id="apps-h">Run one, or both — apart or linked</h2>
-          <div class="cards two">
-            <article class="card">
-              <h3>The self-hosted server</h3>
-              <p>
-                For a household. One Go binary with an embedded web app and a
-                SQLite database, run behind your own reverse proxy. Every person
-                gets an account with their own history, ratings and lists, and
-                the web app installs to any phone or desktop as a PWA. Movies
-                and TV today, games next.
-              </p>
-              <p class="card-links">
-                <a href="#run">Run it with Docker Compose</a>
-              </p>
-            </article>
-            <article class="card">
-              <h3>The Android app</h3>
-              <p>
-                For one person and one phone, with no server needed. The library
-                lives in the app's own database, the app talks to TMDB itself,
-                and a backup file you write when you like is the safety net. If
-                you do run a server, the app can link to it and keep the two in
-                step. Movies and TV only.
-              </p>
-              <p class="card-links">
-                <a
-                  href="https://play.google.com/store/apps/details?id=ro.sofalog"
-                  ><svg
-                    class="link-icon"
-                    width="16"
-                    height="16"
-                    aria-hidden="true"
-                  >
-                    <use href="#i-play" /></svg
-                  >Google Play</a
-                >
-                <a href="https://github.com/mbyte-labs/sofalog/releases"
-                  ><svg
-                    class="link-icon"
-                    width="16"
-                    height="16"
-                    aria-hidden="true"
-                  >
-                    <use href="#i-github" /></svg
-                  >APK on GitHub</a
-                >
-              </p>
-            </article>
-          </div>
-          <p class="apps-note">
-            <strong>Separate by default, linked if you choose.</strong> Each
-            application is complete without the other, so deploy what fits: the
-            server for everyone at home, the app for yourself, or both. With
-            both, pair the app to your account from <em>Settings → Server</em>:
-            you approve it in the browser, and from then on what you mark on the
-            phone is sent to the server and the server's library is what the
-            phone shows. The app still reads its own database, so it keeps
-            working when the server is out of reach and sends what it queued
-            once it is back. Unlink at any time and the app carries on alone.
+          <p class="kicker">Free and private</p>
+          <h2 id="free-h">Install it and start tracking</h2>
+          <p class="section-note">
+            sofalog is a personal project, not a service. Nothing is sold in it
+            and nothing about you is collected by it.
           </p>
-        </div>
-      </section>
-
-      <section class="band" id="local-first" aria-labelledby="local-first-h">
-        <div class="wrap">
-          <p class="kicker">Local-first</p>
-          <h2 id="local-first-h">
-            The library is yours, not a cache of someone else's
-          </h2>
-          <div class="cards three">
+          <div class="cards four">
             <article class="card">
-              <h3>Everything is stored locally</h3>
+              <div class="card-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M5.7 5.7l12.6 12.6" />
+                </svg>
+              </div>
+              <h3>Free, with no ads</h3>
               <p>
-                Every tracked title keeps its full metadata snapshot —
-                description, runtime, air dates, genres, cast — and its artwork
-                at two sizes, in your database and on your disk. Back up one
-                directory and you have backed up the app.
+                Every feature is included. There are no ads, no subscription and
+                nothing to unlock.
               </p>
             </article>
             <article class="card">
-              <h3>Works when the provider doesn't</h3>
+              <div class="card-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 20c0-3.6 3.6-6 8-6s8 2.4 8 6" />
+                </svg>
+              </div>
+              <h3>No account needed</h3>
               <p>
-                No page calls TMDB to render. The provider is asked something
-                only when you search, track a title, or a scheduled refresh runs
-                — and a stale snapshot is served rather than an error.
+                There is no sign-up and no login. The app carries no analytics
+                and no trackers.
               </p>
             </article>
             <article class="card">
-              <h3>Private by default</h3>
+              <div class="card-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <rect x="7" y="2.5" width="10" height="19" rx="2.2" />
+                  <path d="M11 18h2" />
+                </svg>
+              </div>
+              <h3>Your library, on your device</h3>
               <p>
-                Every account has its own history, ratings and lists. Nothing is
-                shared unless a user opts in; the one exception is matching
-                watchlists, which shows only the overlap with your own.
+                What you track is stored on your phone. Write it to a backup
+                file whenever you like and restore it on another device.
+              </p>
+            </article>
+            <article class="card">
+              <div class="card-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M8 7l-5 5 5 5M16 7l5 5-5 5" />
+                </svg>
+              </div>
+              <h3>Open source</h3>
+              <p>
+                The whole app is on GitHub. It ships without Google services, so
+                the APK also runs on phones that do not have them.
               </p>
             </article>
           </div>
         </div>
       </section>
 
-      <section class="features" id="features" aria-labelledby="features-h">
+      <section class="band alt" id="features" aria-labelledby="features-h">
         <div class="wrap">
           <p class="kicker">Features</p>
           <h2 id="features-h">What it does</h2>
           <p class="section-note">
-            The screenshots below are the server's web app. The Android app
-            covers the same movie and TV features, laid out for a phone or a
-            tablet.
+            Everything you need to follow your shows and remember the movies you
+            have seen.
           </p>
-        </div>
-
-        <div class="wrap feature">
-          <div class="feature-copy">
-            <h3>Up Next</h3>
-            <p>
-              Every show you have started, with the next unwatched episode one
-              tap away. Season premieres are flagged, a next episode that has
-              not aired yet wears an <em>Upcoming</em> badge, and tapping a card
-              logs the watch — the date and an optional rating in one go —
-              without leaving the page.
-            </p>
+          <div class="cards four">
+            <article class="card">
+              <h3>Up Next</h3>
+              <p>
+                The next unwatched episode of every show you have started, with
+                season premieres and finales flagged. One tap logs the watch.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Upcoming</h3>
+              <p>
+                A calendar of the episodes and movies you are waiting for, with
+                every date in your own time zone.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Watch history</h3>
+              <p>
+                Every watch is a dated entry: now, the release date or a date
+                you pick. Rewatches count, and each one can carry a rating from
+                1 to 10.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Lists</h3>
+              <p>
+                A watchlist for what you want to see, favorites for what you
+                love and a dropped list for the shows you gave up on.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Discover</h3>
+              <p>
+                Trending and popular titles with filters, a
+                <em>For you</em> tab built from your own library, and search
+                across the whole TMDB catalogue.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Details</h3>
+              <p>
+                Overview, cast, similar titles and where to stream in your
+                country. TMDB's score sits beside yours, and IMDb's too with
+                your own free OMDb key.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Stats</h3>
+              <p>
+                Hours watched, plays, movies versus TV, your most-watched show
+                and a histogram of your ratings, for a year or for all time.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Bring your history</h3>
+              <p>
+                Restore a Ticket Box export or the archive from Trakt's own data
+                export. Optionally mirror ratings, watchlist and favorites to
+                your TMDB account.
+              </p>
+            </article>
           </div>
-          <a class="shot" href="screenshots/up-next.jpg">
-            <img
-              src="screenshots/up-next.jpg"
-              width="1440"
-              height="900"
-              loading="lazy"
-              decoding="async"
-              alt="Up Next: posters for Futurama, Grey's Anatomy, Big Mouth and others, each labelled with the next episode to watch."
-            />
-          </a>
         </div>
+      </section>
 
-        <div class="wrap feature">
-          <div class="feature-copy">
-            <h3>Upcoming</h3>
-            <p>
-              A calendar of the episodes and movies you are waiting for: every
-              unwatched, dated episode of a show you follow or have on your
-              watchlist, plus watchlisted movies by release date. Today counts,
-              and the day is yours — every date is computed in your time zone.
-            </p>
+      <section class="band" id="screenshots" aria-labelledby="screenshots-h">
+        <div class="wrap tabs">
+          <p class="kicker">Screenshots</p>
+          <h2 id="screenshots-h">See it on your screen</h2>
+
+          <input type="radio" name="shots" id="shots-phone" checked />
+          <input type="radio" name="shots" id="shots-tablet" />
+          <input type="radio" name="shots" id="shots-web" />
+          <div class="tab-bar">
+            <label for="shots-phone">Phone</label>
+            <label for="shots-tablet">Tablet</label>
+            <label for="shots-web">Web app</label>
           </div>
-          <a class="shot" href="screenshots/upcoming.jpg">
-            <img
-              src="screenshots/upcoming.jpg"
-              width="1440"
-              height="900"
-              loading="lazy"
-              decoding="async"
-              alt="Upcoming: a grid of episode cards in date order, each poster wearing its air date in the corner."
-            />
-          </a>
+
+          <div class="tab-panel panel-phone">
+            <p>The Android app on a phone.</p>
+            <ul class="shots shots-phone">
+              <li>
+                <figure>
+                  <a href="screenshots/android-up-next.jpg"
+                    ><img
+                      src="screenshots/android-up-next.jpg"
+                      width="780"
+                      height="1740"
+                      loading="lazy"
+                      decoding="async"
+                      alt="Up Next on a phone: two columns of show posters, each labelled with the next episode to watch."
+                  /></a>
+                  <figcaption>Up Next</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <a href="screenshots/android-show-details.jpg"
+                    ><img
+                      src="screenshots/android-show-details.jpg"
+                      width="780"
+                      height="1740"
+                      loading="lazy"
+                      decoding="async"
+                      alt="The show page for Severance: backdrop, poster, genres, overview and the TMDB, IMDb and your own rating side by side."
+                  /></a>
+                  <figcaption>Show details</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <a href="screenshots/android-movie-details.jpg"
+                    ><img
+                      src="screenshots/android-movie-details.jpg"
+                      width="780"
+                      height="1740"
+                      loading="lazy"
+                      decoding="async"
+                      alt="The movie page for Inception: marked watched and favorite, with its ratings, budget, revenue and links."
+                  /></a>
+                  <figcaption>Movie details</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <a href="screenshots/android-lists.jpg"
+                    ><img
+                      src="screenshots/android-lists.jpg"
+                      width="780"
+                      height="1740"
+                      loading="lazy"
+                      decoding="async"
+                      alt="Lists: Watchlist, Favorites and Dropped shows, each with a fan of posters and a count of movies and shows."
+                  /></a>
+                  <figcaption>Lists</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <a href="screenshots/android-discover.jpg"
+                    ><img
+                      src="screenshots/android-discover.jpg"
+                      width="780"
+                      height="1740"
+                      loading="lazy"
+                      decoding="async"
+                      alt="Discover on its Trending tab, beside Popular and For you: movie and show posters with their TMDB scores."
+                  /></a>
+                  <figcaption>Discover</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <a href="screenshots/android-stats.jpg"
+                    ><img
+                      src="screenshots/android-stats.jpg"
+                      width="780"
+                      height="1740"
+                      loading="lazy"
+                      decoding="async"
+                      alt="Stats for 2026: 305 hours watched, 412 plays, 89 percent TV, and Succession as the most-watched show."
+                  /></a>
+                  <figcaption>Stats</figcaption>
+                </figure>
+              </li>
+            </ul>
+          </div>
+
+          <div class="tab-panel panel-tablet">
+            <p>
+              The same app on an Android tablet: wider grids, and detail pages
+              that use the width.
+            </p>
+            <ul class="shots shots-wide shots-tablet">
+              <li>
+                <figure>
+                  <a href="screenshots/android-tablet-up-next.jpg"
+                    ><img
+                      src="screenshots/android-tablet-up-next.jpg"
+                      width="1600"
+                      height="1000"
+                      loading="lazy"
+                      decoding="async"
+                      alt="Up Next on a tablet: seven columns of show posters, each labelled with the next episode to watch."
+                  /></a>
+                  <figcaption>Up Next</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <a href="screenshots/android-tablet-show-details.jpg"
+                    ><img
+                      src="screenshots/android-tablet-show-details.jpg"
+                      width="1600"
+                      height="1000"
+                      loading="lazy"
+                      decoding="async"
+                      alt="The show page for Severance on a tablet: a wide backdrop, the poster and overview, with ratings and your average side by side."
+                  /></a>
+                  <figcaption>Show details</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <a href="screenshots/android-tablet-movie-details.jpg"
+                    ><img
+                      src="screenshots/android-tablet-movie-details.jpg"
+                      width="1600"
+                      height="1000"
+                      loading="lazy"
+                      decoding="async"
+                      alt="The movie page for Inception on a tablet."
+                  /></a>
+                  <figcaption>Movie details</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <a href="screenshots/android-tablet-watchlist.jpg"
+                    ><img
+                      src="screenshots/android-tablet-watchlist.jpg"
+                      width="1600"
+                      height="1000"
+                      loading="lazy"
+                      decoding="async"
+                      alt="The watchlist on a tablet: a wide grid of movie and show posters."
+                  /></a>
+                  <figcaption>Watchlist</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <a href="screenshots/android-tablet-discover.jpg"
+                    ><img
+                      src="screenshots/android-tablet-discover.jpg"
+                      width="1600"
+                      height="1000"
+                      loading="lazy"
+                      decoding="async"
+                      alt="Discover on a tablet: a wide grid of trending movie and show posters."
+                  /></a>
+                  <figcaption>Discover</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <a href="screenshots/android-tablet-stats.jpg"
+                    ><img
+                      src="screenshots/android-tablet-stats.jpg"
+                      width="1600"
+                      height="1000"
+                      loading="lazy"
+                      decoding="async"
+                      alt="Stats on a tablet: the year's four totals in one row above the most-watched show."
+                  /></a>
+                  <figcaption>Stats</figcaption>
+                </figure>
+              </li>
+            </ul>
+          </div>
+
+          <div class="tab-panel panel-web">
+            <p>
+              The web app of the optional server, in any browser.
+              <a href="self-hosting/">How to run it</a>
+            </p>
+            <ul class="shots shots-wide shots-web">
+              <li>
+                <figure>
+                  <a href="screenshots/up-next.jpg"
+                    ><img
+                      src="screenshots/up-next.jpg"
+                      width="1440"
+                      height="900"
+                      loading="lazy"
+                      decoding="async"
+                      alt="Up Next in the web app: a grid of show posters, each labelled with the next episode to watch."
+                  /></a>
+                  <figcaption>Up Next</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <a href="screenshots/upcoming.jpg"
+                    ><img
+                      src="screenshots/upcoming.jpg"
+                      width="1440"
+                      height="900"
+                      loading="lazy"
+                      decoding="async"
+                      alt="Upcoming in the web app: episode cards in date order, each poster wearing its air date."
+                  /></a>
+                  <figcaption>Upcoming</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <a href="screenshots/show-details.jpg"
+                    ><img
+                      src="screenshots/show-details.jpg"
+                      width="1440"
+                      height="1650"
+                      loading="lazy"
+                      decoding="async"
+                      alt="Show details for Breaking Bad in the web app: ratings, copies, streaming services, a progress bar and the watch history."
+                  /></a>
+                  <figcaption>Show details</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <a href="screenshots/lists.jpg"
+                    ><img
+                      src="screenshots/lists.jpg"
+                      width="1440"
+                      height="900"
+                      loading="lazy"
+                      decoding="async"
+                      alt="Lists in the web app: banner cards for Watchlist, Favorites and Dropped shows."
+                  /></a>
+                  <figcaption>Lists</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <a href="screenshots/trending.jpg"
+                    ><img
+                      src="screenshots/trending.jpg"
+                      width="1440"
+                      height="900"
+                      loading="lazy"
+                      decoding="async"
+                      alt="Discover in the web app, on its Trending tab: today's movie and show posters."
+                  /></a>
+                  <figcaption>Discover</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <a href="screenshots/stats.jpg"
+                    ><img
+                      src="screenshots/stats.jpg"
+                      width="1440"
+                      height="1100"
+                      loading="lazy"
+                      decoding="async"
+                      alt="Stats in the web app: hours watched, plays, the most-watched show and a ratings histogram."
+                  /></a>
+                  <figcaption>Stats</figcaption>
+                </figure>
+              </li>
+            </ul>
+          </div>
         </div>
+      </section>
 
-        <div class="wrap feature">
-          <div class="feature-copy">
-            <h3>Show pages that track, not just describe</h3>
+      <section class="band alt" id="server" aria-labelledby="server-h">
+        <div class="wrap server-grid">
+          <div>
+            <p class="kicker">Optional</p>
+            <h2 id="server-h">Run your own server, get the full web app</h2>
             <p>
-              Progress against aired episodes. A dated history where rewatches
-              and backdated watches are first-class and a mis-tap can be
-              removed. Your rating next to TMDB's, and the average of your
-              episode ratings per season and per show. Where it streams in your
-              country, which formats you own it on, and a
-              <em>Drop show</em> button for the ones you gave up on.
+              The app never needs one. But if you like to host your own things,
+              the sofalog server puts the same library in a browser, for
+              everyone at home.
             </p>
+            <ul class="ticks">
+              <li>
+                <strong>A full web app</strong> on a desktop, a laptop or any
+                phone, at your own address.
+              </li>
+              <li>
+                <strong>An account for each person</strong>, with their own
+                history, ratings and lists.
+              </li>
+              <li>
+                <strong>Link the Android app</strong> from
+                <em>Settings → Server</em>: what you mark on the phone reaches
+                the server, and the phone keeps working offline.
+              </li>
+              <li>
+                <strong>One Docker container</strong> with a SQLite database.
+                Back up one directory and you have backed up everything.
+              </li>
+            </ul>
+            <div class="actions">
+              <a class="btn btn-primary" href="self-hosting/"
+                >Self-hosting guide</a
+              >
+              <a
+                class="btn btn-ghost"
+                href="https://github.com/mbyte-labs/sofalog"
+                ><svg
+                  class="link-icon"
+                  width="16"
+                  height="16"
+                  aria-hidden="true"
+                >
+                  <use href="#i-github" /></svg
+                >View on GitHub</a
+              >
+            </div>
           </div>
-          <a class="shot" href="screenshots/show-details.jpg">
-            <img
-              src="screenshots/show-details.jpg"
-              width="1440"
-              height="1650"
-              loading="lazy"
-              decoding="async"
-              alt="Show details for Rick and Morty: ratings, your copies, streaming services, a progress bar reading Watching 41 of 91 aired episodes, a history timeline and the cast."
-            />
-          </a>
-        </div>
-
-        <div class="wrap feature">
-          <div class="feature-copy">
-            <h3>The same for a movie</h3>
-            <p>
-              TMDB's score beside yours, where it streams or rents, the copies
-              you hold, every viewing as its own dated entry — so a rewatch is
-              <em>Log another watch</em>, not a toggle — the cast with a page
-              per person, and a rail of similar titles.
-            </p>
-          </div>
-          <a class="shot" href="screenshots/movie-details.jpg">
-            <img
-              src="screenshots/movie-details.jpg"
-              width="1440"
-              height="1500"
-              loading="lazy"
-              decoding="async"
-              alt="Movie details for Harry Potter and the Philosopher's Stone: your rating of 6 out of 10, streaming on two services, one watch in 2018, a Log another watch button and the cast."
-            />
-          </a>
-        </div>
-
-        <div class="wrap feature">
-          <div class="feature-copy">
-            <h3>Lists</h3>
-            <p>
-              A watchlist, favorites and dropped shows — three lists, each a
-              separate axis from watch status. A film can be watchlisted and
-              half-watched at once; a favorite is never a status. Movies and
-              shows sit interleaved, sorted and filtered in one place.
-            </p>
-          </div>
-          <a class="shot" href="screenshots/lists.jpg">
-            <img
-              src="screenshots/lists.jpg"
-              width="1440"
-              height="900"
-              loading="lazy"
-              decoding="async"
-              alt="Lists: three banner cards — Watchlist with 94 titles, Favorites with 93, Dropped with 9 — each backed by a collage of backdrops."
-            />
-          </a>
-        </div>
-
-        <div class="wrap feature">
-          <div class="feature-copy">
-            <h3>Stats</h3>
-            <p>
-              Hours and plays, your TV-versus-movies split, the most-watched
-              show, a histogram of your ratings, genres, streaks and the titles
-              still waiting for a rating — for a year or for all time. Your own
-              numbers only; nothing is compared across accounts.
-            </p>
-          </div>
-          <a class="shot" href="screenshots/stats.jpg">
-            <img
-              src="screenshots/stats.jpg"
-              width="1440"
-              height="1100"
-              loading="lazy"
-              decoding="async"
-              alt="Stats for 2026: 189 hours watched, 249 plays, 90 percent TV, Outlander as most-watched show and a ratings histogram."
-            />
-          </a>
-        </div>
-
-        <div class="wrap feature">
-          <div class="feature-copy">
-            <h3>Trending and Discover</h3>
-            <p>
-              TMDB's trending lists for today or this week, and a Discover page
-              you can filter by genre, rating, vote count, year, language and
-              streaming service — with the titles already in your library
-              marked, so you can see what you have not seen.
-            </p>
-          </div>
-          <a class="shot" href="screenshots/trending.jpg">
+          <a class="server-shot" href="screenshots/trending.jpg">
             <img
               src="screenshots/trending.jpg"
               width="1440"
               height="900"
               loading="lazy"
               decoding="async"
-              alt="Trending today: ranked movie and show posters, the first one carrying an In library badge."
-            />
-          </a>
-        </div>
-
-        <div class="wrap feature feature-phone">
-          <div class="feature-copy">
-            <h3>In your pocket</h3>
-            <p>
-              The server's web app is a progressive web app. It installs to a
-              phone's home screen from your own address, lays out for every
-              width from a phone to a wide desktop, and keeps the one tracking
-              button sized for a thumb.
-            </p>
-          </div>
-          <a class="shot shot-phone" href="screenshots/mobile-up-next.jpg">
-            <img
-              src="screenshots/mobile-up-next.jpg"
-              width="780"
-              height="1688"
-              loading="lazy"
-              decoding="async"
-              alt="Up Next on a phone: two columns of posters under a hamburger menu and a Filters button."
-            />
-          </a>
-        </div>
-
-        <div class="wrap feature feature-phone">
-          <div class="feature-copy">
-            <h3>Or a native Android app</h3>
-            <p>
-              The same tracking with or without a server: Up Next, Upcoming,
-              lists, stats, Discover and the detail pages, all read from a
-              database on the phone. It can restore a Ticket Box export, mirror
-              ratings, watchlist and favorites to your TMDB account, and write
-              its whole library to a backup file. Linked to your server, it
-              becomes that account's client and stays usable offline.
-            </p>
-          </div>
-          <a class="shot shot-phone" href="screenshots/android-up-next.jpg">
-            <img
-              src="screenshots/android-up-next.jpg"
-              width="780"
-              height="1740"
-              loading="lazy"
-              decoding="async"
-              alt="Up Next in the Android app: two columns of show posters, each labelled with the next episode to watch."
-            />
-          </a>
-        </div>
-
-        <div class="wrap feature">
-          <div class="feature-copy">
-            <h3>And on a tablet</h3>
-            <p>
-              The Android app lays out for a tablet too: the same library in
-              wider grids, and detail pages that put ratings and details side by
-              side instead of in one long column.
-            </p>
-          </div>
-          <a class="shot" href="screenshots/android-tablet-up-next.jpg">
-            <img
-              src="screenshots/android-tablet-up-next.jpg"
-              width="1600"
-              height="1000"
-              loading="lazy"
-              decoding="async"
-              alt="Up Next in the Android app on a tablet: seven columns of show posters, each labelled with the next episode to watch."
+              alt="The web app's Discover page in a browser: today's trending movie and show posters, the ones already on your watchlist marked."
             />
           </a>
         </div>
       </section>
 
-      <section class="band" id="more" aria-labelledby="more-h">
-        <div class="wrap">
-          <p class="kicker">Also in the box</p>
-          <h2 id="more-h">The rest of it</h2>
-          <p class="section-note">
-            What else the server does. Jellyfin, sign-in, scheduled refresh,
-            devices and the single binary are the server's alone; the others are
-            in the Android app too.
-          </p>
-          <div class="cards four">
-            <article class="card">
-              <h3>TMDB account sync</h3>
-              <p>
-                Ratings, watchlist and favorites pushed to your own TMDB
-                account, one-way, from a queue that never holds up a request. On
-                setup you can pull the account's lists in once.
-              </p>
-            </article>
-            <article class="card">
-              <h3>Jellyfin</h3>
-              <p>
-                Point it at the household's Jellyfin server and the Jellyfin
-                copy tile mirrors what the server actually holds — amber when a
-                season is there but incomplete.
-              </p>
-            </article>
-            <article class="card">
-              <h3>Ticket Box restore</h3>
-              <p>
-                Import a Ticket Box export so an existing Trakt-based history,
-                with its ratings, watchlist and favorites, comes along.
-                Re-running the same file converges.
-              </p>
-            </article>
-            <article class="card">
-              <h3>Sign-in your way</h3>
-              <p>
-                Email and password, or OpenID Connect against the provider you
-                already run. Each user picks their own time zone.
-              </p>
-            </article>
-            <article class="card">
-              <h3>Scheduled refresh</h3>
-              <p>
-                Followed and watchlisted titles refresh weekly, finished ones
-                quarterly, and an hourly sweep flips a finished show back to
-                <em>watching</em> once a new episode has aired.
-              </p>
-            </article>
-            <article class="card">
-              <h3>People and similar titles</h3>
-              <p>
-                Every cast photo opens a person page with their filmography
-                marked against your library, and each movie and show carries a
-                rail of similar titles.
-              </p>
-            </article>
-            <article class="card">
-              <h3>IMDb scores</h3>
-              <p>
-                With a free OMDb key, movie, show and episode pages show IMDb's
-                score and vote count beside TMDB's — fetched only when a page is
-                opened, never in a list.
-              </p>
-            </article>
-            <article class="card">
-              <h3>One backup file</h3>
-              <p>
-                Download your history, ratings, lists and copies as a single
-                file. It is the same file the Android app writes, and either one
-                restores on the other.
-              </p>
-            </article>
-            <article class="card">
-              <h3>Devices</h3>
-              <p>
-                The Android app pairs with your account through the browser, or
-                with an access code typed by hand. Every paired device is listed
-                under Settings and can be revoked.
-              </p>
-            </article>
-            <article class="card">
-              <h3>Owned copies</h3>
-              <p>
-                Record which formats you hold a movie or a season on — DVD,
-                Blu-ray, 4K, other physical or digital — as a shelf label beside
-                the streaming list, never a status.
-              </p>
-            </article>
-            <article class="card">
-              <h3>One binary</h3>
-              <p>
-                Go backend, embedded Svelte app, SQLite. Plain HTTP behind the
-                reverse proxy you already have; the published image runs on
-                amd64 and arm64.
-              </p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section class="run" id="run" aria-labelledby="run-h">
+      <section class="get" id="get" aria-labelledby="get-h">
         <div class="wrap narrow">
-          <p class="kicker">Run the server</p>
-          <h2 id="run-h">One compose file</h2>
+          <h2 id="get-h">Get sofalog</h2>
           <p>
-            You need Docker with the Compose plugin and a free
-            <a href="https://www.themoviedb.org/settings/api">TMDB API key</a>.
-            Without a key the app runs, but you cannot add titles. In an empty
-            directory, save this as <code>compose.yaml</code>:
+            For Android 12 and up, on phones and tablets. Free on Google Play,
+            or as a signed APK from GitHub.
           </p>
-          <pre><code>services:
-  sofalog:
-    image: ghcr.io/mbyte-labs/sofalog:latest
-    restart: unless-stopped
-    user: '10001:10001'
-    environment:
-      # The address people will reach the app at.
-      BASE_URL: https://media.example.com
-      # Set ONE of the two TMDB keys.
-      TMDB_API_KEY_V3: your-tmdb-key
-      TMDB_WATCH_REGION: RO
-      DEFAULT_TIMEZONE: UTC
-    volumes:
-      - ./data:/data
-    ports:
-      - '9871:8080'</code></pre>
-          <p>
-            Set <code>BASE_URL</code> and <strong>one</strong> of
-            <code>TMDB_API_KEY_V3</code> / <code>TMDB_API_KEY_V4</code>, then
-            create the data directory, owned by the user the container runs as,
-            and start it:
-          </p>
-          <pre><code>mkdir -p data &amp;&amp; sudo chown 10001:10001 data
-docker compose up -d</code></pre>
-          <p>
-            Browse to <code>http://localhost:9871</code>. The first visit is the
-            setup page, which creates the admin account; everyone else is added
-            under <em>Settings → Users</em>. Everything the app stores lands in
-            <code>./data</code> next to the compose file — back that directory
-            up and you have backed up the app. Upgrading is
-            <code>docker compose pull &amp;&amp; docker compose up -d</code>.
-            The repository's
+          <div class="actions">
             <a
-              href="https://github.com/mbyte-labs/sofalog/blob/main/docker-compose.yml"
-              >docker-compose.yml</a
+              class="btn btn-primary"
+              href="https://play.google.com/store/apps/details?id=ro.sofalog"
+              ><svg class="link-icon" width="16" height="16" aria-hidden="true">
+                <use href="#i-play-mono" /></svg
+              >Get it on Google Play</a
             >
-            lists every variable with a comment, if you would rather start from
-            that.
-          </p>
-
-          <h3>The variables most installs set</h3>
-          <table>
-            <thead>
-              <tr>
-                <th>Variable</th>
-                <th>What it does</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><code>BASE_URL</code></td>
-                <td>
-                  <strong>Required.</strong> The absolute URL users open, e.g.
-                  <code>https://media.example.com</code>.
-                </td>
-              </tr>
-              <tr>
-                <td><code>TMDB_API_KEY_V3</code> / <code>_V4</code></td>
-                <td>TMDB credential — set one.</td>
-              </tr>
-              <tr>
-                <td><code>TMDB_WATCH_REGION</code></td>
-                <td>
-                  Country for "where to watch" listings (<code>RO</code> by
-                  default).
-                </td>
-              </tr>
-              <tr>
-                <td><code>DEFAULT_TIMEZONE</code></td>
-                <td>
-                  Zone for users who have not picked one (<code>UTC</code> by
-                  default).
-                </td>
-              </tr>
-              <tr>
-                <td><code>TRUSTED_PROXIES</code></td>
-                <td>
-                  Your reverse proxy's address, so the real client IP is seen.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <p>
-            Every variable — refresh intervals, the Jellyfin scan, OpenID
-            Connect, how <code>.env</code> is read — is in the
             <a
-              href="https://github.com/mbyte-labs/sofalog/blob/main/docs/configuration.md"
-              >configuration reference</a
-            >. Put a TLS-terminating reverse proxy in front (Caddy, nginx,
-            Traefik): HTTPS is what makes the app installable as a PWA. The
-            <a
-              href="https://github.com/mbyte-labs/sofalog/blob/main/docs/architecture.md"
-              >architecture overview</a
+              class="btn btn-ghost"
+              href="https://github.com/mbyte-labs/sofalog/releases"
+              ><svg class="link-icon" width="16" height="16" aria-hidden="true">
+                <use href="#i-download" /></svg
+              >Download the APK</a
             >
-            shows the runtime shape and how the code is laid out.
-          </p>
-        </div>
-      </section>
-
-      <section class="band status" id="status" aria-labelledby="status-h">
-        <div class="wrap narrow">
-          <p class="kicker">Where it stands</p>
-          <h2 id="status-h">Movies and TV today, games next</h2>
-          <p>
-            Movies and TV are usable today, on the server and in the Android
-            app. On the server, games — your Steam library, hours played and
-            achievements — are the current milestone, and an export archive
-            follows. The Android app runs on its own or linked to your server as
-            its client; games stay on the server. The whole plan, and the
-            reasoning behind each decision, is in
-            <a
-              href="https://github.com/mbyte-labs/sofalog/blob/main/SPEC.md#8-milestones"
-              >SPEC.md</a
-            >.
-          </p>
+          </div>
         </div>
       </section>
     </main>
@@ -772,19 +727,14 @@ docker compose up -d</code></pre>
               <use href="#i-github" /></svg
             >GitHub</a
           >
-          <a href="https://github.com/mbyte-labs/sofalog/tree/main/docs"
-            >Documentation</a
-          >
-          <a href="https://github.com/mbyte-labs/sofalog/pkgs/container/sofalog"
-            >ghcr.io/mbyte-labs/sofalog</a
-          >
           <a href="https://play.google.com/store/apps/details?id=ro.sofalog"
             ><svg class="link-icon" width="16" height="16" aria-hidden="true">
               <use href="#i-play" /></svg
             >Google Play</a
           >
-          <a href="privacy/">Privacy policy</a>
+          <a href="self-hosting/">Self-hosting</a>
           <a href="privacy-policy-android/">Android app privacy</a>
+          <a href="privacy/">Server privacy</a>
         </nav>
       </div>
     </footer>

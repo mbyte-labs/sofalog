@@ -1,24 +1,28 @@
-/* The landing page wears the app's own tokens (frontend/src/app.css :root) so it
-   reads as the product. Dark only, like the app. */
+/* The site wears the app's own tokens (frontend/src/app.css :root and the
+   Android app's ui/theme/Color.kt) so it reads as the product. Dark only, like
+   the app. The page background is the Android app's; the two blues are the
+   app's accent and the logo's. */
 :root {
-  --bg: #1f1e1d;
-  --surface: #262624;
-  --border: #3b3a37;
+  --bg: #151413;
+  --bg-alt: #1b1a19;
+  --surface: #232221;
+  --border: #353431;
   --text: #e8e6e3;
   --text-dim: #a5a199;
   --accent: #0ea5e9;
   --accent-soft: #7dd0f5;
   --accent-tint: rgb(14 165 233 / 0.14);
+  --brand: #2563eb;
+  --brand-strong: #1d4ed8;
   --ok: #6fd08c;
-  --cta: #7c5cff;
-  --cta-strong: #6b4ce6;
+  --bezel: #0a0a0a;
   --radius-sm: 0.4rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.6rem;
+  --radius-md: 0.6rem;
+  --radius-lg: 0.9rem;
   --shadow-card: 0 2px 8px rgb(0 0 0 / 0.35);
-  --shadow-lift: 0 10px 24px rgb(0 0 0 / 0.45), 0 2px 6px rgb(0 0 0 / 0.3);
+  --shadow-lift: 0 18px 40px rgb(0 0 0 / 0.55), 0 3px 8px rgb(0 0 0 / 0.35);
   --gutter: 1.5rem;
-  --wrap: 1100px;
+  --wrap: 1160px;
   color-scheme: dark;
 }
 
@@ -28,6 +32,7 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 1rem;
 }
 
 body {
@@ -62,16 +67,17 @@ img {
 h1,
 h2,
 h3 {
-  line-height: 1.15;
+  line-height: 1.12;
   margin: 0 0 0.6rem;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 h1 {
-  font-size: clamp(2rem, 4.5vw, 3.2rem);
+  font-size: clamp(2.2rem, 4.6vw, 3.5rem);
   font-weight: 750;
 }
 h2 {
-  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
   font-weight: 700;
 }
 h3 {
@@ -100,33 +106,41 @@ p {
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
+.section-note {
+  max-width: 44rem;
+  color: var(--text-dim);
+  font-size: 1.05rem;
+}
+.section-note em,
+.section-note strong {
+  color: var(--text);
+}
 
-/* ---------- hero ---------- */
-.hero {
-  padding-block: 3rem 2rem;
-  background:
-    radial-gradient(
-      60rem 30rem at 85% -10%,
-      rgb(14 165 233 / 0.14),
-      transparent 60%
-    ),
-    radial-gradient(
-      40rem 24rem at 0% 110%,
-      rgb(124 92 255 / 0.12),
-      transparent 60%
-    );
+/* GitHub and Google Play marks beside the links that lead there. */
+.link-icon {
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.5em;
+  vertical-align: -0.18em;
+  flex: none;
 }
-.hero-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  gap: 2.5rem;
-  align-items: center;
-}
-.brand {
+
+/* ---------- top bar ---------- */
+.topbar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 1.25rem;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
   gap: 0.6rem;
-  margin-bottom: 1.5rem;
+  color: var(--text);
+}
+.brand:hover {
+  text-decoration: none;
 }
 .brand-mark {
   width: 2.4rem;
@@ -138,51 +152,84 @@ p {
   font-weight: 700;
   letter-spacing: -0.01em;
 }
-
-.pill {
-  display: inline-flex;
+.topnav {
+  display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-  padding: 0.3rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text-dim);
-  font-size: 0.82rem;
+  gap: 1.5rem;
+  font-size: 0.95rem;
+  font-weight: 550;
 }
-.pill-dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--ok);
+.topnav a {
+  color: var(--text-dim);
+}
+.topnav a:hover,
+.topnav a[aria-current="page"] {
+  color: var(--text);
+  text-decoration: none;
+}
+.topnav .link-icon {
+  margin-right: 0.4em;
 }
 
+/* ---------- hero ---------- */
+.hero {
+  padding-bottom: 4rem;
+  background:
+    radial-gradient(
+      58rem 34rem at 82% 0%,
+      rgb(37 99 235 / 0.26),
+      transparent 62%
+    ),
+    radial-gradient(
+      36rem 22rem at 0% 100%,
+      rgb(14 165 233 / 0.1),
+      transparent 60%
+    );
+  border-bottom: 1px solid var(--border);
+}
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 3rem;
+  align-items: center;
+  padding-top: 2.25rem;
+}
+.hero h1 .hl {
+  color: var(--accent);
+}
 .lede {
   color: var(--text-dim);
-  font-size: 1.08rem;
-  max-width: 36rem;
+  font-size: 1.12rem;
+  max-width: 34rem;
 }
+.lede strong,
 .lede em {
   color: var(--text);
-  font-style: italic;
+  font-weight: 600;
+}
+.hero-aside {
+  margin: 1.1rem 0 0;
+  color: var(--text-dim);
+  font-size: 0.95rem;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  margin-top: 1.5rem;
+  margin-top: 1.6rem;
 }
 .btn {
   display: inline-flex;
   align-items: center;
-  padding: 0.7rem 1.25rem;
-  border-radius: var(--radius-md);
+  padding: 0.75rem 1.3rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
   font-weight: 600;
   text-decoration: none;
   transition:
     background 0.18s ease,
+    border-color 0.18s ease,
     transform 0.18s ease;
 }
 .btn:hover {
@@ -190,14 +237,15 @@ p {
   transform: translateY(-1px);
 }
 .btn-primary {
-  background: var(--cta);
+  background: var(--brand);
   color: #fff;
+  box-shadow: 0 6px 18px rgb(37 99 235 / 0.35);
 }
 .btn-primary:hover {
-  background: var(--cta-strong);
+  background: var(--brand-strong);
 }
 .btn-ghost {
-  border: 1px solid var(--border);
+  border-color: var(--border);
   background: var(--surface);
   color: var(--text);
 }
@@ -205,40 +253,117 @@ p {
   border-color: var(--accent);
 }
 
-.hero-shot img,
-.shot img {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lift);
-  background: var(--surface);
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
 }
-.hero-shot,
-.shot {
+.chips li {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid rgb(14 165 233 / 0.35);
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--accent-soft);
+  font-size: 0.85rem;
+  font-weight: 550;
+}
+
+/* The three devices: the web app on a monitor at the back, the Android app on
+   a tablet and a phone in front. Every length is a share of the group's own
+   width (cqw), so the whole composition scales as one picture. */
+.devices {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 100 / 68;
+  margin: 0;
+}
+.dev {
+  position: absolute;
+  margin: 0;
+}
+.dev img {
+  width: 100%;
+}
+.dev-screen,
+.dev-tablet,
+.dev-phone {
+  background: var(--bezel);
+  box-shadow:
+    0 0 0 1px #45433f,
+    var(--shadow-lift);
+}
+.dev-desktop {
+  top: 0;
+  right: 0;
+  width: 86%;
+}
+.dev-screen {
+  padding: 1.1cqw 1.1cqw 2.4cqw;
+  border-radius: 1.4cqw;
+}
+.dev-screen img {
+  border-radius: 0.5cqw;
+}
+.dev-stand {
+  width: 12cqw;
+  height: 5cqw;
+  margin: 0 auto;
+  background: linear-gradient(#2b2a28, #1a1918);
+}
+.dev-stand::after {
+  content: "";
   display: block;
-  transition: transform 0.18s ease;
+  position: relative;
+  top: 5cqw;
+  left: -8cqw;
+  width: 28cqw;
+  height: 1.1cqw;
+  border-radius: 1cqw 1cqw 0.3cqw 0.3cqw;
+  background: #33312f;
 }
-.hero-shot:hover,
-.shot:hover {
-  transform: translateY(-2px);
+.dev-tablet {
+  left: 0;
+  bottom: 0;
+  width: 54%;
+  padding: 1.5cqw;
+  border-radius: 2.4cqw;
+}
+.dev-tablet img {
+  border-radius: 1cqw;
+}
+.dev-phone {
+  right: 4%;
+  bottom: 0;
+  width: 19%;
+  padding: 0.8cqw;
+  border-radius: 2.8cqw;
+}
+.dev-phone img {
+  border-radius: 2.1cqw;
+}
+.devices-caption {
+  margin: 1.1rem 0 0;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  text-align: center;
 }
 
 /* ---------- bands and cards ---------- */
 .band {
-  padding-block: 3.5rem;
+  padding-block: 4.5rem;
 }
-.band + .band,
-.features + .band {
-  border-top: 1px solid var(--border);
-}
-#local-first {
-  background: var(--surface);
+.band.alt {
+  background: var(--bg-alt);
   border-block: 1px solid var(--border);
 }
 
 .cards {
   display: grid;
   gap: 1rem;
-  margin-top: 1.75rem;
+  margin-top: 2rem;
 }
 .cards.two {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -250,17 +375,14 @@ p {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .card {
-  padding: 1.25rem;
+  padding: 1.35rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--bg);
+  background: var(--surface);
   box-shadow: var(--shadow-card);
 }
-#more .card {
-  background: var(--surface);
-}
 .card h3 {
-  font-size: 1.02rem;
+  font-size: 1.05rem;
   margin-bottom: 0.4rem;
 }
 .card p {
@@ -271,64 +393,260 @@ p {
 .card em {
   color: var(--text);
 }
-.card .card-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.25rem;
-  margin-top: 0.9rem;
+.card-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: 0.9rem;
+  border-radius: 0.7rem;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.card-icon svg {
+  width: 1.3rem;
+  height: 1.3rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The four promises wear the accent, so they read apart from the feature grid. */
+.promises .card {
+  background: linear-gradient(
+    160deg,
+    rgb(37 99 235 / 0.16),
+    rgb(14 165 233 / 0.04) 60%
+  );
+  border-color: rgb(14 165 233 / 0.28);
+}
+
+/* ---------- screenshots ---------- */
+/* Three radio buttons choose the panel, so the gallery needs no script: the
+   inputs stay focusable (never display:none) and their labels are the tabs. */
+.tabs > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.tab-bar {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin: 1.5rem 0 0.5rem;
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+}
+.tab-bar label {
+  padding: 0.5rem 1.15rem;
+  border-radius: 999px;
+  color: var(--text-dim);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+.tab-bar label:hover {
+  color: var(--text);
+}
+#shots-phone:checked ~ .tab-bar label[for="shots-phone"],
+#shots-tablet:checked ~ .tab-bar label[for="shots-tablet"],
+#shots-web:checked ~ .tab-bar label[for="shots-web"] {
+  background: var(--brand);
+  color: #fff;
+}
+#shots-phone:focus-visible ~ .tab-bar label[for="shots-phone"],
+#shots-tablet:focus-visible ~ .tab-bar label[for="shots-tablet"],
+#shots-web:focus-visible ~ .tab-bar label[for="shots-web"] {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+}
+.tab-panel {
+  display: none;
+}
+#shots-phone:checked ~ .panel-phone,
+#shots-tablet:checked ~ .panel-tablet,
+#shots-web:checked ~ .panel-web {
+  display: block;
+}
+.tab-panel > p {
+  margin: 0.75rem 0 1.5rem;
+  color: var(--text-dim);
+}
+.tab-panel > p a {
+  white-space: nowrap;
+}
+
+.shots {
+  display: grid;
+  gap: 1.5rem 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shots-phone {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.shots-wide {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.shots figure {
+  margin: 0;
+}
+.shots a {
+  display: block;
+  overflow: hidden;
+  background: var(--bezel);
+  box-shadow:
+    0 0 0 1px #45433f,
+    var(--shadow-card);
+  transition: transform 0.18s ease;
+}
+.shots a:hover {
+  transform: translateY(-3px);
+}
+.shots img {
+  width: 100%;
+}
+.shots-phone a {
+  padding: 5px;
+  border-radius: 1.25rem;
+}
+.shots-phone img {
+  border-radius: 0.95rem;
+}
+.shots-tablet a {
+  padding: 8px;
+  border-radius: 1rem;
+}
+.shots-tablet img {
+  border-radius: 0.5rem;
+}
+/* The web app's pictures differ in height: each is cropped to one window
+   shape, from the top, under a plain browser bar. */
+.shots-web a {
+  padding-top: 1.4rem;
+  border-radius: 0.6rem;
+  background:
+    radial-gradient(
+      circle at 0.8rem 0.7rem,
+      #5d5a55 0.22rem,
+      transparent 0.25rem
+    ),
+    radial-gradient(
+      circle at 1.6rem 0.7rem,
+      #5d5a55 0.22rem,
+      transparent 0.25rem
+    ),
+    radial-gradient(
+      circle at 2.4rem 0.7rem,
+      #5d5a55 0.22rem,
+      transparent 0.25rem
+    ),
+    #201f1e;
+}
+.shots-web img {
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top;
+}
+.shots figcaption {
+  margin-top: 0.7rem;
+  color: var(--text-dim);
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+/* ---------- the optional server ---------- */
+.server-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 3rem;
+  align-items: center;
+}
+.server-grid p {
+  color: var(--text-dim);
+}
+.server-grid p em,
+.server-grid p strong {
+  color: var(--text);
+}
+.ticks {
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ticks li {
+  position: relative;
+  margin-bottom: 0.7rem;
+  padding-left: 1.75rem;
+  color: var(--text-dim);
+}
+.ticks li strong {
+  color: var(--text);
   font-weight: 600;
 }
-.apps-note,
-.section-note {
-  max-width: 46rem;
-  color: var(--text-dim);
+.ticks li::before {
+  content: "";
+  position: absolute;
+  left: 0.15rem;
+  top: 0.38em;
+  width: 0.85rem;
+  height: 0.45rem;
+  border-left: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+  transform: rotate(-45deg);
 }
-.apps-note {
-  margin-top: 1.5rem;
+.server-shot {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 0 0 1px #45433f,
+    var(--shadow-lift);
+  transition: transform 0.18s ease;
 }
-.apps-note strong,
-.apps-note em {
-  color: var(--text);
-}
-
-/* ---------- feature rows ---------- */
-.features {
-  padding-block: 3.5rem 1rem;
-}
-.feature {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 2.5rem;
-  align-items: center;
-  padding-block: 2rem;
-}
-.feature:nth-of-type(even) .feature-copy {
-  order: 2;
-}
-.feature-copy p {
-  color: var(--text-dim);
-}
-.feature-copy em {
-  color: var(--text);
-}
-.feature-phone {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-}
-.shot-phone {
-  max-width: 300px;
-  justify-self: center;
-}
-.shot-phone img {
-  border-radius: 1.4rem;
+.server-shot:hover {
+  transform: translateY(-2px);
 }
 
-/* ---------- run ---------- */
-.run {
-  padding-block: 3.5rem;
-  border-top: 1px solid var(--border);
+/* ---------- closing call ---------- */
+.get {
+  padding-block: 5rem;
+  text-align: center;
+  background: radial-gradient(
+    40rem 20rem at 50% 100%,
+    rgb(37 99 235 / 0.2),
+    transparent 65%
+  );
+}
+.get p {
+  color: var(--text-dim);
+}
+.get .actions {
+  justify-content: center;
+}
+
+/* ---------- the self-hosting page ---------- */
+.page-head {
+  padding-block: 2rem 3rem;
+}
+.page-head .lede {
+  max-width: 42rem;
 }
 .run h3 {
   margin-top: 2rem;
+}
+.run p:not(.kicker) {
+  color: var(--text-dim);
+}
+.run p strong,
+.run p em {
+  color: var(--text);
 }
 pre {
   margin: 0 0 1rem;
@@ -350,6 +668,7 @@ td code {
   border-radius: 0.3em;
   background: var(--surface);
   border: 1px solid var(--border);
+  color: var(--text);
 }
 table {
   width: 100%;
@@ -379,19 +698,6 @@ td {
   overflow-wrap: anywhere;
 }
 
-.status {
-  background: var(--surface);
-}
-
-/* GitHub and Google Play marks beside the links that lead there. */
-.link-icon {
-  width: 1.1em;
-  height: 1.1em;
-  margin-right: 0.45em;
-  vertical-align: -0.18em;
-  flex: none;
-}
-
 /* ---------- footer ---------- */
 footer {
   padding-block: 2rem 2.5rem;
@@ -414,10 +720,29 @@ footer nav {
   gap: 1.25rem;
 }
 
-/* ---------- breakpoints: the app's three widths ---------- */
+/* ---------- breakpoints ---------- */
 @media (max-width: 1100px) {
   .cards.four {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shots-phone {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .hero-grid,
+  .server-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+  .hero-grid {
+    padding-top: 1.25rem;
+  }
+  .shots-wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cards.three {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 767px) {
@@ -425,31 +750,22 @@ footer nav {
     --gutter: 1rem;
   }
   .hero {
-    padding-block: 2rem 1.5rem;
+    padding-bottom: 2.5rem;
   }
-  .hero-grid,
-  .feature,
-  .feature-phone {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.5rem;
+  .band {
+    padding-block: 3rem;
   }
-  .feature:nth-of-type(even) .feature-copy {
-    order: 0;
+  .get {
+    padding-block: 3.5rem;
   }
-  .cards.two,
-  .cards.three {
+  .cards.two {
     grid-template-columns: minmax(0, 1fr);
   }
-  .band,
-  .features,
-  .run {
-    padding-block: 2.5rem;
+  .topnav {
+    gap: 1rem;
   }
-  .feature {
-    padding-block: 1.25rem;
-  }
-  .shot-phone {
-    max-width: 240px;
+  .topnav .nav-extra {
+    display: none;
   }
   td:first-child {
     white-space: normal;
@@ -463,29 +779,46 @@ footer nav {
     flex: 1 1 auto;
     justify-content: center;
   }
+  /* On a phone the galleries become strips to swipe, one picture and the edge
+     of the next in view. */
+  .shots {
+    display: flex;
+    gap: 0.9rem;
+    margin-inline: calc(var(--gutter) * -1);
+    padding: 0.25rem var(--gutter) 0.75rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+  }
+  .shots li {
+    flex: none;
+    scroll-snap-align: start;
+  }
+  .shots-phone li {
+    width: 58%;
+  }
+  .shots-wide li {
+    width: 86%;
+  }
+  .tab-bar label {
+    padding-inline: 0.9rem;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
   .btn,
-  .shot,
-  .hero-shot {
+  .shots a,
+  .server-shot {
     transition: none;
   }
 }
 
-/* ---------- prose pages (privacy policy) ---------- */
+/* ---------- prose pages (privacy policies) ---------- */
 .doc-head {
   padding-block: 1.5rem;
   border-bottom: 1px solid var(--border);
-}
-.doc-head .brand {
-  margin: 0;
-  color: var(--text);
-}
-.doc-head .brand:hover {
-  text-decoration: none;
 }
 .doc {
   padding-block: 2.5rem 3.5rem;
