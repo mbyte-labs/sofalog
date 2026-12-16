@@ -2,6 +2,10 @@
   import { route } from '@mateothegreat/svelte5-router'
   import { logout } from '../auth/api.js'
   import { clearSession, session } from '../auth/session.svelte.js'
+  import { DISCORD_PATH, DISCORD_VIEWBOX, GITHUB_PATH } from '../../lib/brandMarks.js'
+
+  const GITHUB_URL = 'https://github.com/mbyte-labs/sofalog'
+  const DISCORD_URL = 'https://discord.gg/ytpAqgRDyh'
 
   // One entry per settings page. Adding a section is a line here plus a route
   // in App.svelte — the sidebar reaches Settings through the account chip
@@ -85,6 +89,31 @@
     {/each}
   </ul>
 
+  <!-- The links that leave the app, so they are set apart from the route links above. -->
+  <h2 class="group">Community</h2>
+  <a class="community" href={GITHUB_URL} target="_blank" rel="noreferrer noopener">
+    <svg class="github" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={GITHUB_PATH} />
+    </svg>
+    <span class="text">
+      <span class="title">GitHub</span>
+      <span class="blurb">The source code, the issue tracker and the releases.</span>
+    </span>
+    <span class="chevron" aria-hidden="true">›</span>
+  </a>
+  <a class="community" href={DISCORD_URL} target="_blank" rel="noreferrer noopener">
+    <span class="disc" aria-hidden="true">
+      <svg viewBox={DISCORD_VIEWBOX}>
+        <path d={DISCORD_PATH} />
+      </svg>
+    </span>
+    <span class="text">
+      <span class="title">Discord</span>
+      <span class="blurb">Ask for help, share an idea, or just say hi.</span>
+    </span>
+    <span class="chevron" aria-hidden="true">›</span>
+  </a>
+
   <!-- Sign-out lives here rather than in the `sections` list above: every
      entry there is a route link, and this is the page's one action. -->
   <button type="button" class="logout" onclick={doLogout}>
@@ -117,10 +146,72 @@
     max-width: 40rem;
   }
 
+  .group {
+    margin: 1.5rem 0 0.5rem;
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .community {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    max-width: 40rem;
+  }
+
+  .community + .community {
+    margin-top: 0.5rem;
+  }
+
+  /* GitHub's mark takes the text colour, so it reads on either theme. */
+  .github {
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    fill: var(--text);
+  }
+
+  /* Discord's blurple and white: the brand's own colours, never themed. */
+  .disc {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    background: #5865f2;
+  }
+
+  .disc svg {
+    width: 1.5rem;
+    fill: #fff;
+  }
+
+  .text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+
+  .chevron {
+    color: var(--text-dim);
+    font-size: 1.4rem;
+    line-height: 1;
+  }
+
   .sections a {
     display: flex;
     flex-direction: column;
     gap: 0.2rem;
+  }
+
+  .sections a,
+  .community {
     padding: 0.75rem 0.9rem;
     background: var(--surface);
     border: 1px solid var(--border);
@@ -131,7 +222,8 @@
       transform var(--ease-lift);
   }
 
-  .sections a:hover {
+  .sections a:hover,
+  .community:hover {
     border-color: var(--accent);
     transform: translateY(-1px);
   }

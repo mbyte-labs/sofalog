@@ -42,15 +42,15 @@ import ro.mbyte.sofalog.ui.details.parts.open
 import ro.mbyte.sofalog.ui.settings.SettingsNote
 import ro.mbyte.sofalog.ui.settings.SettingsPage
 
-// Placeholder copy and destinations: the story is to be rewritten, and the Discord and Terms
-// links do not point at their real pages yet.
+// Placeholder copy and destination: the story is to be rewritten, and the Terms link does not
+// point at its real page yet.
 private const val STORY =
     "Sofalog is a passion project. I build it in my free time, because I wanted a simple, private " +
         "place to keep track of what I watch — and because I enjoy making it. There are no ads and " +
         "no tracking, and there is no company behind it: just one person and the evenings left " +
         "over after work."
 private const val GITHUB_URL = "https://github.com/mbyte-labs/sofalog"
-private const val DISCORD_URL = "https://google.com"
+private const val DISCORD_URL = "https://discord.gg/ytpAqgRDyh"
 private const val PRIVACY_URL = "https://sofalog.mbyte.ro/privacy-policy-android"
 private const val TERMS_URL = "https://sofalog.mbyte.ro/"
 
