@@ -1466,9 +1466,6 @@ class VideoRepository(
 
     // ------------------------------------------------------------------ up next
 
-    /** Whether anything was ever logged: what tells an empty Up Next "new here" from "caught up". */
-    fun observeHasWatches(): Flow<Boolean> = dao.observeHasWatches()
-
     /**
      * Up Next's pull-to-refresh: re-fetches every listed show whatever its age — the root, its new
      * and open seasons, and the season of the card's own episode, closed or not, since that

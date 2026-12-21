@@ -26,6 +26,8 @@ editing it:
   both halves of the linked-device protocol (D-040): tokens, pairing, snapshot, command batch,
   configuration read, backup importer.
 - By area: `go-backend`, `svelte-frontend`, `sofalog-schema`, `providers-and-assets`.
+- **`release`** ([index](.claude/skills/release/SKILL.md)) — bumping the version, building the
+  APK and Play AAB, the one combined GitHub release, and the GitHub, Play and Discord notes.
 
 **When a feature ships or changes, its notes go in its skill's notes file, not here.** This file
 gains at most an index entry or a one-line invariant below.

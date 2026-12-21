@@ -1,5 +1,6 @@
 <script>
   import UpNextCard from './UpNextCard.svelte'
+  import UpNextEmpty from './UpNextEmpty.svelte'
   import { getUpNext } from '../common/api.js'
   import { ApiError } from '../../../lib/api/client.js'
 
@@ -13,8 +14,11 @@
   let onlyReleased = $state(false)
 
   /**
+   * `filtered` only matters to an empty list: a filter that hid everything
+   * gets a plain line, and an unfiltered empty list gets the page of ways on.
+   *
    * @type {{ state: 'loading' }
-   *   | { state: 'loaded', entries: import('../common/api.js').UpNextEntry[] }
+   *   | { state: 'loaded', entries: import('../common/api.js').UpNextEntry[], filtered: boolean }
    *   | { state: 'error', detail: string }}
    */
   let view = $state({ state: 'loading' })
@@ -34,10 +38,11 @@
     const params = { orderBy, orderDir, onlyWithReleaseDate, onlyReleased }
     const id = ++seq
     view = { state: 'loading' }
+    const filtered = onlyWithReleaseDate || onlyReleased
     getUpNext(params)
       .then((entries) => {
         if (id !== seq) return
-        view = { state: 'loaded', entries }
+        view = { state: 'loaded', entries, filtered }
       })
       .catch((err) => {
         if (id !== seq) return
@@ -103,8 +108,10 @@
     </div>
   {:else if view.state === 'error'}
     <p class="status error">Could not load up next ({view.detail})</p>
+  {:else if view.entries.length === 0 && view.filtered}
+    <p class="status">Nothing up next matches these filters.</p>
   {:else if view.entries.length === 0}
-    <p class="status">Nothing up next — every tracked show is caught up.</p>
+    <UpNextEmpty />
   {:else}
     <div class="grid">
       <!-- Keyed by SHOW: a show is listed once, whichever episode is next. -->

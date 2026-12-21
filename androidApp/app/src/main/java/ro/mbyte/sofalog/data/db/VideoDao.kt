@@ -613,10 +613,6 @@ interface VideoDao {
     )
     suspend fun watchedEpisodeIds(showId: Long): List<Long>
 
-    /** Whether the log holds anything at all — a movie or an episode. */
-    @Query("SELECT EXISTS(SELECT 1 FROM user_watch_history)")
-    fun observeHasWatches(): Flow<Boolean>
-
     @Query("SELECT DISTINCT target_id FROM user_watch_history WHERE target_type = 'episode'")
     suspend fun allWatchedEpisodeIds(): List<Long>
 

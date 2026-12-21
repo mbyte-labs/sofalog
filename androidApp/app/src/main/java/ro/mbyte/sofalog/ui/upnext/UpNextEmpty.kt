@@ -55,7 +55,8 @@ private const val STEP_MILLIS = 90L
 
 /**
  * Up Next with nothing to offer: the app's mark, a line saying why the page is empty, and three
- * ways on. [hasHistory] tells a library that was never used from one that is caught up.
+ * ways on. One text serves a library that was never used and one that is caught up; the SPA's
+ * empty page says the same words.
  *
  * The mark is the launcher's coloured foreground, drifting over a glow that breathes with it. The
  * pieces enter in turn the first time the page is shown; the step is saved, so a rotation or a
@@ -64,7 +65,6 @@ private const val STEP_MILLIS = 90L
  */
 @Composable
 fun UpNextEmpty(
-    hasHistory: Boolean,
     onSearch: () -> Unit,
     onTrending: () -> Unit,
     onSettings: () -> Unit,
@@ -90,16 +90,12 @@ fun UpNextEmpty(
             Entering(step >= 2) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        if (hasHistory) "All caught up" else "Your sofa is ready",
+                        "Your sofa is ready",
                         style = MaterialTheme.typography.headlineSmall,
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        if (hasHistory) {
-                            "Nothing left to watch right now. Time to find something new."
-                        } else {
-                            "Find a show, mark an episode watched, and your next one appears here."
-                        },
+                        "Nothing up next right now. Mark an episode watched and the show's next one appears here.",
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

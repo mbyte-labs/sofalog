@@ -258,3 +258,8 @@ Highlights:
 ## License
 
 sofalog is free software under the [GNU Affero General Public License v3.0 or later](LICENSE).
+
+**Additional terms under section 7 of the license:** the license grants no trademark rights. The
+names "sofalog", "mByte" and "Mad Byte" and the sofalog logo and app icon are not licensed for
+use by modified versions, which must carry a different name and logo. The full terms, and what you
+may do without asking, are in [TRADEMARKS.md](TRADEMARKS.md).

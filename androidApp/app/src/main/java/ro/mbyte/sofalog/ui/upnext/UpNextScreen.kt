@@ -86,10 +86,6 @@ class UpNextViewModel(private val repo: VideoRepository) : ViewModel() {
     val items: StateFlow<List<UpNextItem>?> =
         repo.observeUpNext().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Whether the log holds any watch; null while unread, so the empty page never flips its text. */
-    val hasHistory: StateFlow<Boolean?> =
-        repo.observeHasWatches().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
     val error = MutableStateFlow<String?>(null)
 
     /** True while a pull-to-refresh is fetching. */
@@ -142,7 +138,6 @@ fun UpNextScreen(
     val repo = repository()
     val vm: UpNextViewModel = viewModel(factory = viewModelFactory { initializer { UpNextViewModel(repo) } })
     val items by vm.items.collectAsStateWithLifecycle()
-    val hasHistory by vm.hasHistory.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -166,9 +161,8 @@ fun UpNextScreen(
     ) { padding ->
         val list = items
         when {
-            list == null || hasHistory == null -> CenteredLoading(Modifier.padding(padding))
+            list == null -> CenteredLoading(Modifier.padding(padding))
             list.isEmpty() -> UpNextEmpty(
-                hasHistory = hasHistory == true,
                 onSearch = onSearch,
                 onTrending = onTrending,
                 onSettings = onSettings,

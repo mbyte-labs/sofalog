@@ -32,3 +32,13 @@ its long press to mark the episode watched, which is a requirement there (see th
 `android-and-sync` skill's `device.md`). Coming back from the episode page remounts it, so the list is read
 fresh and still never patched. No one-tap undated mark remains in the SPA: the season grid's stills
 are read-only badges, and its only mark action is the season-level bulk button.
+
+**An empty Up Next in the SPA is a page of ways on, not a line of text** (`UpNextEmpty.svelte`,
+the Android `UpNextEmpty` in the SPA's own cards): the mark over a breathing glow, a heading, and
+three route links — Search, Discover, Settings. **One text, the same words in both apps**, written
+to fit a never-used library and a caught-up one alike ("Your sofa is ready" / "Nothing up next
+right now. …") — two wordings chosen by whether the log held a watch were built and replaced on
+request, so no history read backs this page; change the text in both apps together. **A
+list emptied by a filter** (`only_released` / `only_with_release_date`) keeps a plain line
+instead — those shows exist, so the onboarding page would be wrong. The cards are links only:
+Up Next stays a pure local page, with no provider rail and no provider credit.
