@@ -35,15 +35,15 @@ gains at most an index entry or a one-line invariant below.
 ## Current milestone: M4 (games)
 
 Build only what the current milestone lists in [`SPEC.md` §8](SPEC.md#8-milestones). Do not start
-export before the active milestone closes; API tokens belong to the Android track's phase 2 (D-040). M1.5 and M2 are closed. **M3 (books) was
+export before the active milestone closes. M0, M1 and M2 are closed. **M3 (books) was
 withdrawn** (D-035): the product tracks video and games only. There is no books package, no books
 table, no Open Library client and no `/books` route, and none is to be added without a new decision.
 Update this line when a milestone closes.
 
-Much of the video component was pulled forward on request, ahead of its milestone or belonging
-to none; SPEC §8's M1.5 row is that history and the `video-features` skill is what was built. The
-Android app is a track beside the milestones: phase 1 (standalone), phase 2 (the server side)
-and phase 3 (linking) are all built.
+The video component is complete: SPEC §6 says what it is and the `video-features` skill how it was
+built. The Android app (SPEC §10) is a track beside the milestones and is complete too: the
+standalone app, the server side and linking. `SPEC.md` holds what the product is and why; it holds
+no implementation detail and no history — those go in the skills' notes and in git.
 
 ## Invariants that are easy to break
 
@@ -122,8 +122,9 @@ Code is organised **per feature** (D-014, D-037). The Go module is `server/` (mo
 **`androidApp/` is the Android app** — its own Gradle project (Kotlin + Jetpack Compose, module
 `app`); nothing under `server/` or `frontend/` depends on it and `/verify` does not build it. Its
 scope is **D-040**: video only, **local-first** — the device's own database is the only thing the
-UI reads, and the device calls TMDB itself with a key built into the app (`tmdb.apiKey` in the
-gitignored `androidApp/local.properties`; **the server never hands its TMDB key to a client**). It
+UI reads, and the device calls TMDB itself with a key built into the app or the user's own (D-047:
+`tmdb.apiKey` in the gitignored `androidApp/local.properties`, else the **deliberately public** key in
+the committed `androidApp/gradle.properties`; **the server never hands its TMDB key to a client**). It
 runs **standalone** or **linked**, where the server is the source of truth: writes go to the local
 database plus an outbox of TMDB-addressed commands, and each time the app comes on screen it
 pushes the outbox, then replaces its user state with the server's full snapshot — it never

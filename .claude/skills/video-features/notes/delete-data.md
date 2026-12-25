@@ -24,7 +24,8 @@ Settings → Delete data (`frontend/src/features/settings/DeleteDataPage.svelte`
   service (`ImportRunning`) and the tmdbaccount service (`PullRunning`); nil reads as "not
   running". The check and the delete are not atomic with a job starting in between — accepted.
 - A paired phone learns of it from the snapshot's content hash alone
-  (`TestDeleteLibraryChangesTheDeviceSnapshot`).
+  (`TestDeleteLibraryChangesTheDeviceSnapshot`) and empties itself at its next pull — no new
+  protocol, no tombstone. Commands a phone queued before the delete still apply when they arrive.
 
 ## SPA
 

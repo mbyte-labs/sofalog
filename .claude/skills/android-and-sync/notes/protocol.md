@@ -3,8 +3,8 @@
 **`androidApp/` is the Android app** — its own Gradle project (Kotlin + Jetpack Compose, module
 `app`); nothing under `server/` or `frontend/` depends on it and `/verify` does not build it. Its
 scope is **D-040**: video only, **local-first** — the device's own database is the only thing the
-UI reads, and the device calls TMDB itself with a key built into the app (a build-time secret,
-never committed; **the server never hands its TMDB key to a client**). It runs **standalone** (no server;
+UI reads, and the device calls TMDB itself with a key built into the app, or the user's
+own (D-047; **the server never hands its TMDB key to a client**). It runs **standalone** (no server;
 a backup file is the safety net) or **linked**, where the server is the source of truth: writes go
 to the local database plus an **outbox of commands** (client-generated id, TMDB-addressed targets),
 and each time it comes on screen the app **pushes the outbox, then replaces its user state with
@@ -91,7 +91,7 @@ fifteen rules hold it:
 - **The server's OMDb key is offered, never imposed.** A linked app with no OMDb key of its own
   offers the server's (at the first link and on Settings → External services → IMDb ratings) when `omdbAvailable`;
   only on a yes does it read `GET /video/sync/omdb-key` (token only, 404 with no key,
-  `no-store`) and save the answer as the device's own key in `OmdbKeyStore`. A device that has
+  `no-store`) and save the answer as the device's own key in `SecretKeyStore.omdb`. A device that has
   a key is not offered it; unlinking leaves it in place.
 - **A server on plain `http://` is accepted, with a one-time confirm at pairing** that names the
   risk (the never-expiring token crosses the network unencrypted). Cleartext is permitted

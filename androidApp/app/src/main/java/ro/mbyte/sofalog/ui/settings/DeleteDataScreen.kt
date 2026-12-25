@@ -32,6 +32,7 @@ import ro.mbyte.sofalog.ui.common.imdbRepository
 import ro.mbyte.sofalog.ui.common.repository
 import ro.mbyte.sofalog.ui.common.restoreRepository
 import ro.mbyte.sofalog.ui.common.tmdbAccount
+import ro.mbyte.sofalog.ui.common.tmdbKeys
 
 /**
  * Delete data: empty the video library, or take the app back to a first launch. Both only clear
@@ -44,6 +45,7 @@ fun DeleteDataScreen(onMenu: () -> Unit, onDeleted: () -> Unit) {
     val account = tmdbAccount()
     val restore = restoreRepository()
     val imdb = imdbRepository()
+    val tmdbKeys = tmdbKeys()
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
 
@@ -67,7 +69,7 @@ fun DeleteDataScreen(onMenu: () -> Unit, onDeleted: () -> Unit) {
         SettingsNote(
             "Removes your whole library from this device: watch history, ratings, watchlist, favorites, " +
                 "dropped shows and owned copies, with the titles stored for them. Your settings, your " +
-                "TMDB account link and your OMDb key stay.",
+                "TMDB account link and your own TMDB and OMDb keys stay.",
         )
         OutlinedButton(
             onClick = { confirmLibrary = true },
@@ -80,7 +82,7 @@ fun DeleteDataScreen(onMenu: () -> Unit, onDeleted: () -> Unit) {
         SettingsSectionTitle("Everything")
         SettingsNote(
             "Removes everything sofalog keeps on this device — your library, your settings, the TMDB " +
-                "account link, your OMDb key and the downloaded images — as if the app was opened for the first time.",
+                "account link, your own TMDB and OMDb keys and the downloaded images — as if the app was opened for the first time.",
         )
         Button(
             onClick = { confirmEverything = true },
@@ -116,7 +118,7 @@ fun DeleteDataScreen(onMenu: () -> Unit, onDeleted: () -> Unit) {
     if (confirmEverything) {
         ConfirmDialog(
             title = "Delete everything?",
-            text = "Your library, your settings, the TMDB account link and your OMDb key are removed from this device, " +
+            text = "Your library, your settings, the TMDB account link and your own TMDB and OMDb keys are removed from this device, " +
                 "and sofalog starts over. This cannot be undone.",
             confirm = "Delete everything",
             onConfirm = {
@@ -127,8 +129,9 @@ fun DeleteDataScreen(onMenu: () -> Unit, onDeleted: () -> Unit) {
                         restore.discard()
                         // The link's secret lives outside the database, so it is forgotten first.
                         account.unlink()
-                        // So does the OMDb key.
+                        // So do the user's own keys. TMDB's goes after the unlink, which still calls with it.
                         imdb.removeKey()
+                        tmdbKeys.remove()
                         repo.deleteEverything()
                         val images = SingletonImageLoader.get(context)
                         images.memoryCache?.clear()

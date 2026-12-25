@@ -12,7 +12,9 @@ D-034 discover listing, internally still `list === 'discover'`) and **For you**,
   marks the page through `markResults` — the same local join as Trending and Search. The handler
   test asserts the TMDB stub saw zero calls; keep it that way. It is not a §5 call site.
 - **Seeds** are a user's movies with any watch / rating / favorite / watchlist row, and shows with
-  a state row (any status, dropped included) / show rating / favorite / watchlist row. The watch log
+  a state row (any status, dropped included) / show rating / favorite / watchlist row. Season and
+  episode ratings are not seeds (TMDB publishes no recommendations for them), and a candidate's
+  kind is its seed's kind — a movie's list holds movies, a show's shows. The watch log
   is only reached through `MAX(watched_at)` and `EXISTS` subqueries — never a `LEFT JOIN` (it fans
   out); the rating, favorite, watchlist and state tables are one row per (user, target) and do join.
 - **Weights** (`seedWeight`): rating first (9–10: 2, 7–8: 1.5, 6: 1, 5: 0.5, 1–4: −1); else dropped

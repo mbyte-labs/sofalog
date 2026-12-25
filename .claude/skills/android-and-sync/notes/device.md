@@ -18,12 +18,12 @@ unlinking is only the Server page's Unlink button and its private `UnlinkSheet` 
 (`ui/settings/ServerScreen.kt`), ending in `ServerLinkService.unlink`; the Settings Server card's
 description says so while linked. There
 is **no Users card**: a device token is refused on every `/auth/` route (D-040), so it could never
-work on a phone. **The TMDB account and IMDb ratings share one Settings entry, "External services"**
-(`ui/settings/ExternalServicesScreen.kt`, route `settings/services`): a hub with the two cards and
+work on a phone. **The TMDB account, IMDb ratings and the TMDB key share one Settings entry, "External services"**
+(`ui/settings/ExternalServicesScreen.kt`, route `settings/services`): a hub with the three cards and
 their state badges; the Settings card itself badges only a broken TMDB link. **IMDb scores are built** (D-041, `ui/settings/ImdbRatingsScreen.kt`, External services entry
 "IMDb ratings"): the app's one call to a service other than TMDB, and only with an OMDb key **the
 user supplies** (a linked app with no key is offered its server's and, on a yes, saves it as
-its own — D-040, below under "the configuration applied") — kept encrypted outside Room in `data/omdb/OmdbKeyStore.kt` (the
+its own — D-040, below under "the configuration applied") — kept encrypted outside Room in `data/SecretKeyStore.kt` (the
 `TmdbSessionStore` pattern: never logged, never in a backup). `ImdbRepository.slot` feeds the
 movie, show and episode pages' `RatingsSection(imdb = …)`; **null hides the stack** (no key, or no
 IMDb id). A score is fetched **only while its page is on screen** and cached one day in
@@ -105,8 +105,14 @@ same sheet. What is and is not
 there yet is listed in `androidApp/README.md`. The shared cases live in `fixtures/video-rules/`
 and are run by `RuleFixturesTest` (Kotlin) and by `status_fixtures_test.go` /
 `upnext/fixtures_test.go` (Go); the Stats cases by `StatsFixturesTest` and
-`stats/stats_fixtures_test.go`. The TMDB key comes from `tmdb.apiKey` in the gitignored
-`androidApp/local.properties`. Adding a Gradle dependency requires
+`stats/stats_fixtures_test.go`. **The TMDB key** (D-047) is resolved per request by
+`data/tmdb/TmdbKeys.kt`: the user's own (`SecretKeyStore.tmdb`, saved on
+`ui/settings/TmdbKeyScreen.kt`, checked once with `TmdbClient.checkKey`), else the build's
+`BuildConfig.TMDB_API_KEY` — `tmdb.apiKey` in the gitignored `androidApp/local.properties`, then
+`SOFALOG_TMDB_API_KEY`, then the committed, public `sofalog.publicTmdbApiKey` in
+`gradle.properties`. A refused own key never falls back silently. `SecretKeyStore`'s file names and
+keystore aliases are on users' phones: never rename them. The pure rules are `domain/ApiKey.kt`
+(`ApiKeyTest`). Adding a Gradle dependency requires
 asking first, like a Go module or an npm package.
 
 On the
@@ -161,7 +167,8 @@ holds none.
 - **The device's TMDB link is inert while linked**: `syncEnabled` / `syncLinked` carry
   `NOT EXISTS(... 'server_linked')` in SQL, `runBatch` sends nothing, `setup` answers
   `SERVER_LINKED`, and the TMDB account screen shows `ServerLinkedCard` instead of the link —
-  checked before the build's own TMDB key, which the server's link does not need.
+  checked before whether the phone has any TMDB key (the build's or the user's, D-047), which the
+  server's link does not need.
 - **The TMDB screen shows the server's link while linked.** `ServerLinkedCard` reads
   `AppSettings.serverConfig.tmdbLink` (the stored configuration read, so it holds offline) and
   `serverTmdbCard` (`domain/ServerLink.kt`) picks one of five states: UNKNOWN (no read yet), NONE
@@ -330,7 +337,7 @@ Five things hold it:
 - **The server's OMDb key is offered, never imposed.** `ServerLinkService.useServerOmdbKey` reads
   `GET /video/sync/omdb-key` (`ServerClient.omdbKey`, a 404 is null) under the link's lock, then
   hands it to `ImdbRepository.saveKey` — the typed key's path: checked with OMDb once, saved
-  encrypted in `OmdbKeyStore`, masked, removable — outside the lock. The key is never logged,
+  encrypted in `SecretKeyStore.omdb`, masked, removable — outside the lock. The key is never logged,
   never in a message, never in Room. Settings → External services → IMDb ratings offers it too
   (`ImdbRatingsViewModel.serverKeyOffered`, false until both flows have answered so it never
   flashes over a saved key), whatever the first link's answer was. Unlinking leaves it.
@@ -448,3 +455,65 @@ it:
   instants are Trakt's, not the phone's). A server from before the route answers 404, which the
   page reports as "Is it up to date?".
 
+**Smaller rules of the app, kept from SPEC D-040 / D-041 / D-047:**
+
+- **What needs the internet**: Search, Discover, Trending, person pages and the first view of an
+  untracked title — everything else is computed from Room. **Artwork comes from TMDB's image
+  CDN into the app's own cache** (Coil): a tracked item's posters are kept, the rest fetched on
+  demand; the app never reads `data/assets` from a server, and the server's snapshots of catalog
+  data are never served to it, linked or not.
+- **The catalog refresh's classes** (`domain/CatalogRefresh.kt`): active, 7 days
+  (`ACTIVE_REFRESH_INTERVAL`) — anything on the watchlist or a favorite, plus followed shows
+  still in production; archive, 90 days (`ARCHIVE_REFRESH_INTERVAL`) — watched movies and
+  followed shows that ended. The tick's period is `CatalogRefresher.PERIOD` (six hours). All
+  three are constants, not settings.
+- **Standalone settings**: the zone follows the device until the user picks one; the
+  where-to-watch country defaults to `RO`, and changing it costs each tracked title one refetch
+  on its next view, by the stored body's `sofalog_region` marker (`REGION_MARKER`).
+- **Pairing**: the Server screen takes the address and a name for the phone; the verifier, the
+  state and the token are kept encrypted in no-backup storage, never logged. `PAIRING_TTL` is
+  thirty minutes. The `http://` confirm is shown once, before the browser opens; declining links
+  nothing, and `https://` shows none. With single sign-on the typed address must be `BASE_URL`'s
+  (the one the provider returns to), or the sign-in's flow cookie is on the wrong host. The
+  clock warning is for a difference of more than three minutes.
+- **Unlinking** calls `DELETE /api/v1/token`; a 401 there reads as "already gone". With the
+  server unreachable the app forgets the token anyway and says the device is still listed on the
+  web's Devices page, to be revoked there. The local copy is kept and the app goes on standalone.
+- **A refused command** is dropped and the user told; the next pull corrects what the screen
+  showed optimistically. An unsupported one stays queued.
+- **The device's TMDB account link** differs from the server's in three ways: the approval
+  returns through `sofalog://tmdb-link` (no callback route), with the pending token persisted in
+  `TmdbSessionStore` and the exchange retried when the app comes back on screen, because a
+  browser may not follow a custom scheme; the outbox is TMDB-addressed (a movie's or show's id,
+  plus a position for an episode); and the setup's import dies with the process — its end is
+  what marks the setup done, so one cut short is offered again and converges. A library restored
+  without the session id shows the link as broken and asks to link again.
+- **The backup file's shape**: `"format": "sofalog-backup"`, `"schemaVersion": 1`; `movies[]`
+  each with `watches`, `rating {value, at}`, `watchlistAt`, `favoriteAt`, `copies[]`; `shows[]`
+  with `rating`, `watchlistAt`, `favoriteAt`, `droppedAt`, `episodes[]` (the episode's own TMDB
+  id **and** its season + number, each with `watches` and `rating`) and `seasonCopies[]` by
+  season number. `title` is for a human reader and never trusted. Absent means "not there": no
+  nulls, no empty lists. Writing one is a consistent read in one transaction. Reading one is a
+  lenient probe of `format` and `schemaVersion`, then a strict decode. After a restore the
+  show's status is rebuilt from the log by the single writer, then the file's drop is stamped
+  with its own instant.
+- **The on-device Ticket Box restore** keeps the server's rules: version 5 only (lenient probe,
+  then strict decode), replace only for a group the file has watches for, skips reported up to
+  `RESTORE_SKIP_CAP` (200), the breaker after three outages, one transaction and at most one
+  recompute per group, the episode resolved by its own TMDB id first (`episodes.tmdb_id`). It
+  adds **Stop** (`RestoreRepository.stop`): the job ends as cancelled and committed groups stay.
+- **IMDb scores** (D-041): saving checks the key with one request — a key OMDb refuses, or one
+  that could not be checked, is not saved; a key whose daily limit is spent is a working key.
+  Errors carry a reason and nothing else: the key rides in OMDb's URL, so a transport error is
+  never chained. A movie and a show are looked up by their own IMDb id from the stored TMDB body
+  (`external_ids`). "IMDb has no score" is cached too; an outage or a spent limit stores nothing
+  and the stored score keeps showing. The season page and every card show none. The cache is
+  catalog data: in no backup file and no outbox, never sent to a linked server. "Delete
+  everything" removes the key file and the `imdb_ratings` rows.
+- **The TMDB key** (D-047): an empty build value is valid — the build carries no key and the app
+  asks for the user's. The check on save is `GET /authentication`; a key TMDB refuses, or one
+  that could not be checked, is not saved; a v3 key and a v4 read token are both accepted. When
+  TMDB refuses the user's key the error says so and names the page; removing it returns to the
+  built-in key. It is shown masked, is in no backup, is never sent to a linked server, and
+  "Delete everything" removes it. The committed key is one made for the app alone — never the
+  server's or any other private key.

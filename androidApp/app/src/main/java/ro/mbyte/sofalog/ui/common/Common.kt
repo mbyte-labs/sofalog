@@ -42,6 +42,7 @@ import ro.mbyte.sofalog.data.VideoRepository
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbAccountService
 import ro.mbyte.sofalog.data.tmdb.TmdbClient
 import ro.mbyte.sofalog.data.tmdb.TmdbException
+import ro.mbyte.sofalog.data.tmdb.TmdbKeys
 import ro.mbyte.sofalog.domain.UserZone
 import ro.mbyte.sofalog.domain.isDateOnlyWatch
 import ro.mbyte.sofalog.ui.theme.CornerBadge
@@ -76,6 +77,12 @@ fun serverSync(): ro.mbyte.sofalog.data.server.ServerSyncService =
 @Composable
 fun imdbRepository(): ImdbRepository = (LocalContext.current.applicationContext as SofalogApp).imdb
 
+@Composable
+fun tmdbKeys(): TmdbKeys = (LocalContext.current.applicationContext as SofalogApp).tmdbKeys
+
+@Composable
+fun tmdbClient(): TmdbClient = (LocalContext.current.applicationContext as SofalogApp).tmdb
+
 /** runCatching that lets coroutine cancellation through. */
 suspend fun <T> attempt(block: suspend () -> T): Result<T> = try {
     Result.success(block())
@@ -87,8 +94,8 @@ suspend fun <T> attempt(block: suspend () -> T): Result<T> = try {
 
 fun Throwable.userMessage(): String = when ((this as? TmdbException)?.reason) {
     TmdbException.Reason.NO_KEY ->
-        "This build has no TMDB key. Add tmdb.apiKey to androidApp/local.properties and rebuild."
-    TmdbException.Reason.BAD_KEY -> "TMDB refused the app's key."
+        "There is no TMDB key. Save your own under Settings → External services → TMDB key."
+    TmdbException.Reason.BAD_KEY -> "TMDB refused the key. Check or save your own under Settings → External services → TMDB key."
     TmdbException.Reason.NOT_FOUND -> "TMDB doesn't list this title."
     TmdbException.Reason.UNAVAILABLE -> "Couldn't reach TMDB. Check your connection and try again."
     TmdbException.Reason.SESSION_INVALID -> "TMDB no longer accepts this link."

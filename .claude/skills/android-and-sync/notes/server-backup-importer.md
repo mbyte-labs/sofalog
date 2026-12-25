@@ -65,3 +65,8 @@ The store primitives the importer shares moved to `common` and are exported ther
 `DeleteVideoRating`, `DeleteWatchlist`, `DeleteFavorite`, `InsertCopy`, `DeleteCopy`,
 `DeleteWatchByID`, and the `CopyKinds` list. **Phases 2 and 3 are complete** — the device's
 half of this importer is the first link's upload and restores while linked (`notes/device.md`).
+
+**The job's HTTP shape is the Ticket Box restore's**: one per user, in memory, the `POST` a 202
+under the larger body limit, the `GET` its status and last report to poll; a **409** while a file
+import of any kind runs for that user. Both answer a session as well as a token. While it runs,
+every device command is answered retry (`import_running`).

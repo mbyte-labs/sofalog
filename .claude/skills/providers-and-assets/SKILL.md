@@ -111,7 +111,19 @@ If a read path over existing local data can return 503 from a provider, the desi
 - Artwork (Steam CDN, `steamcdn-a.akamaihd.net/steam/apps/{appid}/…`):
   `capsule_231x87.jpg` = thumb, `library_600x900.jpg` = full.
 - Achievement icons: **single size** (D-005). `icon` and `icongray` are earned/unearned **state**
-  variants, not sizes; store both only if the UI distinguishes them.
+  variants, not sizes; store both only if the UI distinguishes them. They are already thumbnail-sized
+  (64×64), so the thumbnail path resolves to the same file.
+
+## YouTube (video thumbnails only, D-017)
+
+- `server/provider/youtube.go` is a **credential-free image client** with its own rate limiter —
+  no key, no quota, no metadata: TMDB names a video by its YouTube key and hosts no frame of it.
+- `/api/v1/video/youtube-thumbs/{key}` serves from `data/cache` and fetches on the first miss,
+  exactly like the poster proxy; a tracked item's thumbnails are filed under its `videos/`.
+- **One variant: `mqdefault` (320×180).** `maxresdefault` 404s for most videos and `hqdefault` is
+  4:3 with black bars, so there is no reliable second 16:9 size.
+- The DTO's video `url` is the YouTube watch page: a video card links out, it never opens the
+  lightbox and nothing embeds a player. The thumbnail URL is always sofalog's own.
 
 ## Jellyfin (the household's own server — a library to compare against, D-033)
 
@@ -238,19 +250,19 @@ incapable of touching library data.
 Never a hard delete on untrack:
 
 1. Last reference dropped → insert `pending_deletions` (see the reference-count queries in the
-   `sofalog-schema` skill). **A rating alone counts as a reference, and so does a watchlist row.** A
-   show is referenced six ways — state, watchlist, any episode watch, or a rating on the show, a
-   season or an episode.
+   `sofalog-schema` skill). **A rating, a watchlist row, a favorite or an owned copy alone counts as a
+   reference.** A show is referenced ten ways — state, watchlist, favorite, any episode watch, a
+   rating on the show, a season or an episode, or an owned copy on the show, a season or an episode.
 2. UI confirms when a user's action would orphan an item.
 3. Deferred sweep, after a grace period, **re-checks** the reference count, then deletes and does one
-   `os.RemoveAll` of the item directory. Because `user_watch_history`, `user_video_ratings` and
-   `user_video_watchlist` are polymorphic and therefore have **no FK**, their rows must be deleted
+   `os.RemoveAll` of the item directory. Because `user_watch_history`, `user_video_ratings`,
+   `user_video_watchlist`, `user_video_favorites`, `user_video_copies` and `user_tmdb_sync` are polymorphic and therefore have **no FK**, each one's rows must be deleted
    explicitly in the same transaction — and **before** the `shows` delete, since those statements read
    `seasons` and `episodes` which the show delete cascades away. The exact ordering is in the schema
    skill.
 4. Re-tracking before the sweep just deletes the `pending_deletions` row. Nothing re-downloads.
 
-The sweep also runs the **orphan check**: watch, rating and watchlist rows whose `target_id` no longer
+The sweep also runs the **orphan check**: watch, rating, watchlist, favorite, copy and TMDB-outbox rows whose `target_id` no longer
 resolves to a live catalog row. With no foreign keys on those columns this is the only thing that
 collects them, and it belongs here rather than in a new scheduled job (D-006).
 

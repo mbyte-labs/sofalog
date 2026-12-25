@@ -1,6 +1,7 @@
 package ro.mbyte.sofalog.data.tmdb
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -26,13 +27,21 @@ class TmdbException(val reason: Reason, cause: Throwable? = null) : Exception(re
 }
 
 /**
- * The device's own TMDB access (SPEC D-040). The key is built into the app; a v4 read token (a
- * JWT) is sent as a bearer header, a v3 key as the `api_key` parameter.
+ * The device's own TMDB access (SPEC D-040). The key is the user's own or the build's
+ * ([TmdbKeys], D-047); a v4 read token (a JWT) is sent as a bearer header, a v3 key as the `api_key` parameter.
  */
-class TmdbClient(private val apiKey: String, private val http: OkHttpClient) {
+class TmdbClient(private val keys: TmdbKeys, private val http: OkHttpClient) {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
-    val hasKey: Boolean get() = apiKey.isNotBlank()
+    val hasKey: Boolean get() = keys.current.isNotEmpty()
+
+    /** [hasKey], live: saving or removing the user's own key can change it. */
+    val keyAvailable: Flow<Boolean> get() = keys.available
+
+    /** Asks TMDB whether it accepts [key], before it is saved. Throws BAD_KEY when it does not. */
+    suspend fun checkKey(key: String) {
+        send("GET", "authentication", apiKey = key)
+    }
 
     suspend fun search(query: String): List<TmdbSearchResult> {
         val body = get("search/multi", "query" to query, "include_adult" to "false")
@@ -186,8 +195,9 @@ class TmdbClient(private val apiKey: String, private val http: OkHttpClient) {
         params: List<Pair<String, String>> = emptyList(),
         body: String? = null,
         session: String? = null,
+        apiKey: String = keys.current,
     ): String {
-        if (!hasKey) throw TmdbException(TmdbException.Reason.NO_KEY)
+        if (apiKey.isEmpty()) throw TmdbException(TmdbException.Reason.NO_KEY)
         val bearer = apiKey.startsWith("eyJ")
         val url = "$BASE/$path".toHttpUrl().newBuilder().apply {
             params.forEach { (k, v) -> addQueryParameter(k, v) }

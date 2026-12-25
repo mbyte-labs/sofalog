@@ -1,4 +1,4 @@
-package ro.mbyte.sofalog.data.omdb
+package ro.mbyte.sofalog.data
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
@@ -14,14 +14,15 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * The user's own OMDb key (SPEC D-041). A secret, so it is kept as the TMDB session id is
- * (TmdbSessionStore): outside the database, in one file in the no-backup directory — which no
- * device backup or transfer includes — encrypted with a key that never leaves this device's
- * keystore. It is never logged and never written to the app's backup file. A file that cannot be
- * read reads as "no key saved".
+ * One provider key of the user's own: their OMDb key (SPEC D-041) or their TMDB key (D-047). A
+ * secret, so it is kept as the TMDB session id is (TmdbSessionStore): outside the database, in one
+ * file in the no-backup directory — which no device backup or transfer includes — encrypted with a
+ * key that never leaves this device's keystore. It is never logged and never written to the app's
+ * backup file. A file that cannot be read reads as "no key saved". [fileName] and [alias] name what
+ * is already on users' phones: never change either.
  */
-class OmdbKeyStore(context: Context) {
-    private val file = AtomicFile(File(context.noBackupFilesDir, "omdb_key"))
+class SecretKeyStore(context: Context, fileName: String, private val alias: String) {
+    private val file = AtomicFile(File(context.noBackupFilesDir, fileName))
     private val held = MutableStateFlow(load())
 
     /** The saved key, or null. */
@@ -61,10 +62,10 @@ class OmdbKeyStore(context: Context) {
 
     private fun secret(): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        (store.getKey(alias, null) as? SecretKey)?.let { return it }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
             init(
-                KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                     .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                     .build(),
@@ -72,9 +73,11 @@ class OmdbKeyStore(context: Context) {
         }.generateKey()
     }
 
-    private companion object {
-        const val KEYSTORE = "AndroidKeyStore"
-        const val ALIAS = "sofalog_omdb_key"
-        const val TRANSFORMATION = "AES/GCM/NoPadding"
+    companion object {
+        private const val KEYSTORE = "AndroidKeyStore"
+        private const val TRANSFORMATION = "AES/GCM/NoPadding"
+
+        fun omdb(context: Context) = SecretKeyStore(context, "omdb_key", "sofalog_omdb_key")
+        fun tmdb(context: Context) = SecretKeyStore(context, "tmdb_key", "sofalog_tmdb_key")
     }
 }

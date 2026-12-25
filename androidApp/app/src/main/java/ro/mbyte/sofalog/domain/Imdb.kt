@@ -86,9 +86,3 @@ val IMDB_STALE_AFTER: Duration = Duration.ofDays(1)
 fun imdbRatingStale(fetchedAt: String, now: String): Boolean = runCatching {
     Duration.between(Instant.parse(fetchedAt), Instant.parse(now)) >= IMDB_STALE_AFTER
 }.getOrDefault(true)
-
-/** A key as the user pasted it: surrounding whitespace is never part of one. Null when nothing is left. */
-fun cleanOmdbKey(raw: String): String? = raw.trim().takeIf { it.isNotEmpty() && it.none(Char::isWhitespace) }
-
-/** What the settings page shows of a saved key: its last four characters, the rest masked. */
-fun maskOmdbKey(key: String): String = "••••" + key.takeLast(4).takeIf { key.length > 4 }.orEmpty()

@@ -100,7 +100,7 @@ class CatalogRefresher(
         val breaker = ProviderBreaker()
         var refreshed = 0
         var failed = 0
-        // No key, or a refused one: nothing can be fetched until the app is rebuilt.
+        // No key, or a refused one: nothing can be fetched until the user saves a working one.
         var blocked = false
 
         suspend fun pass(kind: MediaKind, ids: List<Long>, refresh: suspend (Long) -> Unit) {

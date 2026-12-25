@@ -56,7 +56,8 @@ mirrors what the household's Jellyfin server holds. Six rules hold it:
   `(show_tmdb_id, season_number)` through two compile-time whole-catalog maps in
   `jellyfin/store_jellyfin.go` (the `LibraryMovieFlags` pattern), and `replaceJellyfinLibrary` rewrites the
   table in ONE transaction — a failed scan leaves the previous answer standing. An untracked movie
-  on the server is simply not matched until tracked. **A season is present once ANY of its
+  on the server is simply not matched until tracked ("Scan now" after tracking covers the gap), and
+  a file Jellyfin never identified (no TMDB id) is invisible — there is nothing to match it on. **A season is present once ANY of its
   episodes is**, Specials included, and the row's `episodes` column counts the DISTINCT episode
   files found, surfaced as `jellyfin_episodes` (nullable) on `ShowSeason` and `SeasonDetails`.
   The pages compare it with the season's **aired** episodes (the season page's `airedEps`, the
@@ -70,7 +71,9 @@ mirrors what the household's Jellyfin server holds. Six rules hold it:
   Service); `JELLYFIN_SCAN_INTERVAL` default `6h`, `0` = button only, parsed by the refresh jobs'
   parser. `GET /video/jellyfin` (status + last report, in memory like the restore job) and
   `POST /video/jellyfin/scan` (202 with the status; 409 while running; 404 unconfigured; any
-  signed-in user). Presence, never playback — §9's scrobbling exclusion stands.
+  signed-in user). The report (`JellyfinScanReport`) is what the server holds
+  (`jellyfin_movies` / `jellyfin_series` / `jellyfin_episodes`), what matched (`matched_movies` /
+  `matched_seasons`) and a stable `error` code. Presence, never playback — §9's scrobbling exclusion stands.
 - **`provider.Jellyfin` in `server/provider/jellyfin.go`** is §5's seventh call site: the key rides
   the `Authorization: MediaBrowser Token="…"` header, never a URL; `redact` gained the
   `Token="…"` / `X-Emby-Token` arms; a 401/403 is `provider.ErrJellyfinAuth`, which deliberately

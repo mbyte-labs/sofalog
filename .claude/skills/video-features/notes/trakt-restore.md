@@ -10,7 +10,9 @@ Routes (session **or** device token):
   movies, shows, watches, ratings, watchlist, favorites, dropped, skipped). Writes nothing, starts
   no job, is not refused while an import runs.
 - `POST /api/v1/video/restore/trakt?mode=merge|overwrite` — body is the zip; 202 the job, `kind`
-  `trakt`. `GET` the same path polls it.
+  `trakt`. `GET` the same path polls it. `mode` is required (anything else is a 422); the SPA
+  preselects `merge`, the mode that cannot lose what Trakt does not know. `merge` leaves every
+  title the export does not name untouched.
 
 ## Server — `server/features/video/restore`
 

@@ -56,13 +56,4 @@ class ImdbTest {
         assertTrue(imdbRatingStale("2026-12-01T10:00:00Z", "2026-12-02T10:00:00Z"))
         assertTrue(imdbRatingStale("garbage", "2026-12-08T10:00:00Z"))
     }
-
-    @Test
-    fun aPastedKeyIsCleanedAndMasked() {
-        assertEquals("abcd1234", cleanOmdbKey("  abcd1234\n"))
-        assertNull(cleanOmdbKey("   "))
-        assertNull(cleanOmdbKey("abcd 1234"))
-        assertEquals("••••1234", maskOmdbKey("abcd1234"))
-        assertEquals("••••", maskOmdbKey("abc"))
-    }
 }

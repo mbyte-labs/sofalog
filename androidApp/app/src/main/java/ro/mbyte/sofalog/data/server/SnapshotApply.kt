@@ -252,9 +252,11 @@ internal suspend fun applySnapshot(
     } catch (e: TmdbException) {
         complete = false
         error = if (e.reason == TmdbException.Reason.NO_KEY) {
-            "This build has no TMDB key, so the server's titles cannot be fetched."
+            "There is no TMDB key, so the server's titles cannot be fetched. " +
+                "Save your own under Settings → External services → TMDB key."
         } else {
-            "TMDB refused the app's key, so the server's titles cannot be fetched."
+            "TMDB refused the key, so the server's titles cannot be fetched. " +
+                "Check or save your own under Settings → External services → TMDB key."
         }
     } catch (e: Exception) {
         complete = false

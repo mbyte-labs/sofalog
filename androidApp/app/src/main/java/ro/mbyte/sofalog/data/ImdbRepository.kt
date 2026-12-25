@@ -12,15 +12,14 @@ import ro.mbyte.sofalog.data.db.ImdbDao
 import ro.mbyte.sofalog.data.db.ImdbRatingEntity
 import ro.mbyte.sofalog.data.omdb.OmdbClient
 import ro.mbyte.sofalog.data.omdb.OmdbException
-import ro.mbyte.sofalog.data.omdb.OmdbKeyStore
 import ro.mbyte.sofalog.domain.Clock
 import ro.mbyte.sofalog.domain.ImdbLookup
 import ro.mbyte.sofalog.domain.ImdbRating
 import ro.mbyte.sofalog.domain.ImdbSlot
 import ro.mbyte.sofalog.domain.OmdbFailure
-import ro.mbyte.sofalog.domain.cleanOmdbKey
+import ro.mbyte.sofalog.domain.cleanApiKey
 import ro.mbyte.sofalog.domain.imdbRatingStale
-import ro.mbyte.sofalog.domain.maskOmdbKey
+import ro.mbyte.sofalog.domain.maskApiKey
 
 /**
  * IMDb scores through the user's own OMDb key (SPEC D-041). Without a saved key nothing here
@@ -31,14 +30,14 @@ import ro.mbyte.sofalog.domain.maskOmdbKey
 class ImdbRepository(
     private val dao: ImdbDao,
     private val omdb: OmdbClient,
-    private val keys: OmdbKeyStore,
+    private val keys: SecretKeyStore,
     private val clock: Clock,
 ) {
     /** Whether a key is saved: what shows or hides every IMDb slot. */
     val hasKey: Flow<Boolean> = keys.key.map { it != null }.distinctUntilChanged()
 
     /** The saved key with all but its end masked, for the settings page; null when none is saved. */
-    val maskedKey: Flow<String?> = keys.key.map { it?.let(::maskOmdbKey) }.distinctUntilChanged()
+    val maskedKey: Flow<String?> = keys.key.map { it?.let(::maskApiKey) }.distinctUntilChanged()
 
     /**
      * A page's IMDb slot, live: null while no key is saved or the title has no lookup. Collecting
@@ -86,7 +85,7 @@ class ImdbRepository(
      * both cases nothing is saved. A key whose daily limit is spent is a working key.
      */
     suspend fun saveKey(raw: String) {
-        val key = cleanOmdbKey(raw) ?: throw OmdbException(OmdbFailure.BAD_KEY)
+        val key = cleanApiKey(raw) ?: throw OmdbException(OmdbFailure.BAD_KEY)
         try {
             omdb.rating(key, ImdbLookup(PROBE_ID))
         } catch (e: OmdbException) {

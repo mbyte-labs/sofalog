@@ -11,15 +11,16 @@ import ro.mbyte.sofalog.data.BackupRepository
 import ro.mbyte.sofalog.data.CatalogRefresher
 import ro.mbyte.sofalog.data.ImdbRepository
 import ro.mbyte.sofalog.data.RestoreRepository
+import ro.mbyte.sofalog.data.SecretKeyStore
 import ro.mbyte.sofalog.data.VideoRepository
 import ro.mbyte.sofalog.data.db.AppDatabase
 import ro.mbyte.sofalog.data.omdb.OmdbClient
-import ro.mbyte.sofalog.data.omdb.OmdbKeyStore
 import ro.mbyte.sofalog.data.server.ServerClient
 import ro.mbyte.sofalog.data.server.ServerLinkService
 import ro.mbyte.sofalog.data.server.ServerLinkStore
 import ro.mbyte.sofalog.data.server.ServerSyncService
 import ro.mbyte.sofalog.data.tmdb.TmdbClient
+import ro.mbyte.sofalog.data.tmdb.TmdbKeys
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbAccountService
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbSessionStore
 import ro.mbyte.sofalog.domain.Clock
@@ -35,7 +36,10 @@ class SofalogApp : Application() {
 
     private val db by lazy { AppDatabase.open(this) }
     private val http by lazy { OkHttpClient() }
-    private val tmdb by lazy { TmdbClient(BuildConfig.TMDB_API_KEY, http) }
+
+    /** The TMDB key in use: the user's own, or the one this build carries (D-047). */
+    val tmdbKeys: TmdbKeys by lazy { TmdbKeys(SecretKeyStore.tmdb(this), BuildConfig.TMDB_API_KEY) }
+    val tmdb: TmdbClient by lazy { TmdbClient(tmdbKeys, http) }
 
     val repository: VideoRepository by lazy {
         VideoRepository(db = db, tmdb = tmdb, clock = Clock.System).also { repo ->
@@ -53,7 +57,7 @@ class SofalogApp : Application() {
     }
 
     /** IMDb scores through the user's own OMDb key (D-041); idle until one is saved. */
-    val imdb: ImdbRepository by lazy { ImdbRepository(db.imdbDao(), OmdbClient(http), OmdbKeyStore(this), Clock.System) }
+    val imdb: ImdbRepository by lazy { ImdbRepository(db.imdbDao(), OmdbClient(http), SecretKeyStore.omdb(this), Clock.System) }
 
     /** Re-fetches stale snapshots while the app is on screen; started and stopped by the activity. */
     val catalogRefresh: CatalogRefresher by lazy { CatalogRefresher(repository, appScope) }

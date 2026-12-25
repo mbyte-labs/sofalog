@@ -259,7 +259,8 @@ fun ImdbRatingsScreen(onMenu: () -> Unit, onAbout: () -> Unit) {
     }
 }
 
+/** One numbered line of a "How to get a key" card. */
 @Composable
-private fun Step(number: Int, text: String) {
+internal fun Step(number: Int, text: String) {
     Text("$number.  $text", style = MaterialTheme.typography.bodyMedium)
 }

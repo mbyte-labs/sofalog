@@ -139,7 +139,9 @@ fun AboutScreen(onMenu: () -> Unit) {
                         "Search results, titles, descriptions, air dates and artwork come from The " +
                             "Movie Database. This device contacts TMDB directly when you search, when " +
                             "you open a title you have not tracked yet, and when a tracked show is " +
-                            "refreshed. Artwork is loaded from TMDB's image servers.",
+                            "refreshed. Artwork is loaded from TMDB's image servers. It uses the key built into the app, " +
+                            "or your own if you save one under Settings → External services. Your key is stored " +
+                            "encrypted on this device, is sent only to TMDB and is never part of a backup.",
                     )
                     SettingsNote(
                         "Restoring a Ticket Box backup reads the file you pick and nothing else; the " +

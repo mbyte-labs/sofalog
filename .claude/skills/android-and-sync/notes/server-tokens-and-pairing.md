@@ -57,3 +57,19 @@ things hold it:
   and the row kept. Never a second revoke rule, never a hard delete.
 - **It never answers 404.** A token revoked from the web between the middleware's check and the
   handler is still a 204; a plain repeat is the middleware's 401.
+
+**Limits and edges of the three pieces above:**
+
+- **Tokens**: the mint takes a device name; the list answers **live** tokens only
+  (`revoked_at IS NULL`). Self only — no user id in the path, no admin bypass — and **at most 20
+  live tokens per account** (`maxActiveTokens`). An unknown or revoked `sfl_` token is a **401
+  even beside a valid session cookie**. The table has no expiry column; `last_used_at` is
+  rewritten **at most once an hour** (`tokenTouchAfter`) and is what the Devices page shows to
+  spot a stale device. The middleware stamps the presenting token's id beside the user's
+  (`httpx.TokenIDFrom`); a cookie request carries none.
+- **Pairing codes** (`pairingTTL` five minutes, `maxPendingPairings` five): in memory, so a
+  restart forgets them. The mint by hand on the Devices page is the fallback when the browser
+  hand-off cannot reach the app.
+- **`episodes.tmdb_id`**: `upsertEpisodes` is its one writer; a body naming no id **keeps the id
+  the row has**. A phantom episode TMDB no longer lists stays NULL; position is the fallback for
+  it and for a row not yet refreshed.

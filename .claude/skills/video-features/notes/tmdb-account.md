@@ -7,7 +7,8 @@ sixth call site (D-029). Seven rules hold it:
 - **The link is the consent; the setup is the opt-in (D-036).** `user_tmdb_accounts` (one row per
   user: TMDB's long-lived `tmdb_session_id`, account id, username, `linked_at`, `broken_at`, plus
   `setup_done` and the three switches `sync_ratings` / `sync_watchlist` / `sync_favorites`) is the
-  user's account; **linking queues nothing**. It is made through TMDB's approval page —
+  user's account; **linking queues nothing** — every switch is `0` at link time, so a write made
+  between linking and confirming the setup is not sent. It is made through TMDB's approval page —
   `GET /video/tmdb/link/start` (302 to TMDB, sets the `sofalog_tmdb_link` flow cookie) and
   `GET /video/tmdb/link/callback` (TMDB returns `request_token` + `approved`/`denied`; always a 302
   to `settings/tmdb?tmdb_link=ok|denied|expired|provider_unavailable|failed`, never JSON at a
@@ -25,7 +26,8 @@ sixth call site (D-029). Seven rules hold it:
   unlinked or broken user, or one who turned that kind off, writes nothing even if a caller forgot
   to ask. `UNIQUE(user_id, kind, target_type, target_id)` + `ON CONFLICT DO UPDATE`
   means one row per (kind, target) holding the current intent. `KickTMDBSync()` is nil-safe and is
-  never called inside `InTx`.
+  never called inside `InTx`; it signals `Core.TMDBSyncKick`, a buffered channel on the `Core`
+  because writers in four features wake a worker that lives in one.
 - **The watchlist mirrors automatically while its switch is on, exactly like ratings.** A
   per-action "also on TMDB?" chooser was built and removed in the same change: the setup answers
   the question per kind, once. The
@@ -62,8 +64,10 @@ sixth call site (D-029). Seven rules hold it:
   with `roundTMDBRating` (half up, clamped 1..10) OVERWRITING, `InsertWatchlist` / `InsertFavorite`
   insert-if-absent — and **never calls `EnqueueTMDBSync`**. A refused session marks the link
   broken as the worker would; an unreadable list fails the job (`cancelled` | `session_invalid` |
-  `provider_unavailable` | `internal`); `setup_done` is written at the job's END, so a failed pull
-  leaves the setup panel to be re-run and a re-run converges. `TMDBLinkStatus.pull` hides a job
+  `provider_unavailable` | `internal`); `setup_done` is written at the job's END (at submit, in the
+  setup's own tx, when no kind pulls), so a failed pull — or one cut by a restart — leaves the
+  setup panel to be re-run and a re-run converges. A pulled episode the show's snapshot lacks is
+  an `episode_not_found` skip, never a guess; nothing local is ever removed by a pull. `TMDBLinkStatus.pull` hides a job
   older than the current link.
 - **`provider.send` is the one request helper** (`get` is `send` with the method fixed). It maps a
   401 to the existing key error UNLESS the request carried `session_id` (or was the session

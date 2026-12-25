@@ -7,9 +7,10 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// The TMDB key is a build-time secret (SPEC D-040): `tmdb.apiKey` in the gitignored
-// local.properties, or the SOFALOG_TMDB_API_KEY environment variable. Never committed. A build
-// without one still works; the app says the key is missing wherever it would call TMDB.
+// The TMDB key (SPEC D-047): `tmdb.apiKey` in the gitignored local.properties, then the
+// SOFALOG_TMDB_API_KEY environment variable — neither committed — then the committed public key in
+// gradle.properties, which is what a build from source alone (F-Droid) gets. A build with none
+// still works; the app asks for the user's own key wherever it would call TMDB.
 val localProps = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use(::load)
@@ -19,6 +20,7 @@ fun secret(property: String, env: String): String =
     (localProps.getProperty(property) ?: System.getenv(env) ?: "").trim()
 
 val tmdbApiKey: String = secret("tmdb.apiKey", "SOFALOG_TMDB_API_KEY")
+    .ifEmpty { providers.gradleProperty("sofalog.publicTmdbApiKey").getOrElse("").trim() }
 
 // The release keystore, likewise never committed: four `release.*` entries in local.properties,
 // or the SOFALOG_KEYSTORE_* environment variables. It signs the GitHub APK and is the upload key

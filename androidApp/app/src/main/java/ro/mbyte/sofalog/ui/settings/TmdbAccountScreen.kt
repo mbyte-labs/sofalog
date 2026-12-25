@@ -245,9 +245,9 @@ fun TmdbAccountScreen(onMenu: () -> Unit, onAbout: () -> Unit) {
         val s = status ?: return@SettingsPage
         val pull = s.pull
         when {
-            // First: the server's link needs no TMDB key in this build.
+            // First: the server's link needs no TMDB key on this phone.
             s.serverLinked -> ServerLinkedCard(s, serverLink, serverPending, vm::setServerKinds)
-            !s.configured -> SettingsNote("This build has no TMDB key, so accounts cannot be linked.")
+            !s.configured -> SettingsNote("There is no TMDB key, so accounts cannot be linked. Save your own under Settings → External services → TMDB key.")
             s.awaitingApproval -> AwaitingCard(busy, { vm.finish(manual = true) }, vm::reopen, vm::cancelLink)
             !s.linked -> SurfaceCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

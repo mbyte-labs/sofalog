@@ -272,7 +272,10 @@ the naming convention is the boundary, and tests hit real SQLite (below).
 | `OIDC_PROVIDER_NAME` | no | Sign-in button label |
 
 Enabling OIDC **disables local authentication entirely** (D-018): login, setup, user creation and
-password changes return 404, and the boot probe never reports `setup_required`. The redirect URI is
+password changes return 404, and the boot probe never reports `setup_required`. The 404 carries a
+message naming the reason (`errLocalAuthDisabled`). Account management that is not authentication —
+listing, deleting, setting an email or display name — stays available; an admin correcting an
+address that differs from the IdP's (Settings → Users) is how a mismatched account gets linked. The redirect URI is
 `BASE_URL` + `/api/v1/auth/oidc/callback`, derived in `config`, never from request headers.
 
 Derive `cookieSecure` from the **scheme of `BASE_URL`**, not from the listener and not from

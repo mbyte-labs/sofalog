@@ -26,7 +26,7 @@ backup file's "absent means not there" does not apply here). Six things hold it:
   `Cache-Control: no-store`. **`provider.OMDb.APIKey()` has that route as its only caller** —
   never log it, never put it in an error or any other response. `omdbAvailable` **replaced**
   an `omdbApiKey` field (the key itself) without a version bump — the one recorded exception to
-  "never break an existing response shape" (SPEC D-040): it was on `main` only, in no release and
+  "never break an existing response shape", recorded here: it was on `main` only, in no release and
   read by no client. Do not treat it as precedent; any other removal adds a field or a version.
 - **`jellyfinSynced` is `Core.JellyfinSynced()`** (D-033): while true the snapshot carries no
   `jellyfin` copy and a `copyAdd` / `copyRemove` of that kind is refused, so the app shows the
@@ -37,3 +37,7 @@ backup file's "absent means not there" does not apply here). Six things hold it:
 `fixtures/video-rules/sync-config.json` holds the served document for each link state
 (`config_fixtures_test.go`; Kotlin: `ServerLinkTest` over `parseServerConfig`). Tests that only read a link
 seed it with `videotest.SeedTMDBLink`.
+
+`tmdbLink` is `{linked, broken, username, setupDone, sync{ratings, watchlist, favorites}}`.
+`serverTime` is RFC3339 UTC, the server's clock at the moment of the answer. The route is a pure
+local read: never a provider call, never a 503.

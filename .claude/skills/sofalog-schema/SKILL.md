@@ -60,7 +60,7 @@ Four per-user tables plus three infrastructure tables carry a `target_type` + `t
 > transaction, and the D-008 sweep runs an orphan check. This is the one integrity guarantee the
 > database will not give you.
 
-## Users, sessions, auth (migration 1 — includes the M5 shapes, per D-007)
+## Users, sessions, auth (migration 1 — includes the OIDC and API-token shapes, per D-007)
 
 ```sql
 CREATE TABLE users (
@@ -733,18 +733,20 @@ on purpose.
 carries its `target_type`:
 
 ```sql
--- MOVIE: state OR watchlist OR any watch OR any rating OR any owned copy
+-- MOVIE: state OR watchlist OR favorite OR any watch OR any rating OR any owned copy
 SELECT EXISTS (SELECT 1 FROM user_movie_states     WHERE movie_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_watchlist  WHERE target_type = 'movie' AND target_id = ?)
+    OR EXISTS (SELECT 1 FROM user_video_favorites  WHERE target_type = 'movie' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_watch_history    WHERE target_type = 'movie' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_ratings    WHERE target_type = 'movie' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_copies     WHERE target_type = 'movie' AND target_id = ?);
 
--- SHOW: NINE ways to be referenced. Missing any one deletes tracked data.
+-- SHOW: TEN ways to be referenced. Missing any one deletes tracked data.
 -- The show- and episode-target COPY arms are defensive, like the season-rating
 -- arm: unwritable through the API, but admitted by the CHECK.
 SELECT EXISTS (SELECT 1 FROM user_show_states      WHERE show_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_watchlist  WHERE target_type = 'show' AND target_id = ?)
+    OR EXISTS (SELECT 1 FROM user_video_favorites  WHERE target_type = 'show' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_watch_history wh
                JOIN episodes e ON e.id = wh.target_id
                WHERE wh.target_type = 'episode' AND e.show_id = ?)
@@ -766,7 +768,8 @@ SELECT EXISTS (SELECT 1 FROM user_show_states      WHERE show_id = ?)
 -- game:  user_game_states OR user_game_ratings OR user_achievements (via game_achievements)
 ```
 
-"Any tracked state at all" includes **merely rated** and **merely watchlisted** — both are references.
+"Any tracked state at all" includes **merely rated**, **merely watchlisted**, **merely favorited** and
+**merely owned** — each alone is a reference.
 
 **The mirror obligation.** Polymorphic rows have no FK, so deleting a show must remove them
 explicitly, **before** the `shows` delete cascades `seasons`/`episodes` away (these subqueries read
@@ -785,36 +788,46 @@ DELETE FROM user_video_copies
     OR (target_type = 'season'  AND target_id IN (SELECT id FROM seasons  WHERE show_id = ?))
     OR (target_type = 'episode' AND target_id IN (SELECT id FROM episodes WHERE show_id = ?));
 DELETE FROM user_video_watchlist WHERE target_type = 'show' AND target_id = ?;
+DELETE FROM user_video_favorites WHERE target_type = 'show' AND target_id = ?;
+DELETE FROM user_tmdb_sync      -- the TMDB outbox is polymorphic too (D-029)
+ WHERE (target_type = 'show'    AND target_id = ?)
+    OR (target_type = 'episode' AND target_id IN (SELECT id FROM episodes WHERE show_id = ?));
 -- only now: DELETE FROM shows WHERE id = ?   (seasons/episodes cascade)
 ```
 
 **What the scheduled refresh selects** (D-025; `refresh/store_refresh.go`). Two disjoint classes, each with
 its own interval, over rows whose `fetched_at` predates a Go-computed cutoff. Every arm reads what
-ANY user holds — one user dropping a show never starves another's calendar — and a watchlist row
-always puts an item in the ACTIVE class:
+ANY user holds — one user dropping a show never starves another's calendar — and a watchlist row or
+a favorite (D-030) always puts an item in the ACTIVE class:
 
 ```sql
--- ACTIVE shows: on any watchlist, or followed and still in production (NULL = in production)
+-- ACTIVE shows: on any watchlist or among any favorites, or followed and still in production
+-- (NULL = in production)
 SELECT id, tmdb_id FROM shows
 WHERE fetched_at < ?
   AND (EXISTS (SELECT 1 FROM user_video_watchlist wl
                WHERE wl.target_type = 'show' AND wl.target_id = shows.id)
+       OR EXISTS (SELECT 1 FROM user_video_favorites fv
+                  WHERE fv.target_type = 'show' AND fv.target_id = shows.id)
        OR (EXISTS (SELECT 1 FROM user_show_states ss
                    WHERE ss.show_id = shows.id AND ss.status <> 'dropped')
            AND (shows.status IS NULL OR shows.status NOT IN ('Ended', 'Canceled'))));
 
--- ARCHIVE shows: followed, ended or cancelled, and on nobody's watchlist
+-- ARCHIVE shows: followed, ended or cancelled, on nobody's watchlist and among nobody's favorites
 SELECT id, tmdb_id FROM shows
 WHERE fetched_at < ?
   AND NOT EXISTS (SELECT 1 FROM user_video_watchlist wl
                   WHERE wl.target_type = 'show' AND wl.target_id = shows.id)
+  AND NOT EXISTS (SELECT 1 FROM user_video_favorites fv
+                  WHERE fv.target_type = 'show' AND fv.target_id = shows.id)
   AND EXISTS (SELECT 1 FROM user_show_states ss
               WHERE ss.show_id = shows.id AND ss.status <> 'dropped')
   AND shows.status IN ('Ended', 'Canceled');
 ```
 
-Movies follow the same shape: active = `EXISTS` watchlist (`target_type = 'movie'`); archive =
-`NOT EXISTS` watchlist `AND EXISTS user_watch_history` (`target_type = 'movie'`). A show's **open
+Movies follow the same shape: active = `EXISTS` watchlist `OR EXISTS` favorites
+(`target_type = 'movie'`); archive = `NOT EXISTS` watchlist `AND NOT EXISTS` favorites
+`AND EXISTS user_watch_history` (`target_type = 'movie'`). A show's **open
 seasons** — the ones the job re-fetches — are its highest `season_number`, plus any non-special
 season with an episode whose `air_date IS NULL OR air_date > :today`, each only if its own
 `fetched_at` is due. The sweep's targets are every non-dropped `user_show_states` row `UNION` every

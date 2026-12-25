@@ -398,9 +398,11 @@ internal suspend fun runRestore(
         error = RESTORE_CANCELLED_MESSAGE
     } catch (e: TmdbException) {
         error = if (e.reason == TmdbException.Reason.NO_KEY) {
-            "This build has no TMDB key, so titles cannot be fetched."
+            "There is no TMDB key, so titles cannot be fetched. " +
+                "Save your own under Settings → External services → TMDB key."
         } else {
-            "TMDB refused the app's key, so titles cannot be fetched."
+            "TMDB refused the key, so titles cannot be fetched. " +
+                "Check or save your own under Settings → External services → TMDB key."
         }
     } catch (e: Exception) {
         error = RESTORE_INTERNAL_MESSAGE

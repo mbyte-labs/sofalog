@@ -18,14 +18,17 @@ route `video/trending`, nav "Discover", tabs Trending / Popular / For you — th
   by `tmdb_id`, never a second call. `id` non-null means the catalog holds it and the card links by
   local id. **No new SQL** was added for this. Both routes answer **`TrendingPage`**
   (`entries`, `page`, `total_pages`) — TMDB's own paging envelope, the spec's one paged object;
-  the SPA's "Load more" asks for `page + 1` and appends.
+  the SPA's "Load more" asks for `page + 1` and appends. `page` is 1..500 on both routes
+  (`parsePage`; TMDB serves no page past 500) — anything else is a 422. A request is one TMDB
+  call (two for Discover's `all`), then the two local reads.
 - **Trending `all` is ONE call to `/trending/all`** and keeps TMDB's cross-type order, dropping
   `person` rows (so a page can be short of 20); a single kind calls its own list, and the kind
   asked for is the fact, not the row's discriminator. **Trending takes no filters** — TMDB offers
   none there, and filtering after the fetch would thin every page; do not add them.
 - **Discover is `/discover/{movie|tv}` with TMDB doing the filtering.** `provider.DiscoverQuery`
   is kind-neutral; `provider.Discover` owns TMDB's per-kind parameter names
-  (`primary_release_date.*` vs `first_air_date.*`, the `newest` sort likewise). Genres are
+  (`primary_release_date.*` vs `first_air_date.*`, the `newest` sort likewise). `sort` is
+  `popularity` (the default, TMDB's popular order) | `rating` | `newest` | `votes`. Genres are
   comma-joined (AND), providers pipe-joined (OR). `discoverQuery` in the service owns every 422 and
   two defaults: `sort=rating` without `votes_min` sends `vote_count.gte=200`, and `sort=newest`
   caps the date at the user's today (D-038). **`all` is both kinds' page merged by the sort's own key
@@ -37,7 +40,8 @@ route `video/trending`, nav "Discover", tabs Trending / Popular / For you — th
 - **Option lists are cached in the provider like `/configuration`** (`Genres`, `Languages`,
   `WatchProviders`, success only, under `c.mu`) and projected by `DiscoverOptions`: languages
   sorted by name with `xx` dropped, providers movie ∪ tv by id in display order, logos through the
-  poster proxy (cache, never `data/assets`). Their 503 leaves the grid working; the SPA says so.
+  poster proxy (cache, never `data/assets`). Nothing expires them — a restart is the refresh.
+  Their 503 leaves the grid working; the SPA says so.
 - **No disclaimer on the page** — a footnote links to Data Sources, whose TMDB article names the
   lists and the region-carrying request. No `rank` field, and the cards wear no rank badge (removed on request).
 

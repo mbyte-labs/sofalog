@@ -14,3 +14,8 @@ subqueries in `UserShowFlags` — **server-computed** because a mean of the seas
 weight seasons, not episodes; null / 0 when untracked. The display is `EpisodeAverage.svelte`,
 shared by the season page's "Your rating" slot and the show page's "Your average" card beside
 its scores (the show's own rating is the third stack of that row, `details/YourScore.svelte`).
+
+`RateableTargets` (`movie`, `show`, `episode`) is in `common/service_tracking.go`; a season rating
+is a 422. `EpisodeAverage` renders the mean with a rated-of-total count ("7 of 13 episodes rated")
+and a note that seasons aren't rated directly — recomputed from `user_video_ratings` per request,
+never a stored season rating.

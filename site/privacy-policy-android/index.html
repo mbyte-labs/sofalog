@@ -42,7 +42,7 @@
         <p class="kicker">Privacy policy · Android app</p>
         <h1>What the sofalog app does with your data</h1>
         <p class="meta">
-          Effective 7 December 2026 · applies to the sofalog app for Android
+          Effective 25 December 2026 · applies to the sofalog app for Android
         </p>
 
         <p class="lede">
@@ -112,6 +112,10 @@
             kept for a day.
           </li>
           <li>
+            <strong>A TMDB key of your own, if you save one</strong>, stored
+            encrypted and sent only to TMDB.
+          </li>
+          <li>
             <strong>A server link, if you make one</strong>: the server's
             address, the name you gave this device, and the access token the
             server issued, stored encrypted; plus the changes still waiting to
@@ -132,10 +136,10 @@
           your Google account, and in a direct transfer to a new phone. That
           copy is made and held by Google under your Google account and Google's
           privacy policy; the developer of sofalog has no access to it. The
-          secret that links a TMDB account, a saved OMDb key and a server's
-          address and access token are kept out of both. You can turn this off,
-          or delete the backup, in your phone's and your Google account's backup
-          settings.
+          secret that links a TMDB account, a saved TMDB or OMDb key and a
+          server's address and access token are kept out of both. You can turn
+          this off, or delete the backup, in your phone's and your Google
+          account's backup settings.
         </p>
 
         <h2>Backup files you create</h2>
@@ -143,8 +147,8 @@
           Under Settings you can save your library to a backup file, or share
           that file with another app. The file holds your watch history,
           ratings, watchlist, favorites, dropped shows and owned copies, and
-          never your settings, a TMDB link, an OMDb key or a server link. It
-          goes only where you put it, and whoever holds the file can read it.
+          never your settings, a TMDB link, a TMDB or OMDb key or a server link.
+          It goes only where you put it, and whoever holds the file can read it.
           Restoring reads the one file you pick, either a sofalog backup or a
           Ticket Box export, and nothing else on the device. While the app is
           linked to a sofalog server, the file you pick is sent to that server
@@ -166,10 +170,11 @@
             type, the ids of the titles it fetches, and the filters you pick on
             the Discover page, which can include your "where to watch" country.
             These requests use an API key that belongs to the app, the same for
-            every user, and carry nothing that identifies you. Posters and other
-            images are loaded from TMDB's image servers. The "where to watch"
-            listings are sourced by TMDB from JustWatch; the app never contacts
-            JustWatch.
+            every user, and carry nothing that identifies you. If you save a
+            TMDB key of your own, they use that key instead, which TMDB can
+            connect to the account you got it from. Posters and other images are
+            loaded from TMDB's image servers. The "where to watch" listings are
+            sourced by TMDB from JustWatch; the app never contacts JustWatch.
           </li>
           <li>
             <strong>YouTube</strong> supplies the thumbnail images of trailers.
@@ -360,8 +365,8 @@
           tells you, before pairing, that your library and the access token will
           cross the network unencrypted, and asks you to confirm. Your library
           sits in the app's private storage, which Android keeps other apps out
-          of, and the TMDB session id, the OMDb key and the server's access
-          token are stored encrypted.
+          of, and the TMDB session id, a saved TMDB key, the OMDb key and the
+          server's access token are stored encrypted.
         </p>
 
         <h2>Children</h2>

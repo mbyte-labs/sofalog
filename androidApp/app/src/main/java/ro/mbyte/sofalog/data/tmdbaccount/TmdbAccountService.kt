@@ -53,7 +53,7 @@ import kotlin.coroutines.coroutineContext
 
 /** The TMDB account page's whole state. */
 data class TmdbLinkStatus(
-    /** False when this build has no TMDB key: nothing can be linked. */
+    /** False when there is no TMDB key, neither the build's nor the user's: nothing can be linked. */
     val configured: Boolean = true,
     val account: TmdbAccountEntity? = null,
     /** Changes waiting to be sent. */
@@ -112,8 +112,8 @@ class TmdbAccountService(
     val status: Flow<TmdbLinkStatus> =
         combine(dao.observeAccount(), dao.observePending(), awaiting, pull, dao.observeServerLinked()) {
                 account, pending, waiting, job, serverLinked ->
-            TmdbLinkStatus(tmdb.hasKey, account, pending, waiting, job, serverLinked)
-        }
+            TmdbLinkStatus(true, account, pending, waiting, job, serverLinked)
+        }.combine(tmdb.keyAvailable) { status, hasKey -> status.copy(configured = hasKey) }
 
     // ------------------------------------------------------------------ linking
 

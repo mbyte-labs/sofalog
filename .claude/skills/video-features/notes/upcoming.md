@@ -42,3 +42,7 @@ SPEC §6 used to say "followed shows" alone. Six rules hold it:
 page, the season page and `WatchLogDialog` share (each used to hand-roll it), plus
 `formatCalendarDay` / `daysFromToday` for the day headings. Both now delegate to `src/lib/time.js`
 (D-038, below).
+
+The full order is `on_date, sort_name, kind, show_id, season_number, episode_number, item_id` —
+`show_id` precedes season and number so two shows sharing a title never interleave. The page's
+window picker offers 14, 30, 90 (default) and 365 days.

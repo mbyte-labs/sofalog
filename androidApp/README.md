@@ -34,11 +34,13 @@ watch), and three cards: Search, Trending on TMDB (the Discover page) and Settin
 **Settings** (`ui/settings/`, in the menu) mirrors the web app's as far as a device can. Like
 every page, each one carries the menu button in its top bar; going back is the system gesture:
 - **About** — the logo and version, the story, where your data lives and the community links; the one home of the TMDB notice.
-- **External services** — one entry holding the two outside services you connect yourself, **IMDb
-  ratings** and the **TMDB account** (both described in this list), each card showing where it stands.
+- **External services** — one entry holding the outside services you connect yourself, **IMDb
+  ratings**, the **TMDB account** and the **TMDB key** (each described in this list), each card showing where it stands.
 - **IMDb ratings** (under External services) — save, replace or remove your own OMDb key; with one saved the movie, show
   and episode pages show IMDb's score (SPEC D-041, below). Linked to a server that has a key, a
   phone with none is offered the server's.
+- **TMDB key** (under External services) — save, replace or remove your own TMDB key, used instead
+  of the one built into the app (SPEC D-047).
 - **Account** — the **time zone** (follows the device until one is picked; it decides where the
   day ends and how every instant is shown) and the **where-to-watch country** (default `RO`; each
   tracked title refetches its listing once, on its next view). Both live in the `settings` table
@@ -263,7 +265,7 @@ score and vote count beside TMDB's; without one that stack is hidden and OMDb is
 A score is fetched only when its page is opened and kept for a day (`imdb_ratings`), because the
 free key allows 1,000 requests a day; an episode is looked up by its show's IMDb id and its season
 and episode numbers, so a show IMDb numbers differently can show no score for an episode. The key
-is stored encrypted in the no-backup directory (`data/omdb/OmdbKeyStore.kt`) and is in no backup;
+is stored encrypted in the no-backup directory (`data/SecretKeyStore.kt`) and is in no backup;
 removing it also forgets the fetched scores. The rules are `domain/Imdb.kt`, covered by `ImdbTest`.
 
 Pairing with a server is built (Settings → Server, SPEC D-040): type the address you open sofalog
@@ -315,15 +317,17 @@ It comes back as an ordinary copy kind after unlinking.
 
 ## TMDB key
 
-The app calls TMDB itself, with a key supplied at build time and never committed. Put it in the
-gitignored `local.properties`:
+The app calls TMDB itself, with the key it was built with or one the user saves in Settings. For
+your own builds, put a key in the gitignored `local.properties`:
 
 ```
 tmdb.apiKey=<a TMDB v3 API key, or a v4 read access token>
 ```
 
-or set `SOFALOG_TMDB_API_KEY` in the environment. A build without a key still runs; it says the
-key is missing wherever it would call TMDB.
+or set `SOFALOG_TMDB_API_KEY` in the environment. With neither, the build uses
+`sofalog.publicTmdbApiKey` from the committed `gradle.properties`: a public key made only for builds
+from source, such as F-Droid's (SPEC D-047). Never put another key there. A build with no key at
+all still runs; it asks for the user's own key wherever it would call TMDB.
 
 ## Layout
 

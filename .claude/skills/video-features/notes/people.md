@@ -23,3 +23,6 @@ first then newest first. The portrait is `w185` / `h632` (TMDB's profile ladder 
 `proxySizes`) through the cache proxy only; a person owns no `data/assets` directory. SPA:
 `PersonDetailsPage.svelte` on `DetailHero`, `CreditCard.svelte` for the grid (kind chip, the
 library mark tabs, link by local id when held else by `tmdb_id`), the Movies/Shows filter client-side.
+
+`known_for_department` (nullable, TMDB's "Acting", "Directing", …) names the person's craft on the
+hero, so a director who also acts is not described as an actor. There is no `crew` array.

@@ -90,3 +90,30 @@ fifteen rules above made code. Seven things hold it:
   the Kotlin outbox runs it too (`SyncCommandsTest`, which builds each valid case through
   `SyncCommands`).
 - **It answers a session as well as a token**, like the snapshot, and is never a 503.
+
+**Wire values and edges not spelled out above:**
+
+- **The snapshot has no `format` / `schemaVersion` / `exportedAt` envelope** — it is not a file,
+  and an export instant would change the revision on every call. `movies` and `shows` are always
+  present. `title` travels (for the device's skip report), so a TMDB retitle moves the revision
+  once and costs one pull that applies nothing. The revision rides in the 200's body — not
+  `ETag` / `If-None-Match`, which a reverse proxy may weaken or strip.
+- **The batch's body is `{"commands":[…]}`**, one result per command in the order sent. The
+  twelve `type`s: `watch`, `watchDelete`, `rate`, `unrate`, `watchlistAdd`, `watchlistRemove`,
+  `favoriteAdd`, `favoriteRemove`, `copyAdd`, `copyRemove`, `drop`, `undrop`. `status`:
+  `applied` | `alreadyApplied` | `refused` | `retry` | `unsupported`. `reason` on a refusal:
+  `validation` | `not_found` | `conflict`; on a retry: `provider_unavailable` | `time_budget` |
+  `held_back` | `clock_ahead` | `not_listed_yet` | `import_running` | `internal`.
+- **A `copyAdd` / `copyRemove` whose target is `show` is refused** (the app sends one per
+  season). After the 20-second budget a command that needs no fetch is still applied; one that
+  needs one is `time_budget` and holds its title.
+- **The per-request season refresh is skipped when that very command materialised the show
+  whole.**
+- **`user_sync_commands` is keyed `(user_id, command_id)`** — an id is the client's own, unique
+  per user only. A replayed id is answered from its record: `alreadyApplied`, or `refused` with
+  the first refusal's reason and message. **The same batch arriving twice at once is settled by
+  that key**: the second writer's transaction finds the id taken, rolls back, and answers
+  `alreadyApplied`.
+- **An instant becomes** the rating's `updated_at`, the listing's or the copy's added date, the
+  drop's instant; the recompute's `today` and `now` keep the real clock. A `clock_ahead` command
+  is never recorded and, like any retry, holds back later commands on its title.

@@ -5,7 +5,7 @@ description: Use before changing, reviewing or planning anything in androidApp/ 
 
 # Android app and the linked-device protocol — implementation notes
 
-The product reasoning is `SPEC.md` D-040 (and D-041 for the app's IMDb scores). CLAUDE.md keeps
+The product reasoning is `SPEC.md` D-040 (and D-041 for the app's IMDb scores, D-047 for its TMDB key). CLAUDE.md keeps
 the handful of rules that apply everywhere; these notes are the detail.
 
 **Read the notes for every part a change touches before editing.** A server change to a write
@@ -16,7 +16,7 @@ update its notes file in the same commit — and `SPEC.md` if a rule changed.
 | Part | Notes |
 |---|---|
 | D-040's scope and the fifteen protocol rules (push/pull, commands, instants, retries, imports, http, files) | [notes/protocol.md](notes/protocol.md) |
-| The app as built: shared fixtures, foreground refresh, pull-to-refresh, Settings, IMDb (D-041), Discover, person, Stats, Upcoming, Lists, on-device TMDB link and Ticket Box restore, the Trakt export restore (D-045), the backup file, the detail pages, the device half of pairing, the outbox and its push, the snapshot pull and its first-link gate, the first link's upload, the configuration applied (zone, country, OMDb offer), restores on the server while linked, the TMDB screen's server link, the Jellyfin-owned copy kind | [notes/device.md](notes/device.md) |
+| The app as built: shared fixtures, foreground refresh, pull-to-refresh, Settings, IMDb (D-041), the TMDB key (D-047), Discover, person, Stats, Upcoming, Lists, on-device TMDB link and Ticket Box restore, the Trakt export restore (D-045), the backup file, the detail pages, the device half of pairing, the outbox and its push, the snapshot pull and its first-link gate, the first link's upload, the configuration applied (zone, country, OMDb offer), restores on the server while linked, the TMDB screen's server link, the Jellyfin-owned copy kind | [notes/device.md](notes/device.md) |
 | Server: `episodes.tmdb_id`, API tokens, the Devices page, browser pairing, the token self-revoke | [notes/server-tokens-and-pairing.md](notes/server-tokens-and-pairing.md) |
 | Server: the snapshot and the command batch (`devicesync`) | [notes/server-snapshot-and-batch.md](notes/server-snapshot-and-batch.md) |
 | Server: the configuration read | [notes/server-config.md](notes/server-config.md) |

@@ -22,7 +22,8 @@ display and the server's "today"**. Five rules hold it:
   embeds `time/tzdata`), shared by config, auth and video.
 - **SPA: `src/lib/time.js`** renders every instant in `effective_timezone` (`formatInstant`,
   `zonedFormat`), derives the day (`dayOf`, `today`), and converts the watch dialog's fields
-  (`wallTimeToInstant`). **Never** `toLocaleString`, `getHours`, `getDate` or
+  (`wallTimeToInstant`: a wall time a spring-forward skips lands after the jump, one a fall-back
+  repeats takes its first occurrence). **Never** `toLocaleString`, `getHours`, `getDate` or
   `new Date(y, m, d, …)` on an instant — they read the device's zone. Plain `YYYY-MM-DD` dates are
   formatted anchored at UTC midnight with a UTC formatter (`formatDay`), so no zone moves them. The
   Account page's "Time zone" card saves on change like the matching switch.

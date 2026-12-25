@@ -68,6 +68,7 @@ import ro.mbyte.sofalog.ui.settings.TicketBoxRestoreScreen
 import ro.mbyte.sofalog.ui.settings.TraktRestoreScreen
 import ro.mbyte.sofalog.ui.settings.ImdbRatingsScreen
 import ro.mbyte.sofalog.ui.settings.TmdbAccountScreen
+import ro.mbyte.sofalog.ui.settings.TmdbKeyScreen
 import ro.mbyte.sofalog.ui.settings.ZonePickerScreen
 import ro.mbyte.sofalog.ui.stats.StatsScreen
 import ro.mbyte.sofalog.ui.upcoming.UpcomingScreen
@@ -96,6 +97,7 @@ private const val SETTINGS_TRAKT_RESTORE = "settings/restore/trakt"
 private const val SETTINGS_BACKUP = "settings/backup"
 private const val SETTINGS_SERVICES = "settings/services"
 private const val SETTINGS_TMDB = "settings/tmdb"
+private const val SETTINGS_TMDB_KEY = "settings/tmdb-key"
 private const val SETTINGS_IMDB = "settings/imdb"
 private const val SETTINGS_SERVER = "settings/server"
 
@@ -254,12 +256,14 @@ fun SofalogNav() {
                     onMenu = openMenu,
                     onTmdb = { push(SETTINGS_TMDB) },
                     onImdb = { push(SETTINGS_IMDB) },
+                    onTmdbKey = { push(SETTINGS_TMDB_KEY) },
                 )
             }
             composable(SETTINGS_TMDB) {
                 TmdbAccountScreen(onMenu = openMenu, onAbout = { push(ABOUT) })
             }
             composable(SETTINGS_SERVER) { ServerScreen(onMenu = openMenu) }
+            composable(SETTINGS_TMDB_KEY) { TmdbKeyScreen(onMenu = openMenu, onAbout = { push(ABOUT) }) }
             composable(SETTINGS_IMDB) {
                 ImdbRatingsScreen(onMenu = openMenu, onAbout = { push(ABOUT) })
             }
