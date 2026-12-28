@@ -15,8 +15,12 @@ import (
 // would delete the row anyway, and "dropped" — the one value a recompute
 // carries through — is meant to go here too.
 //
-// None of these has a foreign key from another table, and the polymorphic
-// ones need no target_type: the predicate is the user, not a target.
+// The one foreign key between these tables is user_video_list_items.list_id,
+// which references user_video_lists (D-048) — which is why the items are
+// emptied before their lists, and the one place where the order between two
+// entries matters. No table outside the list references any of them. The
+// polymorphic ones need no
+// target_type: the predicate is the user, not a target.
 //
 // A new per-user library table must be added here: the list is what "Delete
 // movies and shows" (D-044) and a Trakt restore that overwrites (D-045) remove.
@@ -29,6 +33,9 @@ var LibraryTables = []string{
 	"user_video_watchlist",
 	"user_video_favorites",
 	"user_video_copies",
+	// Custom lists (D-048): the items before the lists they belong to.
+	"user_video_list_items",
+	"user_video_lists",
 }
 
 // DeleteLibrary empties every library table of one user's rows. The table

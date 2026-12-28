@@ -36,11 +36,21 @@ func TestBackupDocumentFixtures(t *testing.T) {
 
 	for _, c := range file.Cases {
 		t.Run(c.Name, func(t *testing.T) {
-			movies, shows := foldSnapshot(c.Rows)
-			encoded, err := json.Marshal(struct {
+			movies, shows, lists := foldSnapshot(c.Rows)
+			// A case written before custom lists (D-048) names no `lists`:
+			// its rows hold none, and the two title lists are the document.
+			var doc any = struct {
 				Movies []common.BackupMovie `json:"movies"`
 				Shows  []common.BackupShow  `json:"shows"`
-			}{movies, shows})
+			}{movies, shows}
+			if len(lists) > 0 {
+				doc = struct {
+					Movies []common.BackupMovie `json:"movies"`
+					Shows  []common.BackupShow  `json:"shows"`
+					Lists  []common.BackupList  `json:"lists"`
+				}{movies, shows, lists}
+			}
+			encoded, err := json.Marshal(doc)
 			if err != nil {
 				t.Fatalf("encoding: %v", err)
 			}

@@ -47,6 +47,7 @@
   import BrandIcon from '../common/components/BrandIcon.svelte'
   import ImdbScore from '../common/components/ImdbScore.svelte'
   import CastRow from './CastRow.svelte'
+  import AddToListDialog from '../common/components/AddToListDialog.svelte'
   import ChoiceDialog from '../common/components/ChoiceDialog.svelte'
   import DetailHero from '../common/components/DetailHero.svelte'
   import EpisodeAverage from './EpisodeAverage.svelte'
@@ -165,6 +166,16 @@
   function trackTarget() {
     if (view.state !== 'loaded') return {}
     return view.show.id != null ? { id: view.show.id } : { tmdbId: view.show.tmdb_id }
+  }
+
+  /** Whether the "add to a list" picker (D-048) is up. */
+  let listsOpen = $state(false)
+
+  /** @param {import('../common/api.js').TrackResult} res an add that tracked the show */
+  function adoptListed(res) {
+    if (view.state !== 'loaded') return
+    view.show.id = res.target_id
+    view.show.tracked = true
   }
 
   // Whether the bulk dialog is up, and a failed save shown inside it — the
@@ -982,6 +993,22 @@
                 />
               </svg>
             </button>
+            <!-- The user's own lists (D-048): not a toggle — a title can be on
+                 several — so it opens the picker. -->
+            <button
+              class="icon-toggle"
+              onclick={() => (listsOpen = true)}
+              disabled={tracking}
+              aria-label="Add to a list"
+              title="Add to a list"
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M3 6h12v2H3V6zm0 4h12v2H3v-2zm0 4h8v2H3v-2zm15-2v3h3v2h-3v3h-2v-3h-3v-2h3v-3h2z"
+                />
+              </svg>
+            </button>
           </div>
           {#if trackError}
             <p class="demo-hint" role="alert">{trackError}</p>
@@ -989,8 +1016,8 @@
             <!-- Any of the three buttons pulls the show local, so say what
                  that costs before the user commits to it. -->
             <p class="demo-hint">
-              Marking, watchlisting or favoriting downloads the whole show for offline use; marking
-              also marks every aired episode.
+              Marking, watchlisting, favoriting or adding to a list downloads the whole show for
+              offline use; marking also marks every aired episode.
             </p>
           {/if}
         </div>
@@ -1174,6 +1201,16 @@
         error={dropError}
         onconfirm={onConfirmDrop}
         oncancel={() => (dropOpen = false)}
+      />
+    {/if}
+
+    {#if listsOpen}
+      <AddToListDialog
+        targetType="show"
+        target={{ id: view.show.id, tmdbId: view.show.tmdb_id }}
+        subject={view.show.title}
+        ontracked={adoptListed}
+        onclose={() => (listsOpen = false)}
       />
     {/if}
 

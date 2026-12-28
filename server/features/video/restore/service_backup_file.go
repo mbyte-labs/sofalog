@@ -74,6 +74,25 @@ type SofalogBackup struct {
 	AppVersion    *string              `json:"appVersion"`
 	Movies        []SofalogBackupMovie `json:"movies"`
 	Shows         []SofalogBackupShow  `json:"shows"`
+	// From version 2 (D-048). A version 1 file has none, here or in a title.
+	Lists []SofalogBackupList `json:"lists"`
+}
+
+// SofalogBackupList is one custom list at the file's top level.
+type SofalogBackupList struct {
+	ID          *string `json:"id"`
+	Name        *string `json:"name"`
+	Description *string `json:"description"`
+	OrderBy     *string `json:"orderBy"`
+	Order       *string `json:"order"`
+	CreatedAt   *string `json:"createdAt"`
+}
+
+// SofalogBackupListItem is one title's place on one custom list.
+type SofalogBackupListItem struct {
+	ID       *string `json:"id"`
+	AddedAt  *string `json:"addedAt"`
+	Position *int    `json:"position"`
 }
 
 type SofalogBackupRating struct {
@@ -95,13 +114,14 @@ type SofalogBackupSeasonCopy struct {
 // Title is for whoever opens the file; the import never resolves by it, and
 // uses it only to name a skipped entry before the catalog can.
 type SofalogBackupMovie struct {
-	TMDBID      *int64               `json:"tmdbId"`
-	Title       *string              `json:"title"`
-	Watches     []string             `json:"watches"`
-	Rating      *SofalogBackupRating `json:"rating"`
-	WatchlistAt *string              `json:"watchlistAt"`
-	FavoriteAt  *string              `json:"favoriteAt"`
-	Copies      []SofalogBackupCopy  `json:"copies"`
+	TMDBID      *int64                  `json:"tmdbId"`
+	Title       *string                 `json:"title"`
+	Watches     []string                `json:"watches"`
+	Rating      *SofalogBackupRating    `json:"rating"`
+	WatchlistAt *string                 `json:"watchlistAt"`
+	FavoriteAt  *string                 `json:"favoriteAt"`
+	Copies      []SofalogBackupCopy     `json:"copies"`
+	Lists       []SofalogBackupListItem `json:"lists"`
 }
 
 // An episode by its own TMDB id and by its position; the import tries the id
@@ -123,6 +143,7 @@ type SofalogBackupShow struct {
 	DroppedAt    *string                   `json:"droppedAt"`
 	Episodes     []SofalogBackupEpisode    `json:"episodes"`
 	SeasonCopies []SofalogBackupSeasonCopy `json:"seasonCopies"`
+	Lists        []SofalogBackupListItem   `json:"lists"`
 }
 
 // parseSofalogBackup reads the file in two passes, as parseTicketBoxDump does
@@ -160,7 +181,7 @@ func parseSofalogBackup(raw json.RawMessage) (SofalogBackup, error) {
 		return SofalogBackup{}, refuseBackup(backupRefusedVersion,
 			"this backup was written by a newer sofalog (format version %d) — update the server, then upload it again",
 			*version)
-	case *version != sofalogBackupVersion:
+	case *version < common.BackupMinSchemaVersion:
 		return SofalogBackup{}, refuseBackup(backupRefusedVersion,
 			"this backup's format version (%d) is not one this server can read", *version)
 	}
@@ -231,6 +252,75 @@ func (v *backupValidator) listed(raw *string, skip func(reason string)) *string 
 	return &at
 }
 
+// lists reads the file's custom lists (D-048) into the plan's, in the order
+// the document writes them: by creation date, then id. A list is judged
+// whole — its id, name and order first, then its date — and one named twice
+// is its last valid entry, as a title named twice is its last group.
+func (v *backupValidator) lists(entries []SofalogBackupList) []plannedList {
+	str := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return *p
+	}
+	kept := map[string]plannedList{}
+	for _, l := range entries {
+		skip := func(reason string) {
+			v.skips = append(v.skips, RestoreSkip{Kind: restoreKindList, Type: restoreKindList, Reason: reason, Title: l.Name})
+		}
+		p, err := common.NormaliseCustomList(common.CustomListParams{
+			Name: str(l.Name), Description: str(l.Description), OrderBy: str(l.OrderBy), Order: str(l.Order),
+		})
+		if err != nil || !common.ValidCustomListUID(str(l.ID)) {
+			skip(skipInvalidList)
+			continue
+		}
+		at, reason := v.instant(l.CreatedAt)
+		if reason != "" {
+			skip(reason)
+			continue
+		}
+		kept[*l.ID] = plannedList{
+			uid: *l.ID, name: p.Name, description: p.Description, orderBy: p.OrderBy, order: p.Order, createdAt: at,
+		}
+	}
+	out := make([]plannedList, 0, len(kept))
+	for _, l := range kept {
+		out = append(out, l)
+	}
+	slices.SortFunc(out, func(x, y plannedList) int {
+		return cmp.Or(cmp.Compare(x.createdAt, y.createdAt), cmp.Compare(x.uid, y.uid))
+	})
+	return out
+}
+
+// listItems reads one title's places on custom lists. Per entry: the list
+// must be one the file kept, then the position, then the date. A second entry
+// for a list the title is already on is dropped without a skip, like a
+// repeated copy kind.
+func (v *backupValidator) listItems(entries []SofalogBackupListItem, known map[string]bool, skip func(reason string)) []plannedListItem {
+	var out []plannedListItem
+	for _, e := range entries {
+		if e.ID == nil || !known[*e.ID] {
+			skip(skipUnknownList)
+			continue
+		}
+		if e.Position == nil || *e.Position < 1 {
+			skip(skipInvalidPosition)
+			continue
+		}
+		at, reason := v.instant(e.AddedAt)
+		if reason != "" {
+			skip(reason)
+			continue
+		}
+		if !slices.ContainsFunc(out, func(have plannedListItem) bool { return have.uid == *e.ID }) {
+			out = append(out, plannedListItem{uid: *e.ID, at: at, position: *e.Position})
+		}
+	}
+	return out
+}
+
 // titleID is a movie's or show's own TMDB id, positive or absent.
 func titleID(id *int64) (int64, bool) {
 	if id == nil || *id < 1 {
@@ -252,6 +342,16 @@ func titleID(id *int64) (int64, bool) {
 func ValidateSofalogBackup(doc SofalogBackup, now time.Time, copyKinds []string) (restorePlan, []RestoreSkip) {
 	v := &backupValidator{now: now, copyKinds: copyKinds}
 
+	// Custom lists first (D-048): a title's membership is judged against the
+	// lists the file kept. Only a version 2 file speaks for memberships at
+	// all; an older one leaves every title's as the server holds them.
+	lists := v.lists(doc.Lists)
+	knownLists := make(map[string]bool, len(lists))
+	for _, l := range lists {
+		knownLists[l.uid] = true
+	}
+	listsStated := doc.SchemaVersion >= 2
+
 	movies := map[int64]*movieGroup{}
 	for _, m := range doc.Movies {
 		skip := func(kind, reason string) {
@@ -262,7 +362,7 @@ func ValidateSofalogBackup(doc SofalogBackup, now time.Time, copyKinds []string)
 			skip(restoreKindTitle, skipMissingTMDBID)
 			continue
 		}
-		g := &movieGroup{tmdbID: id, title: m.Title}
+		g := &movieGroup{tmdbID: id, title: m.Title, listsStated: listsStated}
 		for i := range m.Watches {
 			at, reason := v.instant(&m.Watches[i])
 			if reason != "" {
@@ -290,6 +390,7 @@ func ValidateSofalogBackup(doc SofalogBackup, now time.Time, copyKinds []string)
 				g.copies = append(g.copies, plannedCopy{kind: *c.Kind, at: at})
 			}
 		}
+		g.lists = v.listItems(m.Lists, knownLists, func(reason string) { skip(restoreKindList, reason) })
 		if len(g.skips("")) > 0 {
 			movies[id] = g
 		}
@@ -319,7 +420,7 @@ func ValidateSofalogBackup(doc SofalogBackup, now time.Time, copyKinds []string)
 			return func(reason string) { skip(kind, "show", reason, nil, nil) }
 		}
 
-		g := &showGroup{tmdbID: id, title: s.Title}
+		g := &showGroup{tmdbID: id, title: s.Title, listsStated: listsStated}
 		ratings := map[episodeKey]plannedEpisodeRating{}
 		for _, e := range s.Episodes {
 			// Season 0 is Specials and a pilot may be episode 0, so only
@@ -386,6 +487,7 @@ func ValidateSofalogBackup(doc SofalogBackup, now time.Time, copyKinds []string)
 			}
 		}
 		g.droppedAt = v.listed(s.DroppedAt, showSkip(restoreKindDropped))
+		g.lists = v.listItems(s.Lists, knownLists, showSkip(restoreKindList))
 
 		if len(g.skips("")) > 0 {
 			shows[id] = g
@@ -395,6 +497,7 @@ func ValidateSofalogBackup(doc SofalogBackup, now time.Time, copyKinds []string)
 	plan := restorePlan{
 		movies: make([]*movieGroup, 0, len(movies)),
 		shows:  make([]*showGroup, 0, len(shows)),
+		lists:  lists,
 	}
 	for _, g := range movies {
 		plan.movies = append(plan.movies, g)
@@ -414,7 +517,7 @@ func ValidateSofalogBackup(doc SofalogBackup, now time.Time, copyKinds []string)
 // group left with nothing is dropped like any group with no entry.
 func withoutManagedCopies(plan restorePlan) (restorePlan, []RestoreSkip) {
 	var skips []RestoreSkip
-	out := restorePlan{}
+	out := restorePlan{lists: plan.lists}
 	for _, g := range plan.movies {
 		kept := g.copies[:0:0]
 		for _, c := range g.copies {

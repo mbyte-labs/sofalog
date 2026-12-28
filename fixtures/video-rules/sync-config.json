@@ -4,7 +4,7 @@
      "zone": "Europe/Bucharest", "omdbKey": "omdb-test-key",
      "link": {"username": "mihai", "broken": false, "setupDone": true, "ratings": true, "watchlist": true, "favorites": false},
      "document": {
-       "protocolVersion": 1,
+       "protocolVersion": 2,
        "timezone": "Europe/Bucharest",
        "serverTime": "2026-08-18T12:00:00Z",
        "watchRegion": "US",
@@ -15,7 +15,7 @@
      }},
     {"name": "no link, no key, the server's default zone",
      "document": {
-       "protocolVersion": 1,
+       "protocolVersion": 2,
        "timezone": "UTC",
        "serverTime": "2026-08-18T12:00:00Z",
        "watchRegion": "US",
@@ -28,7 +28,7 @@
      "zone": "America/New_York",
      "link": {"username": "mihai", "broken": true, "setupDone": true, "ratings": true, "watchlist": false, "favorites": true},
      "document": {
-       "protocolVersion": 1,
+       "protocolVersion": 2,
        "timezone": "America/New_York",
        "serverTime": "2026-08-18T12:00:00Z",
        "watchRegion": "US",
@@ -41,7 +41,7 @@
      "omdbKey": "omdb-test-key",
      "link": {"username": "ana", "broken": false, "setupDone": false, "ratings": false, "watchlist": false, "favorites": false},
      "document": {
-       "protocolVersion": 1,
+       "protocolVersion": 2,
        "timezone": "UTC",
        "serverTime": "2026-08-18T12:00:00Z",
        "watchRegion": "US",
@@ -53,7 +53,7 @@
     {"name": "the server's library scan owns the jellyfin copy kind",
      "jellyfin": true,
      "document": {
-       "protocolVersion": 1,
+       "protocolVersion": 2,
        "timezone": "UTC",
        "serverTime": "2026-08-18T12:00:00Z",
        "watchRegion": "US",

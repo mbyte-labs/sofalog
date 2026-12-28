@@ -982,7 +982,7 @@ func TestBackupImportRefusesWhatIsNotABackup(t *testing.T) {
 	svc, alice := restoreService(t, &videotest.ProviderStub{})
 	for name, body := range map[string]string{
 		"a Ticket Box export": `{"schemaVersion": 5, "history": []}`,
-		"a newer version":     `{"format": "sofalog-backup", "schemaVersion": 2}`,
+		"a newer version":     `{"format": "sofalog-backup", "schemaVersion": 3}`,
 		"an unknown field":    `{"format": "sofalog-backup", "schemaVersion": 1, "books": []}`,
 	} {
 		_, err := svc.StartBackupImport(context.Background(), alice, json.RawMessage(body))

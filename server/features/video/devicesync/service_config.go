@@ -11,7 +11,9 @@ import (
 // (D-040). It is raised when a command type or a snapshot field is added, so a
 // newer app can say "the server needs updating" before the user queues a week
 // of commands the server would answer unsupported.
-const ProtocolVersion = 1
+//
+// 2: custom lists (D-048) — six command types, `lists` in the snapshot.
+const ProtocolVersion = 2
 
 // Config is GET /video/sync/config: the server's settings a linked device
 // follows. They are settings, not log, which is why they are not in the

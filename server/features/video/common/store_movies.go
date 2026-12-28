@@ -69,8 +69,8 @@ func GetMovieByTMDBID(ctx context.Context, d *db.DB, tmdbID int64) (MovieRow, er
 }
 
 // MovieReferenced reports whether ANY user references the movie — the D-008
-// reference set: a state row, a watchlist row, a favorite row (D-030), any
-// watch, a rating, or an owned copy (D-021). Every polymorphic predicate
+// reference set: a state row, a watchlist row, a favorite row (D-030), a
+// place on a custom list (D-048), any watch, a rating, or an owned copy (D-021). Every polymorphic predicate
 // carries target_type='movie', because movie N and episode N both exist
 // (D-013).
 func MovieReferenced(ctx context.Context, d *db.DB, movieID int64) (bool, error) {
@@ -78,11 +78,12 @@ func MovieReferenced(ctx context.Context, d *db.DB, movieID int64) (bool, error)
 SELECT EXISTS (SELECT 1 FROM user_movie_states    WHERE movie_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_watchlist WHERE target_type = 'movie' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_favorites WHERE target_type = 'movie' AND target_id = ?)
+    OR EXISTS (SELECT 1 FROM user_video_list_items WHERE target_type = 'movie' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_watch_history   WHERE target_type = 'movie' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_ratings   WHERE target_type = 'movie' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_copies    WHERE target_type = 'movie' AND target_id = ?)`
 	var referenced bool
-	err := d.ReadRow(ctx, q, movieID, movieID, movieID, movieID, movieID, movieID).Scan(&referenced)
+	err := d.ReadRow(ctx, q, movieID, movieID, movieID, movieID, movieID, movieID, movieID).Scan(&referenced)
 	return referenced, err
 }
 

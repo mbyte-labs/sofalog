@@ -45,12 +45,17 @@
               "2024-01-02T20:00:00Z",
               "2025-03-01T20:00:00Z"
             ],
-            "rating": { "value": 9, "at": "2024-01-02T21:00:00Z" }
+            "rating": {
+              "value": 9,
+              "at": "2024-01-02T21:00:00Z"
+            }
           },
           {
             "tmdbId": 27205,
             "title": "Inception",
-            "watches": ["2024-06-01T19:00:00Z"]
+            "watches": [
+              "2024-06-01T19:00:00Z"
+            ]
           }
         ],
         "shows": []
@@ -129,30 +134,46 @@
           {
             "tmdbId": 1396,
             "title": "Breaking Bad",
-            "rating": { "value": 10, "at": "2024-03-01T21:00:00Z" },
+            "rating": {
+              "value": 10,
+              "at": "2024-03-01T21:00:00Z"
+            },
             "episodes": [
               {
                 "season": 0,
                 "episode": 1,
-                "watches": ["2024-03-01T20:00:00Z"]
+                "watches": [
+                  "2024-03-01T20:00:00Z"
+                ]
               },
               {
                 "tmdbId": 62085,
                 "season": 1,
                 "episode": 1,
-                "watches": ["2024-02-01T20:00:00Z", "2025-02-01T20:00:00Z"]
+                "watches": [
+                  "2024-02-01T20:00:00Z",
+                  "2025-02-01T20:00:00Z"
+                ]
               },
               {
                 "tmdbId": 62086,
                 "season": 1,
                 "episode": 2,
-                "watches": ["2024-02-02T20:00:00Z"],
-                "rating": { "value": 7, "at": "2024-02-02T21:00:00Z" }
+                "watches": [
+                  "2024-02-02T20:00:00Z"
+                ],
+                "rating": {
+                  "value": 7,
+                  "at": "2024-02-02T21:00:00Z"
+                }
               },
               {
                 "season": 2,
                 "episode": 1,
-                "rating": { "value": 8, "at": "2024-03-02T21:00:00Z" }
+                "rating": {
+                  "value": 8,
+                  "at": "2024-03-02T21:00:00Z"
+                }
               }
             ]
           }
@@ -276,9 +297,18 @@
             "tmdbId": 603,
             "title": "The Matrix",
             "copies": [
-              { "kind": "bluray", "addedAt": "2024-07-01T10:00:00Z" },
-              { "kind": "dvd", "addedAt": "2024-07-02T10:00:00Z" },
-              { "kind": "uhd", "addedAt": "2024-07-03T10:00:00Z" }
+              {
+                "kind": "bluray",
+                "addedAt": "2024-07-01T10:00:00Z"
+              },
+              {
+                "kind": "dvd",
+                "addedAt": "2024-07-02T10:00:00Z"
+              },
+              {
+                "kind": "uhd",
+                "addedAt": "2024-07-03T10:00:00Z"
+              }
             ]
           }
         ],
@@ -297,8 +327,16 @@
                 "kind": "bluray",
                 "addedAt": "2024-08-02T10:00:00Z"
               },
-              { "season": 1, "kind": "uhd", "addedAt": "2024-08-03T10:00:00Z" },
-              { "season": 2, "kind": "dvd", "addedAt": "2024-08-04T10:00:00Z" }
+              {
+                "season": 1,
+                "kind": "uhd",
+                "addedAt": "2024-08-03T10:00:00Z"
+              },
+              {
+                "season": 2,
+                "kind": "dvd",
+                "addedAt": "2024-08-04T10:00:00Z"
+              }
             ]
           }
         ]
@@ -344,15 +382,23 @@
           {
             "tmdbId": 5,
             "title": "Five the Movie",
-            "watches": ["2024-01-05T20:00:00Z"],
-            "rating": { "value": 6, "at": "2024-01-06T20:00:00Z" }
+            "watches": [
+              "2024-01-05T20:00:00Z"
+            ],
+            "rating": {
+              "value": 6,
+              "at": "2024-01-06T20:00:00Z"
+            }
           }
         ],
         "shows": [
           {
             "tmdbId": 5,
             "title": "Five the Show",
-            "rating": { "value": 4, "at": "2024-01-07T20:00:00Z" },
+            "rating": {
+              "value": 4,
+              "at": "2024-01-07T20:00:00Z"
+            },
             "favoriteAt": "2024-01-08T20:00:00Z"
           }
         ]
@@ -361,7 +407,133 @@
     {
       "name": "no rows fold to two empty lists",
       "rows": {},
-      "want": { "movies": [], "shows": [] }
+      "want": {
+        "movies": [],
+        "shows": []
+      }
+    },
+    {
+      "name": "custom lists (D-048) come out by creation date then id, an empty description left out; a title names its lists by id, and one that is only on a list still appears",
+      "rows": {
+        "lists": [
+          {
+            "id": "b",
+            "name": "Later",
+            "description": "",
+            "order_by": "title",
+            "order": "asc",
+            "created_at": "2026-01-02T10:00:00Z"
+          },
+          {
+            "id": "z",
+            "name": "Same day",
+            "description": "",
+            "order_by": "rating",
+            "order": "desc",
+            "created_at": "2026-01-01T10:00:00Z"
+          },
+          {
+            "id": "a",
+            "name": "First",
+            "description": "In watch order",
+            "order_by": "custom",
+            "order": "asc",
+            "created_at": "2026-01-01T10:00:00Z"
+          }
+        ],
+        "list_items": [
+          {
+            "type": "movie",
+            "tmdb_id": 603,
+            "title": "The Matrix",
+            "list": "b",
+            "added_at": "2026-01-04T10:00:00Z",
+            "position": 1
+          },
+          {
+            "type": "show",
+            "tmdb_id": 1396,
+            "title": "Breaking Bad",
+            "list": "a",
+            "added_at": "2026-01-03T10:00:00Z",
+            "position": 1
+          },
+          {
+            "type": "movie",
+            "tmdb_id": 603,
+            "title": "The Matrix",
+            "list": "a",
+            "added_at": "2026-01-03T10:00:00Z",
+            "position": 2
+          }
+        ],
+        "watchlist": [
+          {
+            "type": "show",
+            "tmdb_id": 1396,
+            "title": "Breaking Bad",
+            "at": "2026-01-01T10:00:00Z"
+          }
+        ]
+      },
+      "want": {
+        "lists": [
+          {
+            "id": "a",
+            "name": "First",
+            "description": "In watch order",
+            "orderBy": "custom",
+            "order": "asc",
+            "createdAt": "2026-01-01T10:00:00Z"
+          },
+          {
+            "id": "z",
+            "name": "Same day",
+            "orderBy": "rating",
+            "order": "desc",
+            "createdAt": "2026-01-01T10:00:00Z"
+          },
+          {
+            "id": "b",
+            "name": "Later",
+            "orderBy": "title",
+            "order": "asc",
+            "createdAt": "2026-01-02T10:00:00Z"
+          }
+        ],
+        "movies": [
+          {
+            "tmdbId": 603,
+            "title": "The Matrix",
+            "lists": [
+              {
+                "id": "a",
+                "addedAt": "2026-01-03T10:00:00Z",
+                "position": 2
+              },
+              {
+                "id": "b",
+                "addedAt": "2026-01-04T10:00:00Z",
+                "position": 1
+              }
+            ]
+          }
+        ],
+        "shows": [
+          {
+            "tmdbId": 1396,
+            "title": "Breaking Bad",
+            "watchlistAt": "2026-01-01T10:00:00Z",
+            "lists": [
+              {
+                "id": "a",
+                "addedAt": "2026-01-03T10:00:00Z",
+                "position": 1
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

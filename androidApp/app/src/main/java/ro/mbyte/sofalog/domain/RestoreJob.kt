@@ -21,6 +21,7 @@ data class RestoreCounts(
     val favoritesInserted: Int = 0,
     val copiesInserted: Int = 0,
     val showsDropped: Int = 0,
+    val listItemsInserted: Int = 0,
 )
 
 data class RestoreReport(
@@ -35,6 +36,9 @@ data class RestoreReport(
     val favoritesInserted: Int = 0,
     val copiesInserted: Int = 0,
     val showsDropped: Int = 0,
+    /** Custom lists created or overwritten, and titles placed on them (D-048). */
+    val listsUpserted: Int = 0,
+    val listItemsInserted: Int = 0,
     val skippedTotal: Int = 0,
     /** At most [RESTORE_SKIP_CAP] entries; [skippedTotal] always counts them all. */
     val skipped: List<RestoreSkip> = emptyList(),
@@ -55,6 +59,7 @@ operator fun RestoreReport.plus(c: RestoreCounts): RestoreReport = copy(
     favoritesInserted = favoritesInserted + c.favoritesInserted,
     copiesInserted = copiesInserted + c.copiesInserted,
     showsDropped = showsDropped + c.showsDropped,
+    listItemsInserted = listItemsInserted + c.listItemsInserted,
 )
 
 data class RestoreCurrent(val type: String, val tmdbId: Long, val title: String?)
@@ -108,6 +113,9 @@ private val SKIP_LABELS = mapOf(
     SKIP_COPY_KIND_MANAGED to "Jellyfin copies come from the server's scan",
     SKIP_DROPPED_TARGET to "Only a whole show can be dropped",
     SKIP_DROPPED_NOT_STARTED to "Hidden show with no watches",
+    SKIP_INVALID_LIST to "Custom list is not valid",
+    SKIP_UNKNOWN_LIST to "Custom list is not in the file",
+    SKIP_INVALID_POSITION to "No position on the custom list",
 )
 
 fun skipReasonLabel(reason: String): String = SKIP_LABELS[reason] ?: reason.replace('_', ' ')
@@ -143,6 +151,10 @@ private val SKIP_EXPLANATIONS = mapOf(
         "Trakt hid one season from your progress. sofalog drops a show as a whole, so nothing changed for it.",
     SKIP_DROPPED_NOT_STARTED to
         "Trakt hid this show from your progress, but the export has no watch for it — and only a show you have started can be dropped.",
+    SKIP_INVALID_LIST to
+        "A custom list needs an id, a name of 1 to 100 characters, a description of at most 1000 and an order sofalog knows.",
+    SKIP_UNKNOWN_LIST to "The title is on a custom list the file does not hold, or holds in a form that was refused.",
+    SKIP_INVALID_POSITION to "A title's place on a custom list is a whole number from 1 up.",
 )
 
 /** The likely cause of a skip as a sentence, or null when the label says it all. */
@@ -177,6 +189,7 @@ fun skipKindLabel(kind: String): String = when (kind) {
     RESTORE_COPY -> "Copy"
     RESTORE_DROPPED -> "Dropped"
     RESTORE_TITLE -> "Title"
+    RESTORE_LIST -> "Custom list"
     else -> kind
 }
 
@@ -184,6 +197,7 @@ fun skipKindLabel(kind: String): String = when (kind) {
 fun skipTarget(s: RestoreSkip): String {
     val episodeish = s.showTmdbId != null && s.tmdbId == null || s.type == "episode" || s.type == "season"
     val base = s.title ?: when {
+        s.type == RESTORE_LIST -> "A custom list"
         episodeish -> s.showTmdbId?.let { "Show $it" }
         s.type == "movie" -> s.tmdbId?.let { "Movie $it" }
         s.type == "show" -> s.tmdbId?.let { "Show $it" }

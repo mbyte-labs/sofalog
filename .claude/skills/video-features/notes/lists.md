@@ -23,7 +23,7 @@ hold it:
 - **It is a tracking action and a D-008 reference.** `FavoriteAdd` goes through
   `ResolveTrackedTarget` with `FavoriteTargets` (`movie`, `show`), so an untracked `tmdb_id`
   materialises the movie or the whole show and syncs its asset set; `MovieReferenced` and
-  `ShowReferenced` carry a favorites arm (a show is referenced **ten** ways). `FavoriteRemove` is
+  `ShowReferenced` carry a favorites arm (a show is referenced **eleven** ways, the custom lists' arm included). `FavoriteRemove` is
   idempotent, never a provider call, and keeps the row.
 - **It is the ACTIVE refresh cadence (D-025).** `DueMovies`/`DueShows`' active arms are
   `EXISTS watchlist OR EXISTS favorites`; the archive arms carry `NOT EXISTS` on both, so the two
@@ -76,3 +76,52 @@ recompute touches a dropped row), so the service reuses `parseListPage` (no `typ
 false. `countListTargets` gained a `dropped` arm and `ListSummary.key` the value. SPA:
 `DroppedPage.svelte` (route `video/lists/dropped`) is `FavoritesPage.svelte` without the kind
 filter; `WatchlistCard`'s optional `addedVerb` prop makes its sub-line read "Dropped …".
+
+**Custom lists shipped** (D-048), on request: the user's own named lists of movies and shows,
+under the three built-in cards on the hub. Eight rules hold them:
+
+- **Two tables, migration `0006`.** `user_video_lists` (`uid`, `name`, `description`, `order_by`
+  title|rating|added|custom, `order_dir` asc|desc, `UNIQUE(user_id, uid)`) and
+  `user_video_list_items` (`list_id`, `user_id`, `target_type` movie|show, `target_id`,
+  `added_at`, `position`; PK `(list_id, target_type, target_id)`). The items table is polymorphic:
+  no foreign key to a title, so every path that deletes a title's state names it —
+  `LibraryTables` lists both, items first.
+- **The stores and the DTO live in `common`** (`store_custom_lists.go`,
+  `service_custom_lists.go`) because three features write them: `lists` (the web routes),
+  `devicesync` (the six `list…` commands, the snapshot) and `restore` (the backup importer).
+  `NormaliseCustomList` is the one validation: name 1–100 after trimming, description ≤ 1000.
+- **The order is the list's, never the request's.** `GET /video/custom-lists/{id}/items` takes
+  `type`/`limit`/`offset` and no order; `listCustomListTargets` (`lists/store_custom.go`) picks
+  one of eight constant `ORDER BY`s. `rating` is the user's **own** rating (the TMDB score lives
+  only in the snapshot JSON and is not sortable in SQL), unrated last in both directions, ties by
+  title; every order ends on the `(target_type, id)` pair. Entries are `WatchlistEntry`, so the
+  page reuses `projectListEntries` and `WatchlistCard`.
+- **`custom` is `position`.** A new item gets max+1; `ReorderCustomListItems` gives the named
+  items 1..n and every other item n + its old position, so a body built from a stale page still
+  applies; a named title not on the list is passed over. Positions are kept whatever `order_by`
+  is, so switching away and back loses nothing. `desc` shows them reversed — the SPA un-reverses
+  what is on screen before `PUT …/order`.
+- **Adding is a tracking action and a D-008 reference** (`ResolveTrackedTarget` with
+  `CustomListTargets`; the list is looked up **before** the target is resolved, so an unknown
+  list is a 404 with nothing fetched, and again inside the transaction). It is **not** mirrored
+  to TMDB, **not** on the active refresh cadence and **not** on the upcoming calendar.
+- **A list is addressed by local id on the web and by `uid` on the wire.** Another user's list is
+  a 404. `DELETE` of a list is not idempotent (a repeat is a 404); removing an item is.
+- **The hub reads them from their own route.** `GET /video/custom-lists` returns
+  `CustomListSummary` (the list + `ListSummary`'s counts and backdrops + `contains`, set when the
+  request names `target_type`+`target_id`); `/video/lists` is unchanged, so the three built-in
+  cards cannot be broken by it. The SPA draws the custom cards **without the glyph**.
+- **SPA.** `ListsPage` (the "Your lists" section and "New list"), `CustomListDialog` (create and
+  edit; choosing Custom order resets the direction to ascending), `CustomListPage` (route
+  `video/lists/custom?id=`; description and `orderSummary` line under the title; Organize mode
+  removes titles at once and, for a custom order, moves them locally and sends one reorder on
+  Done; a deleted list shows a link back, since the app has no programmatic navigation),
+  `AddToListDialog` on the movie and show pages (rows are awaited, never optimistic — an add can
+  materialise a show; it shows the ten newest lists, plus every older list the title is on —
+  never hide a row that is pressed — and a search box that filters all of them by name, all done
+  in the dialog over the one unpaged response, which the server orders oldest first), and
+  `ModalShell`, the modal mechanics both dialogs share. The words for an
+  order are `lists/customListOrder.js`.
+
+The wire half — snapshot, commands, backup version 2 — is in the `android-and-sync` skill's
+`server-snapshot-and-batch.md` and `server-backup-importer.md`.

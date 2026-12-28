@@ -21,4 +21,13 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/video/favorites", h.postFavorite)
 	mux.HandleFunc("DELETE /api/v1/video/favorites/{target_type}/{target_id}", h.deleteFavorite)
 	mux.HandleFunc("GET /api/v1/video/dropped", h.getDropped)
+	mux.HandleFunc("GET /api/v1/video/custom-lists", h.getCustomLists)
+	mux.HandleFunc("POST /api/v1/video/custom-lists", h.postCustomList)
+	mux.HandleFunc("GET /api/v1/video/custom-lists/{id}", h.getCustomList)
+	mux.HandleFunc("PUT /api/v1/video/custom-lists/{id}", h.putCustomList)
+	mux.HandleFunc("DELETE /api/v1/video/custom-lists/{id}", h.deleteCustomList)
+	mux.HandleFunc("GET /api/v1/video/custom-lists/{id}/items", h.getCustomListItems)
+	mux.HandleFunc("POST /api/v1/video/custom-lists/{id}/items", h.postCustomListItem)
+	mux.HandleFunc("DELETE /api/v1/video/custom-lists/{id}/items/{target_type}/{target_id}", h.deleteCustomListItem)
+	mux.HandleFunc("PUT /api/v1/video/custom-lists/{id}/order", h.putCustomListOrder)
 }

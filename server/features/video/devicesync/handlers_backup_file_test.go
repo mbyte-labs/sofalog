@@ -40,12 +40,13 @@ func TestGetBackupFileServesTheAppsFile(t *testing.T) {
 	for k := range body {
 		keys = append(keys, k)
 	}
-	if len(body) != 5 {
-		t.Errorf("keys = %v, want format, schemaVersion, exportedAt, movies, shows", keys)
+	if len(body) != 6 {
+		t.Errorf("keys = %v, want format, schemaVersion, exportedAt, movies, shows, lists", keys)
 	}
 	for k, want := range map[string]string{
 		"format":        `"sofalog-backup"`,
-		"schemaVersion": `1`,
+		"schemaVersion": `2`,
+		"lists":         `[]`,
 		"exportedAt":    `"2026-08-18T12:00:00Z"`,
 		"movies":        `[{"tmdbId":603,"title":"The Matrix","watches":["2024-01-02T20:00:00Z"]}]`,
 	} {

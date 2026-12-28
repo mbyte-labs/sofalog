@@ -50,6 +50,8 @@ func seedLibrary(t *testing.T, database *db.DB, user int64, movie, show, episode
 	videotest.SeedWatchlist(t, database, user, "show", show, at)
 	videotest.SeedFavorite(t, database, user, "movie", movie, at)
 	videotest.SeedCopy(t, database, user, "movie", movie, "bluray")
+	list := videotest.SeedCustomList(t, database, user, "Heists", "title", "asc")
+	videotest.SeedCustomListItem(t, database, user, list, "movie", movie, at, 1)
 	videotest.SeedTMDBLink(t, database, user, videotest.TMDBLink{Username: "bob", SessionID: "s", SetupDone: true,
 		Sync: common.TMDBSyncKinds{Ratings: true, Watchlist: true, Favorites: true}})
 	exec(t, database, `INSERT INTO user_tmdb_sync (user_id, kind, target_type, target_id, op, rating, created_at, updated_at)

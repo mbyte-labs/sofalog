@@ -39,7 +39,9 @@ are the cases **both** test suites run, so a rule changed on one side fails the 
   compared as JSON. The server's device snapshot and the app's backup file are the same document
   for the same rows: titles by TMDB id, episodes by position, watches oldest first, copies by
   kind, and a field with nothing to say left out — never `null`, never `[]` (only the two
-  top-level lists are always named, which the Kotlin runner allows for).
+  top-level lists are always named, which the Kotlin runner allows for). Custom lists (D-048)
+  come in as `rows.lists` and `rows.list_items` and go out as a top-level `want.lists` (by
+  `createdAt`, then id) plus a `lists` on each title that is on one (by list id).
 
 - `backup-restore.json` — reading a backup file back (D-040), on the device and in the server's
   backup-file importer: which documents are a backup at all (`files`: each `file` with the
@@ -50,7 +52,9 @@ are the cases **both** test suites run, so a rule changed on one side fails the 
   decoders judge differently — a `null` where a list belongs is a refused file in Kotlin and an
   empty list in Go. One `files` case is the shape the server's own download writes
   (`GET /video/backup`, D-043: no `appVersion`, every list named), so the app's strict reader is
-  held to accept the web's file.
+  held to accept the web's file. Versions 1 and 2 are both a backup; a `validate` case with a
+  `lists` key covers custom lists (D-048) — the lists that remain, and each title's count
+  including its places.
 
 - `sync-commands.json` — the command batch's wire shape (D-040): the commands a linked app
   queues and `POST /video/sync/commands` reads. Each case is one `command` as sent, with

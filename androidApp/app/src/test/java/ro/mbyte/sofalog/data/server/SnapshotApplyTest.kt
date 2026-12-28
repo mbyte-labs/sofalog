@@ -11,6 +11,11 @@ import ro.mbyte.sofalog.data.tmdb.TmdbException
 import ro.mbyte.sofalog.domain.BACKUP_FORMAT
 import ro.mbyte.sofalog.domain.BACKUP_SCHEMA_VERSION
 import ro.mbyte.sofalog.domain.BackupEpisode
+import ro.mbyte.sofalog.domain.BackupList
+import ro.mbyte.sofalog.domain.BackupMembership
+import ro.mbyte.sofalog.domain.CustomList
+import ro.mbyte.sofalog.domain.PlannedList
+import ro.mbyte.sofalog.domain.PlannedMembership
 import ro.mbyte.sofalog.domain.BackupMovie
 import ro.mbyte.sofalog.domain.BackupRating
 import ro.mbyte.sofalog.domain.BackupShow
@@ -50,7 +55,17 @@ class SnapshotApplyTest {
         var transactions = 0
         var inTransaction = false
 
+        /** The lists each write was handed; a snapshot's write is always exact. */
+        val listWrites = mutableListOf<List<PlannedList>>()
+
         override suspend fun localLibrary() = local
+
+        override suspend fun writeRestoreLists(lists: List<PlannedList>, exact: Boolean): Int {
+            check(inTransaction) { "written outside its transaction" }
+            check(exact) { "a snapshot states every list" }
+            listWrites += lists
+            return lists.size
+        }
 
         override suspend fun resolveRestoreMovie(tmdbId: Long, mayFetch: Boolean) = resolve(true, tmdbId, mayFetch)
 
@@ -105,9 +120,9 @@ class SnapshotApplyTest {
     private class FakePending(var queue: List<SyncCommand> = emptyList()) : PendingCommands {
         val written = mutableListOf<SyncTitle>()
 
-        override suspend fun all() = queue.groupBy { it.title }
+        override suspend fun all() = queue
 
-        override suspend fun forTitle(title: SyncTitle) = queue.filter { it.title == title }
+        override suspend fun forTitle(title: SyncTitle) = queue.filter { it.concerns(title) }
 
         override fun written(title: SyncTitle) {
             written += title
@@ -118,6 +133,90 @@ class SnapshotApplyTest {
         runBlocking { applySnapshot(snapshot, library, pending, setOf("dvd")) { progress += it } }
 
     private val matrix = BackupMovie(tmdbId = 603, title = "The Matrix", watches = listOf("2024-01-02T20:00:00Z"))
+
+    // ------------------------------------------------------------------ custom lists (D-048)
+
+    private val heists = BackupList("L1", "Heists", null, "custom", "asc", "2026-01-01T10:00:00Z")
+    private val onHeists = BackupMembership("L1", "2026-01-03T10:00:00Z", 1)
+
+    @Test
+    fun `the device's custom lists become exactly the snapshot's`() {
+        val old = BackupList("L0", "Old", null, "title", "asc", "2025-01-01T10:00:00Z")
+        val library = FakeLibrary(local = backup(lists = listOf(old)))
+        val outcome = run(SyncSnapshot("r1", lists = listOf(heists)), library)
+        assertTrue(outcome.complete)
+        assertTrue(outcome.exact)
+        // One exact write: the snapshot's list, and so the removal of the one it does not name.
+        assertEquals(listOf(listOf("L1")), library.listWrites.map { w -> w.map { it.id } })
+    }
+
+    @Test
+    fun `lists and places that already match cost no transaction`() {
+        val listed = matrix.copy(lists = listOf(onHeists))
+        val library = FakeLibrary(
+            // The same instant spelled differently, and an empty description: still the same list.
+            local = backup(movies = listOf(listed), lists = listOf(heists.copy(createdAt = "2026-01-01T10:00:00.000Z", description = ""))),
+            catalog = setOf(true to 603L),
+        )
+        val outcome = run(SyncSnapshot("r1", lists = listOf(heists), movies = listOf(listed)), library)
+        assertTrue(outcome.complete && outcome.exact)
+        assertEquals(0, library.transactions)
+        assertTrue(library.listWrites.isEmpty())
+    }
+
+    @Test
+    fun `a title's places are part of what must match, position and date included`() {
+        val library = FakeLibrary(local = backup(movies = listOf(matrix.copy(lists = listOf(onHeists))), lists = listOf(heists)), catalog = setOf(true to 603L))
+        val moved = matrix.copy(lists = listOf(onHeists.copy(position = 2)))
+        val outcome = run(SyncSnapshot("r1", lists = listOf(heists), movies = listOf(moved)), library)
+        assertEquals(1, outcome.written)
+        assertEquals(listOf(PlannedMembership("L1", "2026-01-03T10:00:00Z", 2)), library.movies.getValue(603).lists)
+    }
+
+    @Test
+    fun `a server that predates custom lists leaves the device's lists and places alone`() {
+        val listed = matrix.copy(lists = listOf(onHeists))
+        val library = FakeLibrary(local = backup(movies = listOf(listed), lists = listOf(heists)), catalog = setOf(true to 603L))
+        // No `lists` key at all, and the title names no place: nothing of the lists is touched.
+        val same = run(SyncSnapshot("r1", movies = listOf(matrix)), library)
+        assertTrue(same.complete && same.exact)
+        assertEquals(0, library.transactions)
+        // A title that does differ is written with its places left as they are.
+        val rated = matrix.copy(rating = BackupRating(8, "2024-01-03T00:00:00Z"))
+        run(SyncSnapshot("r2", movies = listOf(rated)), library)
+        assertTrue(library.listWrites.isEmpty())
+        assertNull(library.movies.getValue(603).lists)
+    }
+
+    @Test
+    fun `queued list commands are folded onto the lists and onto each title`() {
+        val list = CustomList("L2", "New", "", "added", "desc", "2026-02-01T10:00:00Z")
+        val queue = listOf(
+            commands.listCreate(list),
+            commands.listAdd("L2", SyncTarget.Movie(603), "2026-02-01T10:01:00Z", 1),
+            // A list-wide command: it names no title, and still reaches the movie on the list.
+            commands.listDelete("L1"),
+        )
+        val library = FakeLibrary(local = backup(movies = listOf(matrix.copy(lists = listOf(onHeists))), lists = listOf(heists)), catalog = setOf(true to 603L))
+        val pending = FakePending(queue)
+        val outcome = run(SyncSnapshot("r1", lists = listOf(heists), movies = listOf(matrix.copy(lists = listOf(onHeists)))), library, pending)
+        assertTrue(outcome.complete)
+        // The server may not hold these yet: the revision is not recorded.
+        assertFalse(outcome.exact)
+        assertEquals(listOf(listOf("L2")), library.listWrites.map { w -> w.map { it.id } })
+        assertEquals(listOf(PlannedMembership("L2", "2026-02-01T10:01:00Z", 1)), library.movies.getValue(603).lists)
+        // A list-wide command is no title: nothing is fetched or written for it.
+        assertEquals(listOf(SyncTitle(false, 603)), pending.written)
+    }
+
+    @Test
+    fun `a place on a list the snapshot does not carry is passed over, not rewritten at every pull`() {
+        val stray = matrix.copy(lists = listOf(BackupMembership("gone", "2026-01-03T10:00:00Z", 1)))
+        val library = FakeLibrary(local = backup(movies = listOf(matrix)), catalog = setOf(true to 603L))
+        val outcome = run(SyncSnapshot("r1", lists = emptyList(), movies = listOf(stray)), library)
+        assertTrue(outcome.complete && outcome.exact)
+        assertEquals(0, library.transactions)
+    }
 
     @Test
     fun `a title that already matches opens no transaction and makes no call`() {
@@ -191,7 +290,7 @@ class SnapshotApplyTest {
         val first = commands.rate(SyncTarget.Movie(603), 8, "2025-01-01T00:00:00Z")
         val pending = object : PendingCommands {
             var queue = listOf(first)
-            override suspend fun all() = queue.groupBy { it.title }
+            override suspend fun all() = queue
             override suspend fun forTitle(title: SyncTitle): List<SyncCommand> {
                 // A write made between the comparison and the write lands in the queue meanwhile.
                 if (library.inTransaction) queue = queue + commands.watch(SyncTarget.Movie(603), "2025-01-02T00:00:00Z")
@@ -279,7 +378,7 @@ class SnapshotApplyTest {
     }
 
     private companion object {
-        fun backup(movies: List<BackupMovie> = emptyList(), shows: List<BackupShow> = emptyList()) =
-            SofalogBackup(BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, movies = movies, shows = shows)
+        fun backup(movies: List<BackupMovie> = emptyList(), shows: List<BackupShow> = emptyList(), lists: List<BackupList> = emptyList()) =
+            SofalogBackup(BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, lists = lists, movies = movies, shows = shows)
     }
 }

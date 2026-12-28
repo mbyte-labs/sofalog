@@ -16,14 +16,15 @@ import (
 // replaces its own with. User state only — no catalog data, no artwork, no
 // settings and nothing derived; the device rebuilds each show's status from
 // the log with its own single writer. Movies and Shows are the backup file's
-// title groups, and are always lists.
+// title groups and Lists its custom lists (D-048); all three are always lists.
 type Snapshot struct {
-	// Revision is a hash of Movies and Shows, opaque to the device: it sends
-	// back the one it last finished applying and gets no body when nothing
-	// changed.
+	// Revision is a hash of Movies, Shows and Lists, opaque to the device: it
+	// sends back the one it last finished applying and gets no body when
+	// nothing changed.
 	Revision string               `json:"revision"`
 	Movies   []common.BackupMovie `json:"movies"`
 	Shows    []common.BackupShow  `json:"shows"`
+	Lists    []common.BackupList  `json:"lists"`
 }
 
 // jellyfinKind is the copy kind the library scan owns while a server is
@@ -38,23 +39,23 @@ const jellyfinKind = "jellyfin"
 // state, present and future, would have to bump it, and one forgotten bump is
 // a phone that silently stops updating.
 func (s *Service) Snapshot(ctx context.Context, userID int64, have string) (*Snapshot, error) {
-	movies, shows, err := s.titleGroups(ctx, userID)
+	movies, shows, lists, err := s.titleGroups(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	revision, err := snapshotRevision(movies, shows)
+	revision, err := snapshotRevision(movies, shows, lists)
 	if err != nil {
 		return nil, err
 	}
 	if have == revision {
 		return nil, nil
 	}
-	return &Snapshot{Revision: revision, Movies: movies, Shows: shows}, nil
+	return &Snapshot{Revision: revision, Movies: movies, Shows: shows, Lists: lists}, nil
 }
 
 // titleGroups reads the user's whole state and folds it into the document's
-// two lists — the snapshot's and the backup file's (D-043) alike.
-func (s *Service) titleGroups(ctx context.Context, userID int64) ([]common.BackupMovie, []common.BackupShow, error) {
+// lists — the snapshot's and the backup file's (D-043) alike.
+func (s *Service) titleGroups(ctx context.Context, userID int64) ([]common.BackupMovie, []common.BackupShow, []common.BackupList, error) {
 	var rows snapshotRows
 	err := s.DB.ReadTx(ctx, func(tx db.Tx) error {
 		var err error
@@ -62,7 +63,7 @@ func (s *Service) titleGroups(ctx context.Context, userID int64) ([]common.Backu
 		return err
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	// While the scan owns the jellyfin kind, a hand-set row of it is one every
@@ -74,17 +75,18 @@ func (s *Service) titleGroups(ctx context.Context, userID int64) ([]common.Backu
 		rows.SeasonCopies = slices.DeleteFunc(rows.SeasonCopies, func(c seasonCopyRow) bool { return c.Kind == jellyfinKind })
 	}
 
-	movies, shows := foldSnapshot(rows)
-	return movies, shows, nil
+	movies, shows, lists := foldSnapshot(rows)
+	return movies, shows, lists, nil
 }
 
-// snapshotRevision hashes the two lists as they are served. foldSnapshot
+// snapshotRevision hashes the three lists as they are served. foldSnapshot
 // fixes every order, so the same state always hashes the same.
-func snapshotRevision(movies []common.BackupMovie, shows []common.BackupShow) (string, error) {
+func snapshotRevision(movies []common.BackupMovie, shows []common.BackupShow, lists []common.BackupList) (string, error) {
 	body, err := json.Marshal(struct {
 		Movies []common.BackupMovie `json:"movies"`
 		Shows  []common.BackupShow  `json:"shows"`
-	}{movies, shows})
+		Lists  []common.BackupList  `json:"lists"`
+	}{movies, shows, lists})
 	if err != nil {
 		return "", err
 	}
@@ -95,11 +97,14 @@ func snapshotRevision(movies []common.BackupMovie, shows []common.BackupShow) (s
 // foldSnapshot groups the flat rows per title. Only a title with some state
 // appears, and only an episode with a watch or a rating. The order is fixed —
 // titles by TMDB id, episodes by position, watches oldest first, copies by
-// kind — so the same rows always fold to the same document.
+// kind, a title's custom lists by the list's id, the lists themselves by
+// creation date then id — so the same rows always fold to the same document.
+// A list item whose list is not among the rows is dropped: it names a list
+// the document does not carry.
 //
 // It is the Kotlin writer's fold (buildBackup in the app's domain/Backup.kt);
 // fixtures/video-rules/backup-document.json holds the two together.
-func foldSnapshot(rows snapshotRows) ([]common.BackupMovie, []common.BackupShow) {
+func foldSnapshot(rows snapshotRows) ([]common.BackupMovie, []common.BackupShow, []common.BackupList) {
 	type position struct{ season, episode int }
 	type showDraft struct {
 		show     common.BackupShow
@@ -184,8 +189,35 @@ func foldSnapshot(rows snapshotRows) ([]common.BackupMovie, []common.BackupShow)
 		s.show.SeasonCopies = append(s.show.SeasonCopies, common.BackupSeasonCopy{Season: r.Season, Kind: r.Kind, AddedAt: r.At})
 	}
 
+	outLists := make([]common.BackupList, 0, len(rows.Lists))
+	known := make(map[string]bool, len(rows.Lists))
+	for _, r := range rows.Lists {
+		known[r.ID] = true
+		outLists = append(outLists, common.BackupList{
+			ID: r.ID, Name: r.Name, Description: r.Description, OrderBy: r.OrderBy, Order: r.Order, CreatedAt: r.CreatedAt,
+		})
+	}
+	slices.SortFunc(outLists, func(a, b common.BackupList) int {
+		return cmp.Or(cmp.Compare(a.CreatedAt, b.CreatedAt), cmp.Compare(a.ID, b.ID))
+	})
+	for _, r := range rows.ListItems {
+		if !known[r.List] {
+			continue
+		}
+		item := common.BackupListItem{ID: r.List, AddedAt: r.AddedAt, Position: r.Position}
+		if r.Type == "movie" {
+			m := movie(r.TMDBID, r.Title)
+			m.Lists = append(m.Lists, item)
+		} else {
+			s := show(r.TMDBID, r.Title)
+			s.show.Lists = append(s.show.Lists, item)
+		}
+	}
+	byList := func(a, b common.BackupListItem) int { return cmp.Compare(a.ID, b.ID) }
+
 	outMovies := make([]common.BackupMovie, 0, len(movies))
 	for _, m := range movies {
+		slices.SortStableFunc(m.Lists, byList)
 		slices.Sort(m.Watches)
 		slices.SortStableFunc(m.Copies, func(a, b common.BackupCopy) int { return cmp.Compare(a.Kind, b.Kind) })
 		outMovies = append(outMovies, *m)
@@ -204,9 +236,10 @@ func foldSnapshot(rows snapshotRows) ([]common.BackupMovie, []common.BackupShow)
 		slices.SortStableFunc(s.show.SeasonCopies, func(a, b common.BackupSeasonCopy) int {
 			return cmp.Or(cmp.Compare(a.Season, b.Season), cmp.Compare(a.Kind, b.Kind))
 		})
+		slices.SortStableFunc(s.show.Lists, byList)
 		outShows = append(outShows, s.show)
 	}
 	slices.SortFunc(outShows, func(a, b common.BackupShow) int { return cmp.Compare(a.TMDBID, b.TMDBID) })
 
-	return outMovies, outShows
+	return outMovies, outShows, outLists
 }

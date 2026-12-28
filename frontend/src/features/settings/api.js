@@ -31,9 +31,10 @@ import { api } from '../../lib/api/client.js'
  * likely cause — see {@link skipReasonExplanation}.
  *
  * @typedef {Object} RestoreSkip
- * @property {'history' | 'rating' | 'watchlist' | 'favorite' | 'copy' | 'dropped' | 'title'} kind
- *   `copy`, `dropped` and `title` come from a sofalog backup only
- * @property {string} type movie | show | season | episode
+ * @property {'history' | 'rating' | 'watchlist' | 'favorite' | 'copy' | 'dropped' | 'list' | 'title'} kind
+ *   `copy`, `dropped`, `list` and `title` come from a sofalog backup only
+ * @property {string} type movie | show | season | episode — or `list`, for one of the user's
+ *   own lists itself (`title` is then its name)
  * @property {number | null} tmdb_id
  * @property {number | null} show_tmdb_id
  * @property {number | null} season
@@ -61,6 +62,8 @@ import { api } from '../../lib/api/client.js'
  * @property {number} favorites_inserted
  * @property {number} copies_inserted always 0 for a Ticket Box dump and a Trakt export
  * @property {number} shows_dropped always 0 for a Ticket Box dump
+ * @property {number} lists_upserted the user's own lists (D-048); a sofalog backup only
+ * @property {number} list_items_inserted titles newly put on one of those lists
  * @property {number} skipped_total
  * @property {Record<string, number>} skipped_by_reason
  * @property {RestoreSkip[]} skipped
@@ -236,6 +239,9 @@ const SKIP_REASON_LABELS = {
   copy_kind_managed: 'Jellyfin copies come from the scan',
   dropped_target_unsupported: 'Only a whole show can be dropped',
   dropped_not_started: 'Hidden show with no watches',
+  invalid_list: 'Unreadable list',
+  unknown_list: 'List not in the file',
+  invalid_position: 'No place on the list',
 }
 
 /**
@@ -279,6 +285,10 @@ const SKIP_REASON_EXPLANATIONS = {
     'Trakt hid one season from your progress. sofalog drops a show as a whole, so nothing changed for it.',
   dropped_not_started:
     'Trakt hid this show from your progress, but the export has no watch for it — and only a show you have started can be dropped.',
+  invalid_list:
+    'A list needs an id, a name of up to 100 characters and one of the known orders, and this one is missing something.',
+  unknown_list: 'The title is filed on a list the file does not describe.',
+  invalid_position: "The file doesn't say where on the list this title goes.",
 }
 
 /**

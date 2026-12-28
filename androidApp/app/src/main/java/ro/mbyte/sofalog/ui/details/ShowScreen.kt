@@ -47,6 +47,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import ro.mbyte.sofalog.data.MediaKind
+import ro.mbyte.sofalog.ui.lists.AddToListSheet
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -352,6 +355,9 @@ fun ShowScreen(
     val similarMarks by vm.similarMarks.collectAsStateWithLifecycle()
     var overlay by remember { mutableStateOf<ShowOverlay?>(null) }
     val bundle = state.bundle
+    // The custom lists the show is on (D-048), and whether their sheet is open.
+    val onLists by remember(tmdbId) { repo.observeTitleLists(MediaKind.SHOW, tmdbId) }.collectAsStateWithLifecycle(emptySet())
+    var listsOpen by rememberSaveable { mutableStateOf(false) }
     val show = bundle?.show
     val details = state.details
 
@@ -537,6 +543,8 @@ fun ShowScreen(
                             onFavorite = vm::setFavorited,
                             wide = wide,
                             page = page,
+                            onLists = { listsOpen = true },
+                            listed = onLists.isNotEmpty(),
                             emptyNote = "You have not watched any episode of this show yet.",
                             hint = if (bundle.tracked) {
                                 null
@@ -615,6 +623,13 @@ fun ShowScreen(
 
     val close = { overlay = null }
     val title = show?.title.orEmpty()
+    if (listsOpen && bundle != null) {
+        AddToListSheet(
+            MediaKind.SHOW, tmdbId, title,
+            note = if (bundle.tracked) null else "Adding to a list downloads the whole show for offline use.",
+            onDismiss = { listsOpen = false },
+        )
+    }
     when (val open = overlay) {
         null -> Unit
         is ShowOverlay.MarkWatched -> if (bundle != null) {

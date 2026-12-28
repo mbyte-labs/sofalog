@@ -1,8 +1,8 @@
 package common
 
 // The backup document's title groups (D-040): one user's video state — watch
-// history, ratings, watchlist, favorites, dropped shows and owned copies —
-// grouped per title and TMDB-addressed, so nothing in it is a local id. It is
+// history, ratings, watchlist, favorites, dropped shows, owned copies and the
+// places on custom lists (D-048) — grouped per title and TMDB-addressed, so nothing in it is a local id. It is
 // the Android app's backup file's shape (androidApp's domain/Backup.kt), which
 // is why the names are camelCase unlike the rest of /api/v1: the device
 // snapshot serves these, and the backup-file importer reads them.
@@ -16,8 +16,34 @@ package common
 // (restore). The Kotlin twins are BACKUP_FORMAT and BACKUP_SCHEMA_VERSION.
 const (
 	BackupFormat        = "sofalog-backup"
-	BackupSchemaVersion = 1
+	BackupSchemaVersion = 2
 )
+
+// BackupMinSchemaVersion is the oldest file a reader still takes. Version 2
+// added custom lists (D-048); a version 1 file simply has none.
+const BackupMinSchemaVersion = 1
+
+// BackupList is one custom list (D-048), at the document's top level. ID is
+// the id both sides of the linked protocol know the list by — the stored uid,
+// never the local row id. An empty list travels: it is a row here with no
+// title naming it.
+type BackupList struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	OrderBy     string `json:"orderBy"` // title | rating | added | custom
+	Order       string `json:"order"`   // asc | desc
+	CreatedAt   string `json:"createdAt"`
+}
+
+// BackupListItem is one title's place on one custom list, inside the title's
+// own group: which list, when it joined, and its position in a hand-made
+// order (carried whatever the list's order is).
+type BackupListItem struct {
+	ID       string `json:"id"`
+	AddedAt  string `json:"addedAt"`
+	Position int    `json:"position"`
+}
 
 // BackupRating is a rating and the instant it was last set.
 type BackupRating struct {
@@ -41,13 +67,14 @@ type BackupSeasonCopy struct {
 
 // BackupMovie is one movie's whole user state.
 type BackupMovie struct {
-	TMDBID      int64         `json:"tmdbId"`
-	Title       string        `json:"title"`
-	Watches     []string      `json:"watches,omitempty"`
-	Rating      *BackupRating `json:"rating,omitempty"`
-	WatchlistAt string        `json:"watchlistAt,omitempty"`
-	FavoriteAt  string        `json:"favoriteAt,omitempty"`
-	Copies      []BackupCopy  `json:"copies,omitempty"`
+	TMDBID      int64            `json:"tmdbId"`
+	Title       string           `json:"title"`
+	Watches     []string         `json:"watches,omitempty"`
+	Rating      *BackupRating    `json:"rating,omitempty"`
+	WatchlistAt string           `json:"watchlistAt,omitempty"`
+	FavoriteAt  string           `json:"favoriteAt,omitempty"`
+	Copies      []BackupCopy     `json:"copies,omitempty"`
+	Lists       []BackupListItem `json:"lists,omitempty"`
 }
 
 // BackupEpisode is one episode's watches and rating. It is named twice: by
@@ -73,4 +100,5 @@ type BackupShow struct {
 	DroppedAt    string             `json:"droppedAt,omitempty"`
 	Episodes     []BackupEpisode    `json:"episodes,omitempty"`
 	SeasonCopies []BackupSeasonCopy `json:"seasonCopies,omitempty"`
+	Lists        []BackupListItem   `json:"lists,omitempty"`
 }

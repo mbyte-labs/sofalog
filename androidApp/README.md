@@ -81,15 +81,17 @@ every page, each one carries the menu button in its top bar; going back is the s
   hidden from progress on Trakt become dropped; season ratings, personal lists, comments and the
   collection are not imported. The app reads the file and never connects to Trakt.
   *Create backup* writes that file: one JSON document (`sofalog-backup-YYYY-MM-DD.json`,
-  `"format": "sofalog-backup"`, version 1) with the watch history, ratings, watchlist, favorites,
-  dropped shows and copies, grouped per title and TMDB-addressed. **Save to device** writes it
+  `"format": "sofalog-backup"`, version 2) with the watch history, ratings, watchlist, favorites,
+  dropped shows, copies and custom lists (the lists at the top, each title's places on them with
+  the title), grouped per title and TMDB-addressed. A version 1 file — one written before custom
+  lists — is still read, and restoring it leaves the lists alone. **Save to device** writes it
   where the system's file picker points; **Share…** writes it to the cache and hands it to
   another app (a drive, mail, a nearby device) through a `FileProvider` read grant. The settings,
   the TMDB link and the catalog are not in it; a restore fetches each title from TMDB again. The
   format and its reader are `domain/Backup.kt`; the writer is `data/BackupRepository.kt`.
 - **Delete data** — two actions, each behind a confirm and both refused while a restore or the
   TMDB setup's import is running. *Movies and shows* empties the library in one transaction
-  (history, ratings, watchlist, favorites, dropped shows, copies, the stored titles and the
+  (history, ratings, watchlist, favorites, dropped shows, copies, custom lists, the stored titles and the
   pending TMDB outbox) and keeps the settings and the TMDB link. *Everything* also unlinks the
   TMDB account, clears every table and the image cache, and lands on Up Next as on a first
   launch. Neither deletes anything on TMDB.
@@ -173,6 +175,21 @@ filter (not on Dropped, which holds shows alone), a sort (date added / title / r
 its direction; a card shows the watched tick (a show: finished), the user's rating and TMDB's
 score, and opens the movie or show page. The lists are read whole from the device's database and
 ordered by `domain/ListOrder.kt`; Dropped is a view over the dropped show states, not a table.
+Under the three come the user's **custom lists** (D-048), the same card without the glyph, its
+posters the first of the list's own order, and a **New list** button: a name (1–100 characters),
+an optional description (up to 1000) and the one order the list is stored with — by title, by
+the user's own rating (unrated titles last in both directions), by date added, or custom — each
+ascending or descending. A custom list's page (`ui/lists/CustomListScreen.kt`) is the same poster
+grid under the description and the order in words ("Sorted by your rating, descending"); it has
+no filter and no sort of its own. Its menu edits the list, deletes it behind a confirm, and opens
+a plain column of its titles where each can be taken off and — when the order is custom — moved
+up or down. The movie and show pages carry an **Add to list** button beside the watchlist and
+favorite toggles; its sheet (`ui/lists/AddToListSheet.kt`) lists the custom lists with a check
+where the title is on one (a tap adds or removes) and a **New list** entry that makes a list and
+puts the title on it. Adding an untracked title tracks it first, as watchlisting does. A place on
+a custom list is never sent to TMDB and changes neither the refresh cadence, the upcoming
+calendar, For you nor the statistics. While linked every list write queues its command, and the
+snapshot makes the device's lists the server's.
 The Search page shows its results in that same poster grid, under a type filter (All / Movies /
 Shows — TMDB does the filtering, so one kind fills its own page). A poster carries the kind badge
 bottom-left and TMDB's score bottom-right, plus marks read from the device's database: the

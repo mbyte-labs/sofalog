@@ -86,7 +86,10 @@ class BackupTest {
         val text = encode(backup())
         assertFalse(text.contains("null"))
         assertFalse(text.contains("\"watches\":[]"))
-        assertTrue(text.startsWith("{\"format\":\"sofalog-backup\",\"schemaVersion\":1,"))
+        assertTrue(text.startsWith("{\"format\":\"sofalog-backup\",\"schemaVersion\":2,"))
+        // The custom lists are always named (D-048), even when there are none; a title's places are not.
+        assertTrue(text.contains("\"lists\":[],\"movies\""))
+        assertEquals(1, Regex("\"lists\"").findAll(text).count())
     }
 
     @Test
@@ -108,7 +111,11 @@ class BackupTest {
         // A Ticket Box export has a schemaVersion and no format.
         assertEquals("format", rejected("""{"schemaVersion":5,"history":[]}""").code)
         assertEquals("format", rejected("""{"format":7,"schemaVersion":1}""").code)
-        val newer = rejected("""{"format":"sofalog-backup","schemaVersion":2}""")
+        // Version 1 — a file from before custom lists — and version 2 are both read.
+        assertTrue(parse("""{"format":"sofalog-backup","schemaVersion":1}""") is BackupParse.Ok)
+        assertTrue(parse("""{"format":"sofalog-backup","schemaVersion":2,"lists":[]}""") is BackupParse.Ok)
+        assertEquals("version", rejected("""{"format":"sofalog-backup","schemaVersion":0}""").code)
+        val newer = rejected("""{"format":"sofalog-backup","schemaVersion":3}""")
         assertEquals("version", newer.code)
         assertTrue(newer.message.contains("newer"))
         assertEquals("version", rejected("""{"format":"sofalog-backup","schemaVersion":"1"}""").code)

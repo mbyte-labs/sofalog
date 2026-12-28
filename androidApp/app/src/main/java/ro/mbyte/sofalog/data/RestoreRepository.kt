@@ -334,6 +334,11 @@ internal suspend fun runRestore(
     try {
         coroutineContext.ensureActive()
         before?.invoke()
+        // The custom lists first (D-048): the titles' places below name them by id. One transaction.
+        if (plan.lists.isNotEmpty()) {
+            val written = writes.writeRestoreLists(plan.lists, exact = false)
+            update { it.copy(report = it.report.copy(listsUpserted = it.report.listsUpserted + written)) }
+        }
         suspend fun resolve(movie: Boolean, id: Long, skipAll: (String) -> Unit): RestoreResolved? {
             var retried = false
             while (true) {

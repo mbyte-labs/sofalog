@@ -51,6 +51,20 @@ import ro.mbyte.sofalog.data.db.TARGET_MOVIE
 import ro.mbyte.sofalog.data.db.TARGET_SEASON
 import ro.mbyte.sofalog.data.db.TARGET_SHOW
 import ro.mbyte.sofalog.data.db.WatchEntity
+import ro.mbyte.sofalog.data.db.CustomListEntity
+import ro.mbyte.sofalog.data.db.CustomListItemEntity
+import ro.mbyte.sofalog.data.db.CustomListItemRow
+import ro.mbyte.sofalog.domain.CustomList
+import ro.mbyte.sofalog.domain.LIST_DIRECTIONS
+import ro.mbyte.sofalog.domain.LIST_ORDER_BYS
+import ro.mbyte.sofalog.domain.PlannedList
+import ro.mbyte.sofalog.domain.PlannedMembership
+import ro.mbyte.sofalog.domain.SyncTitle
+import ro.mbyte.sofalog.domain.cleanListDescription
+import ro.mbyte.sofalog.domain.cleanListName
+import ro.mbyte.sofalog.domain.nextListPosition
+import ro.mbyte.sofalog.domain.reorderedPositions
+import ro.mbyte.sofalog.domain.summarizeCustomList
 import ro.mbyte.sofalog.data.server.SnapshotWrites
 import ro.mbyte.sofalog.data.tmdb.Fetched
 import ro.mbyte.sofalog.data.tmdb.TmdbClient
@@ -234,6 +248,13 @@ data class RestoreResolved(val localId: Long, val title: String, val materialise
 
 /** The writes a restore needs — the seam its runner is tested through. */
 interface RestoreWrites {
+    /**
+     * Creates or overwrites the custom lists a file or a snapshot states (D-048), by their wire
+     * id, in one transaction. [exact] — a snapshot — also removes every list not among them, with
+     * its items; a file leaves the lists it does not name alone. Returns how many it wrote.
+     */
+    suspend fun writeRestoreLists(lists: List<PlannedList>, exact: Boolean): Int
+
     suspend fun resolveRestoreMovie(tmdbId: Long, mayFetch: Boolean): RestoreResolved?
     suspend fun resolveRestoreShow(tmdbId: Long, mayFetch: Boolean): RestoreResolved?
 
@@ -364,8 +385,14 @@ sealed interface HistoryItem {
 
 data class HistoryPage(val items: List<HistoryItem>, val hasMore: Boolean)
 
-/** The lists the Lists page offers, in its order. */
+/** The built-in lists the Lists page offers, in its order; the custom lists (D-048) come after them. */
 enum class ListKey { WATCHLIST, FAVORITES, DROPPED }
+
+/** One custom list as its card on the Lists page shows it. */
+data class CustomListCard(val list: CustomList, val summary: ListSummary)
+
+/** One custom list as its own page shows it: [entries] are whole and unordered — `orderCustomList` is the page's order. */
+data class CustomListPage(val list: CustomList, val entries: List<ListEntry>)
 
 /**
  * The single home of the app's reads and writes (SPEC D-040). The UI reads only the local
@@ -1579,6 +1606,137 @@ class VideoRepository(
     fun observeListSummaries(): Flow<List<Pair<ListKey, ListSummary>>> =
         combine(ListKey.entries.map { key -> observeList(key).map { key to summarize(it) } }) { it.toList() }
 
+    // ------------------------------------------------------------------ custom lists (D-048)
+    // The user's own named lists. A place on one is a reference like a watchlist row — adding an
+    // untracked title materialises it through the same gate — but it is never mirrored to TMDB
+    // and changes neither the refresh cadence nor the upcoming calendar, For you or Stats. While
+    // linked every write queues its command in the same transaction.
+
+    private fun CustomListEntity.toDomain() = CustomList(uid, name, description, orderBy, orderDir, createdAt)
+
+    /** Every custom list's card, by creation date then id — the snapshot's and the backup file's order. Live. */
+    fun observeCustomLists(): Flow<List<CustomListCard>> =
+        combine(dao.observeCustomLists(), dao.observeAllCustomListRows()) { lists, rows ->
+            val items = rows.groupBy { it.listId }
+            lists.map { l ->
+                val list = l.toDomain()
+                CustomListCard(list, summarizeCustomList(items[l.id].orEmpty().map { it.toEntry() }, list.orderBy, list.descending))
+            }
+        }
+
+    /** One custom list with its items; null once the list is gone. Live. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeCustomList(uid: String): Flow<CustomListPage?> =
+        dao.observeCustomListByUid(uid).distinctUntilChanged().flatMapLatest { l ->
+            if (l == null) flowOf(null) else dao.observeCustomListRows(l.id).map { rows -> CustomListPage(l.toDomain(), rows.map { it.toEntry() }) }
+        }
+
+    /** The wire ids of the custom lists a movie or a show is on. Empty while the title is untracked. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeTitleLists(kind: MediaKind, tmdbId: Long): Flow<Set<String>> {
+        val type = if (kind == MediaKind.MOVIE) TARGET_MOVIE else TARGET_SHOW
+        val localId = if (kind == MediaKind.MOVIE) dao.observeMovieByTmdbId(tmdbId).map { it?.id } else dao.observeShowByTmdbId(tmdbId).map { it?.id }
+        return localId.distinctUntilChanged().flatMapLatest { id ->
+            if (id == null) flowOf(emptySet()) else dao.observeTargetListUids(type, id).map { it.toSet() }
+        }
+    }
+
+    /** A list's four stated fields as stored, or an [IllegalArgumentException] naming the one that is not allowed. */
+    private fun customListOf(uid: String, name: String, description: String, orderBy: String, order: String, createdAt: String) = CustomList(
+        uid = uid,
+        name = requireNotNull(cleanListName(name)) { "a list's name is 1 to 100 characters" },
+        description = requireNotNull(cleanListDescription(description)) { "a list's description is at most 1000 characters" },
+        orderBy = orderBy.also { require(it in LIST_ORDER_BYS) { "unknown order" } },
+        order = order.also { require(it in LIST_DIRECTIONS) { "unknown direction" } },
+        createdAt = createdAt,
+    )
+
+    /** Creates a custom list and returns its wire id, made up here (a UUID). */
+    suspend fun createCustomList(name: String, description: String, orderBy: String, order: String): String {
+        val now = clock.read().now
+        val list = customListOf(UUID.randomUUID().toString(), name, description, orderBy, order, now)
+        db.withTransaction {
+            dao.insertCustomList(CustomListEntity(0, list.uid, list.name, list.description, list.orderBy, list.order, list.createdAt))
+            send(commands.listCreate(list), now)
+        }
+        onServerWrite()
+        return list.uid
+    }
+
+    /** Changes a list's name, description and order — all four are stated. A list that is gone is left gone. */
+    suspend fun updateCustomList(uid: String, name: String, description: String, orderBy: String, order: String) {
+        val now = clock.read().now
+        db.withTransaction {
+            val held = dao.customListByUid(uid) ?: return@withTransaction
+            val list = customListOf(uid, name, description, orderBy, order, held.createdAt)
+            dao.updateCustomList(held.id, list.name, list.description, list.orderBy, list.order)
+            send(commands.listUpdate(list), now)
+        }
+        onServerWrite()
+    }
+
+    /** Deletes a list with its items. The titles stay in the catalog, as after any removal. */
+    suspend fun deleteCustomList(uid: String) {
+        val now = clock.read().now
+        db.withTransaction {
+            val held = dao.customListByUid(uid) ?: return@withTransaction
+            dao.deleteCustomListItems(held.id)
+            dao.deleteCustomList(held.id)
+            send(commands.listDelete(uid), now)
+        }
+        onServerWrite()
+    }
+
+    /**
+     * Puts a movie or a show on a custom list, or takes it off. Adding is a tracking action: an
+     * untracked title is fetched first, as watchlisting it would. A new item goes last — the
+     * highest position on the list plus one — and that position travels in the command. A title
+     * already on the list, or not on it, changes nothing and queues nothing.
+     */
+    suspend fun setOnCustomList(uid: String, kind: MediaKind, tmdbId: Long, on: Boolean) {
+        val movie = kind == MediaKind.MOVIE
+        val type = if (movie) TARGET_MOVIE else TARGET_SHOW
+        val target = if (movie) SyncTarget.Movie(tmdbId) else SyncTarget.Show(tmdbId)
+        val add: suspend (Long, String) -> Unit = add@{ id, now ->
+            val list = dao.customListByUid(uid) ?: return@add
+            val position = nextListPosition(listOfNotNull(dao.maxCustomListPosition(list.id)))
+            if (dao.insertCustomListItem(CustomListItemEntity(list.id, type, id, now, position)) != -1L) {
+                send(commands.listAdd(uid, target, now, position), now)
+            }
+        }
+        val remove: suspend (Long, String) -> Unit = remove@{ id, now ->
+            val list = dao.customListByUid(uid) ?: return@remove
+            if (dao.deleteCustomListItem(list.id, type, id) > 0) send(commands.listRemove(uid, target), now)
+        }
+        when {
+            on && movie -> addToMovie(tmdbId, add)
+            on -> addToShow(tmdbId, add)
+            movie -> removeFromMovie(tmdbId, remove)
+            else -> removeFromShow(tmdbId, remove)
+        }
+    }
+
+    /**
+     * Rewrites a list's custom order: [items] in their new order get 1..n, and every item of the
+     * list they do not name gets n plus its old position (`reorderedPositions`). An item that is
+     * not on the list is passed over, here and in the command, so both sides count the same n.
+     */
+    suspend fun reorderCustomList(uid: String, items: List<SyncTitle>) {
+        val now = clock.read().now
+        db.withTransaction {
+            val list = dao.customListByUid(uid) ?: return@withTransaction
+            val held = dao.customListItemKeys(list.id).associateBy { SyncTitle(show = it.targetType == TARGET_SHOW, tmdbId = it.tmdbId) }
+            val named = items.distinct().filter { it in held }
+            if (named.isEmpty()) return@withTransaction
+            for ((title, position) in reorderedPositions(named, held.mapValues { it.value.position })) {
+                val item = held.getValue(title)
+                if (item.position != position) dao.setCustomListPosition(list.id, item.targetType, item.targetId, position)
+            }
+            send(commands.listReorder(uid, named), now)
+        }
+        onServerWrite()
+    }
+
     // ------------------------------------------------------------------ upcoming
 
     /**
@@ -1730,6 +1888,43 @@ class VideoRepository(
      * The movie a restore group names. Null when it is not held and [mayFetch] is false (TMDB has
      * been failing); throws [ro.mbyte.sofalog.data.tmdb.TmdbException] when the fetch fails.
      */
+    override suspend fun writeRestoreLists(lists: List<PlannedList>, exact: Boolean): Int = db.withTransaction {
+        if (exact) {
+            val keep = lists.map { it.id }.toSet()
+            for (old in dao.customLists()) {
+                if (old.uid in keep) continue
+                dao.deleteCustomListItems(old.id)
+                dao.deleteCustomList(old.id)
+            }
+        }
+        for (l in lists) {
+            val held = dao.customListByUid(l.id)
+            if (held == null) {
+                dao.insertCustomList(CustomListEntity(0, l.id, l.name, l.description, l.orderBy, l.order, l.createdAt))
+            } else {
+                dao.overwriteCustomList(held.id, l.name, l.description, l.orderBy, l.order, l.createdAt)
+            }
+        }
+        lists.size
+    }
+
+    /**
+     * One title's places on the custom lists, in an exact group that states them (D-048): what the
+     * device holds for the title goes, the group's come in with their dates and positions. A list
+     * the device does not hold is passed over. Null — a file that carries no lists — leaves the
+     * title's places alone. Returns how many it wrote. Must run inside the group's transaction.
+     */
+    private suspend fun restoreMemberships(type: String, localId: Long, lists: List<PlannedMembership>?, exact: Boolean): Int {
+        if (lists == null || !exact) return 0
+        dao.deleteTargetListItems(type, localId)
+        var written = 0
+        for (m in lists) {
+            val list = dao.customListByUid(m.listId) ?: continue
+            if (dao.insertCustomListItem(CustomListItemEntity(list.id, type, localId, m.at, m.position)) != -1L) written++
+        }
+        return written
+    }
+
     override suspend fun resolveRestoreMovie(tmdbId: Long, mayFetch: Boolean): RestoreResolved? {
         dao.movieByTmdbId(tmdbId)?.let { return RestoreResolved(it.id, it.title, materialised = false) }
         if (!mayFetch) return null
@@ -1802,7 +1997,10 @@ class VideoRepository(
             // that carries none (a Trakt export) leaves the title's as they are.
             if (group.exact && !group.keepCopies) dao.deleteTargetCopies(TARGET_MOVIE, movieId)
             group.copies.forEach { dao.insertCopy(CopyEntity(TARGET_MOVIE, movieId, it.kind, it.at)) }
-            c.copy(copiesInserted = group.copies.size)
+            c.copy(
+                copiesInserted = group.copies.size,
+                listItemsInserted = restoreMemberships(TARGET_MOVIE, movieId, group.lists, group.exact),
+            )
         }
         if (toTmdb.any) onSyncWrite()
         return counts
@@ -1877,7 +2075,10 @@ class VideoRepository(
             }
             if (group.exact && !group.keepCopies) dao.deleteShowCopies(showId)
             copies.forEach { dao.insertCopy(it) }
-            c = c.copy(copiesInserted = copies.size)
+            c = c.copy(
+                copiesInserted = copies.size,
+                listItemsInserted = restoreMemberships(TARGET_SHOW, showId, group.lists, group.exact),
+            )
             if (group.exact) {
                 // The status is rebuilt from the log the group just wrote: a drop the file does not
                 // have is taken back first (the un-drop's landing value), then the one recompute,
@@ -1914,6 +2115,8 @@ class VideoRepository(
             dropped = dao.backupDropped(),
             movieCopies = dao.backupMovieCopies(),
             seasonCopies = dao.backupSeasonCopies(),
+            lists = dao.backupCustomLists(),
+            listItems = dao.backupListItems(),
         )
     }
 
@@ -1993,6 +2196,21 @@ private fun ListRow.toEntry() = ListEntry(
     userRating = userRating,
     watched = watched,
     addedAt = addedAt,
+)
+
+private fun CustomListItemRow.toEntry() = ListEntry(
+    kind = if (targetType == TARGET_MOVIE) ListItemKind.MOVIE else ListItemKind.SHOW,
+    localId = localId,
+    tmdbId = tmdbId,
+    title = title,
+    date = date,
+    posterPath = posterPath,
+    backdropPath = backdropPath,
+    score = voteAverage?.takeIf { it > 0 },
+    userRating = userRating,
+    watched = watched,
+    addedAt = addedAt,
+    position = position,
 )
 
 /** Null only for a row the query's own guard should already have dropped. */

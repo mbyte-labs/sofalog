@@ -49,8 +49,12 @@ interface ServerOutboxDao {
     @Query("DELETE FROM user_server_outbox")
     suspend fun deleteAll()
 
-    /** One title's queued commands, oldest first — what the pull re-applies on top of its snapshot. */
-    @Query("SELECT * FROM user_server_outbox WHERE title_show = :show AND tmdb_id = :tmdbId ORDER BY seq")
+    /**
+     * One title's queued commands, oldest first — what the pull re-applies on top of its snapshot —
+     * with every custom-list command that names no title (`tmdb_id` 0: a list's deletion or
+     * reorder reaches each title on it, D-048).
+     */
+    @Query("SELECT * FROM user_server_outbox WHERE (title_show = :show AND tmdb_id = :tmdbId) OR tmdb_id = 0 ORDER BY seq")
     suspend fun queueFor(show: Boolean, tmdbId: Long): List<ServerOutboxEntity>
 
     // ---- the pull's two rows (SETTING_SERVER_REVISION, SETTING_SERVER_FIRST_PULL)
@@ -137,9 +141,10 @@ suspend fun ServerOutboxDao.enqueueCommand(command: SyncCommand, now: String) {
         ServerOutboxEntity(
             commandId = command.id,
             titleShow = command.title.show,
-            tmdbId = command.tmdbId,
+            tmdbId = command.title.tmdbId,
             body = encodeSyncCommand(command),
             queuedAt = now,
+            listId = command.list?.id,
         ),
     )
 }

@@ -108,7 +108,7 @@ func TestBackupImportHandlers(t *testing.T) {
 		mux, userID := trackingTestMux(t, &videotest.ProviderStub{})
 		for name, body := range map[string]string{
 			"a Ticket Box export": `{"schemaVersion": 5, "exportedAt": "x", "history": []}`,
-			"a newer version":     `{"format": "sofalog-backup", "schemaVersion": 2}`,
+			"a newer version":     `{"format": "sofalog-backup", "schemaVersion": 3}`,
 			"an unknown field":    `{"format": "sofalog-backup", "schemaVersion": 1, "books": []}`,
 		} {
 			rec := videotest.DoTracking(t, mux, userID, "POST", backupRoute, body)

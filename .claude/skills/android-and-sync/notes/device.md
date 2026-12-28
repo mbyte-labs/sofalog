@@ -488,7 +488,7 @@ it:
   plus a position for an episode); and the setup's import dies with the process — its end is
   what marks the setup done, so one cut short is offered again and converges. A library restored
   without the session id shows the link as broken and asks to link again.
-- **The backup file's shape**: `"format": "sofalog-backup"`, `"schemaVersion": 1`; `movies[]`
+- **The backup file's shape**: `"format": "sofalog-backup"`, `"schemaVersion": 2` (1 is still read; see Custom lists); `movies[]`
   each with `watches`, `rating {value, at}`, `watchlistAt`, `favoriteAt`, `copies[]`; `shows[]`
   with `rating`, `watchlistAt`, `favoriteAt`, `droppedAt`, `episodes[]` (the episode's own TMDB
   id **and** its season + number, each with `watches` and `rating`) and `seasonCopies[]` by
@@ -510,6 +510,66 @@ it:
   and the stored score keeps showing. The season page and every card show none. The cache is
   catalog data: in no backup file and no outbox, never sent to a linked server. "Delete
   everything" removes the key file and the `imdb_ratings` rows.
+- **Custom lists** (D-048; the wire contract is "Custom lists on the wire" in
+  `server-snapshot-and-batch.md`):
+  - **Tables** (`MIGRATION_3_4`, database version 4): `user_video_lists` (`id`, unique `uid` = the
+    wire id, a UUID made in `createCustomList`; `name`, `description` — `''` for none —
+    `order_by`, `order_dir`, `created_at`) and `user_video_list_items` (PK `list_id`,
+    `target_type`, `target_id`; `added_at`, `position`). The same migration adds
+    `user_server_outbox.list_id`. `deleteLibrary()` empties both tables.
+  - **Pure rules** in `domain/CustomLists.kt`: `cleanListName` / `cleanListDescription` /
+    `validListId`, `listOrderLabel`, `orderCustomList` (the server's `ORDER BY`: title case-folded
+    and reversed whole; rating with unrated last both ways, ties by title ascending and never
+    reversed; added by instant; custom by position then `addedAt`; every tie ends in the pair, movie before
+    show, then local id), `nextListPosition` (max + 1), `reorderedPositions` (named 1..n, the rest
+    n + old). `summarizeCustomList` (`ListOrder.kt`) is the hub card.
+  - **Writes** (`VideoRepository`, "custom lists" section): `createCustomList`,
+    `updateCustomList`, `deleteCustomList`, `setOnCustomList` (through `addToMovie` / `addToShow`,
+    so an untracked title is materialised like a watchlisted one; a no-op queues nothing),
+    `reorderCustomList` (drops named items that are not on the list before numbering, so the
+    command's n is the device's). Each queues its command in the same transaction. Nothing
+    enqueues a TMDB sync row; the refresh work list, the upcoming calendar, For you and Stats do
+    not read the tables.
+  - **Commands** (`SyncCommands`): `listCreate`, `listUpdate`, `listDelete`, `listAdd`
+    (`position`), `listRemove`, `listReorder` (`items: [{target, tmdbId}]`). The four that name no
+    title (`SyncCommand.listWide`) are filed in the outbox under `NO_TITLE` (`title_show = 0`,
+    `tmdb_id = 0`) with `list_id`; `listAdd` / `listRemove` under their title, also with
+    `list_id`. A hold is a `SyncHold` — a `SyncTitle` or a `SyncList` — and `QueuedCommand.holds`
+    is both of a command's. `nextPushChunk` holds transitively: a command passed over adds its own
+    holds, so a held list keeps its later commands in order, and an add waiting on its list keeps
+    the title's later commands behind it. `coveredCommands` (first-link upload) judges a list
+    command by its title when it has one, else by its list (`SofalogBackup.syncCovers`); a
+    `listDelete` is never covered.
+  - **Folds** (`domain/Snapshot.kt`): `foldLists` (create of a held id and update of an unknown
+    one change nothing; null — an old server — stays null) and, inside `foldMovie` / `foldShow`,
+    `foldMemberships` for `listAdd` / `listRemove` on the title and `listReorder` / `listDelete`
+    on any list. `PendingCommands.all()` is the flat queue; `forTitle` returns the title's
+    commands with every list-wide one in queue order (`ServerOutboxDao.queueFor` reads
+    `OR tmdb_id = 0`), and `SyncCommand.concerns` is that rule in Kotlin.
+  - **Snapshot apply** (`applySnapshot`): the lists first — `foldLists(snapshot.lists, queue)` →
+    `snapshotLists` → `writeRestoreLists(…, exact = true)` in one transaction, skipped when
+    `sameLists` already holds — then each title, whose canonical form now includes its places
+    (list id, `addedAt` as an instant, position). A place on a list the device will not hold is
+    left out of the comparison, since the write passes it over. `snapshot.lists == null` (a
+    server that predates D-048): the lists are not touched, each title's target takes the places
+    the device holds, and groups are built `withLists = false` (`group.lists == null` = leave
+    alone). `SYNC_PROTOCOL_VERSION` is 2.
+  - **Backup file**: `BACKUP_SCHEMA_VERSION` 2, the reader takes 1..2. `buildBackup` always names
+    top-level `lists` (by `createdAt`, then id; no `description` when empty) and a title's `lists`
+    only when it has some (by id). `validateSofalogBackup` reads the lists first (skip kind
+    `list`, type `list`: `invalid_list`, then the timestamp reasons; an id named twice is its
+    last valid entry), then each title's places (`unknown_list`, `invalid_position`, timestamp;
+    a repeat of one list dropped silently). `runRestore` writes `plan.lists` with
+    `writeRestoreLists(…, exact = false)` before the first group; `restoreMemberships` replaces a
+    title's places inside its group's transaction. A version 1 file states no places
+    (`group.lists == null`), so restoring one leaves them alone — the server's `listsStated`.
+  - **UI**: `ListsScreen` (cards without a glyph, "New list"), `CustomListEditor` (the one
+    dialog for create and edit), `CustomListScreen` (route `lists/custom/{uid}`; header, menu,
+    the arrange column with up / down — sent in ascending position order whatever the list's
+    direction), `AddToListSheet` (its own view model, so a show's download outlives the sheet; it shows the
+    five newest lists and a search over all of them by name — `shownLists`; the web's dialog
+    shows ten),
+    and `HistorySection`'s `onLists` / `listed` on the movie and show pages.
 - **The TMDB key** (D-047): an empty build value is valid — the build carries no key and the app
   asks for the user's. The check on save is `GET /authentication`; a key TMDB refuses, or one
   that could not be checked, is not saved; a v3 key and a v4 read token are both accepted. When

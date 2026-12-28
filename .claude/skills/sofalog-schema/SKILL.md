@@ -45,9 +45,9 @@ adding one, re-read D-001.
 
 ### The polymorphic columns, and the rule that keeps them safe
 
-Four per-user tables plus three infrastructure tables carry a `target_type` + `target_id` pair:
-`user_watch_history`, `user_video_ratings`, `user_video_watchlist`, `user_video_copies`,
-`asset_jobs`, `pending_deletions`, `jellyfin_library`.
+Five per-user tables plus three infrastructure tables carry a `target_type` + `target_id` pair:
+`user_watch_history`, `user_video_ratings`, `user_video_watchlist`, `user_video_list_items`,
+`user_video_copies`, `asset_jobs`, `pending_deletions`, `jellyfin_library`.
 
 > **Every join or predicate through a polymorphic id MUST carry its `target_type` in the same
 > `EXISTS` / `WHERE`.** Ids are unique only within their own table, so movie 5 and episode 5 both
@@ -339,6 +339,39 @@ CREATE TABLE user_video_favorites (
 );
 CREATE INDEX idx_user_video_favorites_recent ON user_video_favorites(user_id, added_at);
 CREATE INDEX idx_user_video_favorites_ref    ON user_video_favorites(target_type, target_id);
+
+-- Custom lists (migration 0006, D-048): lists a user makes and names, each
+-- storing its own order. uid is the list's id on the wire (D-040), made up by
+-- the side that created it and unique per user only.
+CREATE TABLE user_video_lists (
+    id          INTEGER PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    uid         TEXT    NOT NULL,
+    name        TEXT    NOT NULL,
+    description TEXT    NOT NULL DEFAULT '',
+    order_by    TEXT    NOT NULL CHECK (order_by IN ('title','rating','added','custom')),
+    order_dir   TEXT    NOT NULL CHECK (order_dir IN ('asc','desc')),
+    created_at  TEXT    NOT NULL,
+    updated_at  TEXT    NOT NULL,
+    UNIQUE (user_id, uid)
+);
+CREATE INDEX idx_user_video_lists_user ON user_video_lists(user_id, created_at);
+
+-- One row per title on a list: the watchlist's shape plus the list and a
+-- position (kept whatever the list's order is). Movies and shows only; a row
+-- alone is a D-008 reference. user_id repeats the list's owner so every query
+-- filters on the user directly.
+CREATE TABLE user_video_list_items (
+    list_id     INTEGER NOT NULL REFERENCES user_video_lists(id) ON DELETE CASCADE,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    target_type TEXT    NOT NULL CHECK (target_type IN ('movie','show')),
+    target_id   INTEGER NOT NULL,            -- no FK: polymorphic
+    added_at    TEXT    NOT NULL,
+    position    INTEGER NOT NULL,
+    PRIMARY KEY (list_id, target_type, target_id)
+);
+CREATE INDEX idx_user_video_list_items_user ON user_video_list_items(user_id, target_type, target_id);
+CREATE INDEX idx_user_video_list_items_ref  ON user_video_list_items(target_type, target_id);
 
 -- The user's own TMDB account (D-029, D-036): one row per user. The session
 -- id is a secret like the API key — never selected into a DTO, never logged.
@@ -733,20 +766,23 @@ on purpose.
 carries its `target_type`:
 
 ```sql
--- MOVIE: state OR watchlist OR favorite OR any watch OR any rating OR any owned copy
+-- MOVIE: state OR watchlist OR favorite OR a place on a custom list OR any watch
+-- OR any rating OR any owned copy
 SELECT EXISTS (SELECT 1 FROM user_movie_states     WHERE movie_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_watchlist  WHERE target_type = 'movie' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_favorites  WHERE target_type = 'movie' AND target_id = ?)
+    OR EXISTS (SELECT 1 FROM user_video_list_items WHERE target_type = 'movie' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_watch_history    WHERE target_type = 'movie' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_ratings    WHERE target_type = 'movie' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_copies     WHERE target_type = 'movie' AND target_id = ?);
 
--- SHOW: TEN ways to be referenced. Missing any one deletes tracked data.
+-- SHOW: ELEVEN ways to be referenced. Missing any one deletes tracked data.
 -- The show- and episode-target COPY arms are defensive, like the season-rating
 -- arm: unwritable through the API, but admitted by the CHECK.
 SELECT EXISTS (SELECT 1 FROM user_show_states      WHERE show_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_watchlist  WHERE target_type = 'show' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_favorites  WHERE target_type = 'show' AND target_id = ?)
+    OR EXISTS (SELECT 1 FROM user_video_list_items WHERE target_type = 'show' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_watch_history wh
                JOIN episodes e ON e.id = wh.target_id
                WHERE wh.target_type = 'episode' AND e.show_id = ?)
@@ -768,8 +804,8 @@ SELECT EXISTS (SELECT 1 FROM user_show_states      WHERE show_id = ?)
 -- game:  user_game_states OR user_game_ratings OR user_achievements (via game_achievements)
 ```
 
-"Any tracked state at all" includes **merely rated**, **merely watchlisted**, **merely favorited** and
-**merely owned** — each alone is a reference.
+"Any tracked state at all" includes **merely rated**, **merely watchlisted**, **merely favorited**,
+**merely on a custom list** (D-048) and **merely owned** — each alone is a reference.
 
 **The mirror obligation.** Polymorphic rows have no FK, so deleting a show must remove them
 explicitly, **before** the `shows` delete cascades `seasons`/`episodes` away (these subqueries read
@@ -789,6 +825,7 @@ DELETE FROM user_video_copies
     OR (target_type = 'episode' AND target_id IN (SELECT id FROM episodes WHERE show_id = ?));
 DELETE FROM user_video_watchlist WHERE target_type = 'show' AND target_id = ?;
 DELETE FROM user_video_favorites WHERE target_type = 'show' AND target_id = ?;
+DELETE FROM user_video_list_items WHERE target_type = 'show' AND target_id = ?;  -- D-048
 DELETE FROM user_tmdb_sync      -- the TMDB outbox is polymorphic too (D-029)
  WHERE (target_type = 'show'    AND target_id = ?)
     OR (target_type = 'episode' AND target_id IN (SELECT id FROM episodes WHERE show_id = ?));

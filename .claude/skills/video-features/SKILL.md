@@ -31,7 +31,7 @@ rule changed. Do not grow CLAUDE.md with feature history: at most a one-line inv
 | Person page | [notes/people.md](notes/people.md) | D-027 | `people`, `common/store_library_flags.go`; `PersonDetailsPage`, `CreditCard` |
 | Matching watchlists | [notes/matching.md](notes/matching.md) | D-028 | `lists`, auth's consent route |
 | TMDB account link, outbox worker, setup pull / push | [notes/tmdb-account.md](notes/tmdb-account.md) | D-029, D-036 | `tmdbaccount`, `common/store_tmdb_sync.go`; `TMDBAccountPage.svelte` |
-| Watchlist page, favorites, Lists hub, Dropped list | [notes/lists.md](notes/lists.md) | D-011, D-030 | `lists`; `WatchlistPage`, `FavoritesPage`, `ListsPage`, `DroppedPage` |
+| Watchlist page, favorites, Lists hub, Dropped list, custom lists | [notes/lists.md](notes/lists.md) | D-011, D-030, D-048 | `lists`, `common/*_custom_lists.go`; `WatchlistPage`, `FavoritesPage`, `ListsPage`, `DroppedPage`, `CustomListPage`, `AddToListDialog` |
 | Trending and Discover | [notes/trending-discover.md](notes/trending-discover.md) | D-034 | `discover`; `TrendingPage.svelte` |
 | For you (ranked recommendations from your own titles) | [notes/for-you.md](notes/for-you.md) | D-046 | `discover` (`service_foryou.go`, `store_foryou.go`); `TrendingPage.svelte`, `CreditCard.svelte` |
 | Statistics | [notes/stats.md](notes/stats.md) | D-039 | `stats`; `StatsPage.svelte` |

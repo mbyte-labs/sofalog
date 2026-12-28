@@ -35,7 +35,10 @@ import ro.mbyte.sofalog.domain.ServerSyncKinds
 import ro.mbyte.sofalog.domain.ServerTmdbLink
 import ro.mbyte.sofalog.domain.SyncCommand
 import ro.mbyte.sofalog.domain.SyncSnapshot
+import ro.mbyte.sofalog.domain.NO_TITLE
+import ro.mbyte.sofalog.domain.SyncHold
 import ro.mbyte.sofalog.domain.SyncTitle
+import ro.mbyte.sofalog.domain.syncCovers
 import ro.mbyte.sofalog.domain.UploadVerdict
 import ro.mbyte.sofalog.domain.clockSkew
 import ro.mbyte.sofalog.domain.clockSkewMessage
@@ -517,7 +520,8 @@ class ServerSyncService(
         val address = link.address ?: return false
         val token = link.token ?: return false
         if (!outbox.linked()) return false
-        val held = mutableSetOf<SyncTitle>()
+        // Titles and custom lists (D-048): a retry on either keeps its later commands in order.
+        val held = mutableSetOf<SyncHold>()
         var reached = true
         state.update { it.copy(pushing = true) }
         try {
@@ -550,7 +554,7 @@ class ServerSyncService(
                         }
                     }
                 } ?: break
-                held += settlement.kept.map { it.title }
+                held += settlement.kept.flatMap { it.holds }
                 state.update {
                     it.copy(
                         lastPushAt = clock.read().now,
@@ -574,7 +578,7 @@ class ServerSyncService(
     private suspend fun sendable(): List<QueuedCommand> =
         sendableDuringUpload(decodePendingUpload(outbox.upload()), outbox.queue().map { it.queued() })
 
-    private fun ServerOutboxEntity.queued() = QueuedCommand(seq, commandId, SyncTitle(titleShow, tmdbId), body)
+    private fun ServerOutboxEntity.queued() = QueuedCommand(seq, commandId, SyncTitle(titleShow, tmdbId), body, listId)
 
     // ------------------------------------------------------------------ the first link's upload
 
@@ -630,7 +634,7 @@ class ServerSyncService(
         }
         val (document, pending) = writes.inTransaction {
             val document = writes.localLibrary()
-            val covered = coveredCommands(document.syncTitles(), outbox.queue().map { it.queued() })
+            val covered = coveredCommands(document.syncCovers(), outbox.queue().map { it.queued() })
             val pending = PendingUpload(priorJob = prior, covered = covered)
             outbox.setUpload(encodePendingUpload(pending))
             document to pending
@@ -1019,11 +1023,11 @@ class ServerSyncService(
 
     /** The commands an apply re-applies on top of its snapshot: the queue, plus those acknowledged since the fetch. */
     private inner class Pending(private val window: ApplyWindow) : PendingCommands {
-        override suspend fun all(): Map<SyncTitle, List<SyncCommand>> =
-            merge(window.acknowledged(), outbox.queue()).groupBy { it.title }
+        override suspend fun all(): List<SyncCommand> = merge(window.acknowledged(), outbox.queue())
 
+        /** The title's own, and every list-wide command (filed under [NO_TITLE]) — the query's rule and the window's alike. */
         override suspend fun forTitle(title: SyncTitle): List<SyncCommand> =
-            merge(window.acknowledged().filter { it.title == title }, outbox.queueFor(title.show, title.tmdbId))
+            merge(window.acknowledged().filter { it.title == title || it.title == NO_TITLE }, outbox.queueFor(title.show, title.tmdbId))
 
         override fun written(title: SyncTitle) = window.written(title)
 
@@ -1046,7 +1050,9 @@ class ServerSyncService(
  * What one apply must not lose to a push running beside it: a command the server acknowledged
  * after the snapshot was fetched is in neither the snapshot nor the outbox, so it is kept here
  * until the apply has written its title, then re-applied on top like a queued one. A title the
- * apply has already written took the write like any local write and needs nothing.
+ * apply has already written took the write like any local write and needs nothing. A custom-list
+ * command that names no title (D-048) is kept for the whole apply: every title still to be
+ * written, and the lists themselves, read it.
  */
 private class ApplyWindow {
     private val written = HashSet<SyncTitle>()

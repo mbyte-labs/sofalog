@@ -1066,16 +1066,19 @@ fun HistorySection(
     emptyNote: String = "Not watched yet.",
     /** Said under the buttons — what a first action on an untracked title sets off. */
     hint: String? = null,
+    /** Opens the "Add to list" sheet (D-048); null where the page has none. [listed]: on at least one custom list. */
+    onLists: (() -> Unit)? = null,
+    listed: Boolean = false,
 ) {
     val zone = remember { UserZone.current }
     val today = LocalDate.now(zone)
     // Entries that name what was watched are plays of many things, not viewings of one.
     val plays = entries.any { it.title != null }
-    val hasButtons = onLogWatch != null || onWatchlist != null || onFavorite != null
+    val hasButtons = onLogWatch != null || onWatchlist != null || onFavorite != null || onLists != null
     val actions = @Composable {
         if (hasButtons || hint != null) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (hasButtons) HistoryActions(watched, watchlisted, favorited, enabled, onLogWatch, onWatchlist, onFavorite)
+                if (hasButtons) HistoryActions(watched, watchlisted, favorited, enabled, onLogWatch, onWatchlist, onFavorite, onLists, listed)
                 hint?.let { Note(it, Modifier.widthIn(max = 440.dp)) }
             }
         }
@@ -1209,7 +1212,7 @@ private fun WatchTimeline(
 /** The height of the main button and the diameter of the toggles beside it: one value, so they stay matched. */
 private val ActionHeight = 44.dp
 
-/** The page's main button, then the watchlist and favorite toggles. */
+/** The page's main button, then the watchlist and favorite toggles and the custom lists' button. */
 @Composable
 private fun HistoryActions(
     watched: Boolean,
@@ -1219,6 +1222,8 @@ private fun HistoryActions(
     onLogWatch: (() -> Unit)?,
     onWatchlist: ((Boolean) -> Unit)?,
     onFavorite: ((Boolean) -> Unit)?,
+    onLists: (() -> Unit)?,
+    listed: Boolean,
 ) {
     val haptics = LocalHapticFeedback.current
     Row(
@@ -1257,6 +1262,16 @@ private fun HistoryActions(
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onFavorite(it)
         }
+        // Not a switch: it opens the sheet where each custom list has its own. Checked while the
+        // title is on at least one, in the neutral tone — a custom list has no colour of its own.
+        if (onLists != null) Toggle(
+            checked = listed,
+            enabled = enabled,
+            on = DetailIcons.ListAdded,
+            off = DetailIcons.ListAdd,
+            label = "Add to list",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        ) { onLists() }
     }
 }
 

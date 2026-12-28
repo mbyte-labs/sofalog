@@ -117,3 +117,52 @@ fifteen rules above made code. Seven things hold it:
 - **An instant becomes** the rating's `updated_at`, the listing's or the copy's added date, the
   drop's instant; the recompute's `today` and `now` keep the real clock. A `clock_ahead` command
   is never recorded and, like any retry, holds back later commands on its title.
+
+## Custom lists on the wire (D-048)
+
+A custom list is addressed by **`id`: a string of 1 to 64 characters the creating side made up**
+(a UUID in practice; the server makes one for a list created on the web, stored as
+`user_video_lists.uid`). Never the local row id.
+
+**The document** (the snapshot, and the backup file from `schemaVersion` 2):
+
+- top level, `lists`: `[{id, name, description?, orderBy, order, createdAt}]`, ordered by
+  `createdAt` then `id`. `orderBy` is `title | rating | added | custom`, `order` is `asc | desc`;
+  `description` is absent when empty. The snapshot always names `lists` and its revision hashes
+  it with the two title lists; the backup file names it always from version 2, and a reader takes
+  a version 1 file (no `lists` anywhere) as having none. An empty list travels: it is a row here
+  with no title naming it.
+- in a movie or a show group, `lists`: `[{id, addedAt, position}]`, ordered by `id`, absent when
+  the title is on none. A title whose only state is a custom list still appears. `position` is
+  the item's place in a `custom` order and is carried whatever the list's order is.
+
+**The order of a list's items** is the same rule on both sides: `title` by case-folded title;
+`rating` by the user's own rating of the title with unrated titles last **in both directions**,
+ties by title ascending; `added` by `addedAt`; `custom` by `position`, ties by `addedAt`. `order`
+reverses the key, never the "unrated last".
+
+**Positions.** A new item gets the highest position on its list plus one (1 on an empty list);
+the device computes that from its own rows and sends it as `listAdd`'s `position`, which the
+server stores as sent (two items may tie; `addedAt` breaks it). A reorder names items in their new
+order: the named ones get 1..n, and **every item of the list it does not name gets `n + its old
+position`**, so the unnamed keep their relative order after the named and both sides compute the
+same numbers without knowing each other's rows.
+
+**Six command types** (the batch knows eighteen), all carrying `listId`:
+
+| type | other fields | notes |
+|---|---|---|
+| `listCreate` | `name`, `description?`, `orderBy`, `order`, `at` | no target. An id that exists is already applied. `at` is the list's `createdAt`. |
+| `listUpdate` | `name`, `description?`, `orderBy`, `order` | no target; states all four (an absent description clears it). An unknown list is refused (`not_found`). |
+| `listDelete` | — | no target. Takes the list's items with it. An unknown list is already applied. |
+| `listAdd` | `target` (movie \| show), `tmdbId`, `at`, `position?` | a tracking action. An unknown list is refused **before** the title is located. |
+| `listRemove` | `target`, `tmdbId` | an unknown list or title is already applied. |
+| `listReorder` | `items: [{target, tmdbId}]` | no target of its own. Items the server does not hold, or that are not on the list, are passed over. An unknown list is refused. |
+
+A name is 1 to 100 characters after trimming, a description at most 1000. **A retry or an
+unsupported answer holds back later commands on the same list** as it does on the same title: the
+hold's key is the title, the list, or both for `listAdd` / `listRemove`.
+
+On the server: `ListWriter` gained `CustomListCreate / Update / Delete / Add / Remove / Reorder`
+(`lists/service_custom.go`), the batch resolves `listId` to the local id itself
+(`common.GetCustomListByUID`), and `ProtocolVersion` is 2.

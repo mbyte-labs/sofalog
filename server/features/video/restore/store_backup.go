@@ -154,6 +154,66 @@ WHERE user_id = ? AND target_type = ? AND target_id = ?`
 
 // copyRow is one owned copy: which target (a movie, or one season), on which
 // kind, since when.
+// heldListItem is one place a title holds on a custom list (D-048), with the
+// list's local id for the write and its uid for the match against the file.
+type heldListItem struct {
+	listID   int64
+	uid      string
+	at       string
+	position int
+}
+
+// titleListItems returns the custom lists this title is on, for this user.
+func titleListItems(ctx context.Context, tx db.Tx, userID int64, targetType string, targetID int64) ([]heldListItem, error) {
+	const q = `
+SELECT li.list_id, l.uid, li.added_at, li.position
+FROM user_video_list_items li
+JOIN user_video_lists l ON l.id = li.list_id
+WHERE li.user_id = ? AND li.target_type = ? AND li.target_id = ?`
+	rows, err := tx.Query(ctx, q, userID, targetType, targetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []heldListItem
+	for rows.Next() {
+		var h heldListItem
+		if err := rows.Scan(&h.listID, &h.uid, &h.at, &h.position); err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}
+
+// customListIDs maps the uid of each of this user's custom lists to its
+// local id.
+func customListIDs(ctx context.Context, tx db.Tx, userID int64) (map[string]int64, error) {
+	rows, err := tx.Query(ctx, `SELECT uid, id FROM user_video_lists WHERE user_id = ?`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]int64{}
+	for rows.Next() {
+		var uid string
+		var id int64
+		if err := rows.Scan(&uid, &id); err != nil {
+			return nil, err
+		}
+		out[uid] = id
+	}
+	return out, rows.Err()
+}
+
+// setCustomListCreatedAt moves a list's creation date to the file's.
+func setCustomListCreatedAt(ctx context.Context, tx db.Tx, userID, listID int64, at string) error {
+	_, err := tx.Exec(ctx, `UPDATE user_video_lists SET created_at = ? WHERE user_id = ? AND id = ?`, at, userID, listID)
+	return err
+}
+
 type copyRow struct {
 	targetID int64
 	kind     string

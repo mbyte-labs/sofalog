@@ -6,6 +6,7 @@ import ro.mbyte.sofalog.data.CopyKind
 import ro.mbyte.sofalog.data.RestoreResolved
 import ro.mbyte.sofalog.data.RestoreWrites
 import ro.mbyte.sofalog.data.tmdb.TmdbException
+import ro.mbyte.sofalog.domain.BackupMembership
 import ro.mbyte.sofalog.domain.BackupMovie
 import ro.mbyte.sofalog.domain.BackupShow
 import ro.mbyte.sofalog.domain.ImportToTmdb
@@ -21,7 +22,10 @@ import ro.mbyte.sofalog.domain.SofalogBackup
 import ro.mbyte.sofalog.domain.SyncCommand
 import ro.mbyte.sofalog.domain.SyncSnapshot
 import ro.mbyte.sofalog.domain.SyncTitle
+import ro.mbyte.sofalog.domain.foldLists
 import ro.mbyte.sofalog.domain.foldMovie
+import ro.mbyte.sofalog.domain.sameLists
+import ro.mbyte.sofalog.domain.snapshotLists
 import ro.mbyte.sofalog.domain.foldShow
 import ro.mbyte.sofalog.domain.sameMovieState
 import ro.mbyte.sofalog.domain.sameShowState
@@ -46,10 +50,15 @@ interface SnapshotWrites : RestoreWrites {
 
 /** The commands the device still holds on top of a snapshot: those queued, and those the server acknowledged after the snapshot was fetched. */
 interface PendingCommands {
-    /** Every title's commands, oldest first: what the comparison reads. */
-    suspend fun all(): Map<SyncTitle, List<SyncCommand>>
+    /** Every command, oldest first: what the comparison reads, and what the custom lists are folded from. */
+    suspend fun all(): List<SyncCommand>
 
-    /** One title's commands, oldest first. Called inside the title's transaction, so nothing slips between it and the write. */
+    /**
+     * One title's commands, oldest first, with every custom-list command that names no title
+     * among them in queue order (`SyncCommand.concerns`): a list's reorder or deletion reaches
+     * each title on it. Called inside the title's transaction, so nothing slips between it and
+     * the write.
+     */
     suspend fun forTitle(title: SyncTitle): List<SyncCommand>
 
     /** The apply has written [title] (or found it already matching): a command acknowledged from now on needs nothing more. */
@@ -85,6 +94,11 @@ data class SnapshotOutcome(
  * does not is materialised outside any transaction (one retry, the breaker) and written in one of
  * its own, inside which the commands are read again — so a write made meanwhile is never lost.
  *
+ * The custom lists (D-048) come first: the device's become exactly the snapshot's top-level
+ * `lists` with the queued list commands folded on top, in one transaction; each title's places on
+ * them are then part of its group. A snapshot with no `lists` key is a server that predates them:
+ * the device's lists and every title's places on them are left exactly as they are.
+ *
  * Nothing here sends a command or mirrors to TMDB. The outcome is incomplete when an outage left
  * a title unwritten, and inexact when a pending command changed a title's target: either way the
  * caller does not record the revision, and the next pull converges.
@@ -115,21 +129,61 @@ internal suspend fun applySnapshot(
     val local = writes.localLibrary()
     val heldMovies = local.movies.mapNotNull { m -> m.tmdbId?.let { it to m } }.toMap()
     val heldShows = local.shows.mapNotNull { s -> s.tmdbId?.let { it to s } }.toMap()
-    val queued = pending.all()
+    val everyCommand = pending.all()
+    val wide = everyCommand.any { it.listWide }
+    val queued: Map<SyncTitle, List<SyncCommand>> = everyCommand.filter { !it.listWide }.groupBy { it.title }
+
+    /** A title's commands for the comparison: its own, with the list-wide ones in queue order. */
+    fun commandsFor(title: SyncTitle): List<SyncCommand> = if (wide) everyCommand.filter { it.concerns(title) } else queued[title].orEmpty()
 
     var exact = true
 
+    // The custom lists (D-048). Null: the server does not know them, and nothing of them is touched.
+    val listsKnown = snapshot.lists != null
+    var listIds: Set<String> = emptySet()
+    if (listsKnown) {
+        val listTarget = foldLists(snapshot.lists, everyCommand).orEmpty()
+        if (!sameLists(snapshot.lists, listTarget)) exact = false
+        val (planned, listSkips) = snapshotLists(listTarget)
+        skip(listSkips)
+        listIds = planned.map { it.id }.toSet()
+        if (!sameLists(local.lists, listTarget.filter { it.id in listIds })) {
+            // The commands are read again inside the transaction, like a title's: a list made meanwhile is kept.
+            listIds = writes.inTransaction {
+                val (now, _) = snapshotLists(foldLists(snapshot.lists, pending.all()).orEmpty())
+                writes.writeRestoreLists(now, exact = true)
+                now.map { it.id }.toSet()
+            }
+        }
+    }
+
+    /** A title's places: the snapshot's, or — the server knowing no custom lists — the device's own, left as they are. */
+    fun places(target: List<BackupMembership>, held: List<BackupMembership>?) = if (listsKnown) target else held.orEmpty()
+
+    /**
+     * For a comparison only: without the places on lists the device will not hold (one the
+     * snapshot does not carry, or carries in a form this build cannot take), which the write
+     * passes over — or such a title would be rewritten at every pull.
+     */
+    fun BackupMovie.held() = if (listsKnown) copy(lists = lists.filter { it.id in listIds }) else this
+
+    fun BackupShow.held() = if (listsKnown) copy(lists = lists.filter { it.id in listIds }) else this
+
     /** The movie's target: its snapshot group with [commands] folded on top. A fold that changes it leaves the outcome inexact. */
     fun movieTarget(id: Long, commands: List<SyncCommand>): BackupMovie {
-        val target = foldMovie(id, snapMovies[id], commands)
-        if (commands.isNotEmpty() && !sameMovieState(foldMovie(id, snapMovies[id], emptyList()), target)) exact = false
+        val mine = heldMovies[id]?.lists
+        val base = foldMovie(id, snapMovies[id], emptyList()).let { it.copy(lists = places(it.lists, mine)) }
+        val target = foldMovie(id, snapMovies[id], commands).let { it.copy(lists = places(it.lists, mine)) }
+        if (commands.isNotEmpty() && !sameMovieState(base, target)) exact = false
         return target
     }
 
     /** The show's target; see [movieTarget]. */
     fun showTarget(id: Long, commands: List<SyncCommand>): BackupShow {
-        val target = foldShow(id, snapShows[id], commands)
-        if (commands.isNotEmpty() && !sameShowState(foldShow(id, snapShows[id], emptyList()), target)) exact = false
+        val mine = heldShows[id]?.lists
+        val base = foldShow(id, snapShows[id], emptyList()).let { it.copy(lists = places(it.lists, mine)) }
+        val target = foldShow(id, snapShows[id], commands).let { it.copy(lists = places(it.lists, mine)) }
+        if (commands.isNotEmpty() && !sameShowState(base, target)) exact = false
         return target
     }
 
@@ -137,11 +191,11 @@ internal suspend fun applySnapshot(
     val todo = mutableListOf<SyncTitle>()
     for (id in (snapMovies.keys + heldMovies.keys + queued.keys.filter { !it.show }.map { it.tmdbId }).toSortedSet()) {
         val title = SyncTitle(show = false, tmdbId = id)
-        if (sameMovieState(heldMovies[id], movieTarget(id, queued[title].orEmpty()))) pending.written(title) else todo += title
+        if (sameMovieState(heldMovies[id], movieTarget(id, commandsFor(title)).held())) pending.written(title) else todo += title
     }
     for (id in (snapShows.keys + heldShows.keys + queued.keys.filter { it.show }.map { it.tmdbId }).toSortedSet()) {
         val title = SyncTitle(show = true, tmdbId = id)
-        if (sameShowState(heldShows[id], showTarget(id, queued[title].orEmpty()))) pending.written(title) else todo += title
+        if (sameShowState(heldShows[id], showTarget(id, commandsFor(title)).held())) pending.written(title) else todo += title
     }
     if (todo.isEmpty()) return SnapshotOutcome(complete = true, written = 0, skipped = skipped, exact = exact)
 
@@ -195,9 +249,9 @@ internal suspend fun applySnapshot(
             if (fetching) progress(SnapshotProgress(absent.size, fetched, name))
             // A title the catalog does not hold, whose target is empty, has nothing to write — and is not fetched for it.
             val emptyTarget = if (title.show) {
-                sameShowState(null, showTarget(id, pending.forTitle(title)))
+                sameShowState(null, showTarget(id, pending.forTitle(title)).held())
             } else {
-                sameMovieState(null, movieTarget(id, pending.forTitle(title)))
+                sameMovieState(null, movieTarget(id, pending.forTitle(title)).held())
             }
             if (fetching && emptyTarget) {
                 pending.written(title)
@@ -208,7 +262,7 @@ internal suspend fun applySnapshot(
                 if (!target.materialised) {
                     // The device's catalog can be behind the server's: a season it lacks is fetched
                     // once. An outage leaves the show as it is, to be pulled again.
-                    val (group, _) = snapshotShowGroup(showTarget(id, pending.forTitle(title)), copyKinds)
+                    val (group, _) = snapshotShowGroup(showTarget(id, pending.forTitle(title)), copyKinds, listsKnown)
                     val missing = writes.unresolvedSeasons(target.localId, group)
                     if (missing.isNotEmpty()) {
                         try {
@@ -228,13 +282,13 @@ internal suspend fun applySnapshot(
                     }
                 }
                 val more = writes.inTransaction {
-                    val (group, conversion) = snapshotShowGroup(showTarget(id, pending.forTitle(title)), copyKinds)
+                    val (group, conversion) = snapshotShowGroup(showTarget(id, pending.forTitle(title)), copyKinds, listsKnown)
                     conversion + writes.writeRestoreShow(target, group, ImportToTmdb.NONE).second
                 }
                 skip(more)
             } else {
                 val more = writes.inTransaction {
-                    val (group, conversion) = snapshotMovieGroup(movieTarget(id, pending.forTitle(title)), copyKinds)
+                    val (group, conversion) = snapshotMovieGroup(movieTarget(id, pending.forTitle(title)), copyKinds, listsKnown)
                     writes.writeRestoreMovie(target, group, ImportToTmdb.NONE)
                     conversion
                 }

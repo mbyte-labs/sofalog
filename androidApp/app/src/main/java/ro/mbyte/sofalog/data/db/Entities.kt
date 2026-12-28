@@ -164,6 +164,41 @@ data class CopyEntity(
     @ColumnInfo(name = "added_at") val addedAt: String,
 )
 
+/**
+ * A custom list (D-048): the user's own named list of movies and shows, with one stored order.
+ * [uid] is its id on the wire — made up by the side that created it, a UUID here — and the only
+ * form in which a list leaves the database; [id] is local. `order_by` is `title` | `rating` |
+ * `added` | `custom`, `order_dir` is `asc` | `desc`. An empty description is the empty string.
+ */
+@Entity(tableName = "user_video_lists", indices = [Index(value = ["uid"], unique = true)])
+data class CustomListEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val uid: String,
+    val name: String,
+    val description: String,
+    @ColumnInfo(name = "order_by") val orderBy: String,
+    @ColumnInfo(name = "order_dir") val orderDir: String,
+    @ColumnInfo(name = "created_at") val createdAt: String,
+)
+
+/**
+ * One movie or show on one custom list. The watchlist's shape plus the list and a [position] —
+ * the item's place in a `custom` order, kept whatever the list's order is. A reference like a
+ * watchlist row; never mirrored to TMDB and never a reason to refresh a title sooner.
+ */
+@Entity(
+    tableName = "user_video_list_items",
+    primaryKeys = ["list_id", "target_type", "target_id"],
+    indices = [Index(value = ["target_type", "target_id"])],
+)
+data class CustomListItemEntity(
+    @ColumnInfo(name = "list_id") val listId: Long,
+    @ColumnInfo(name = "target_type") val targetType: String,
+    @ColumnInfo(name = "target_id") val targetId: Long,
+    @ColumnInfo(name = "added_at") val addedAt: String,
+    val position: Int,
+)
+
 const val TARGET_MOVIE = "movie"
 const val TARGET_EPISODE = "episode"
 
@@ -319,7 +354,9 @@ const val SYNC_DELETE = "delete"
 /**
  * The linked protocol's outbox (D-040): every write the app makes while linked, as the command
  * the server replays, in the order it was made. [body] is the command exactly as it goes on the
- * wire, fixed when it was queued; [titleShow] + [tmdbId] are its title, what a retry holds back.
+ * wire, fixed when it was queued; [titleShow] + [tmdbId] are its title, what a retry holds back —
+ * `false` + 0 for a custom-list command that names no title — and [listId] the custom list a list
+ * command is about (D-048), which a retry holds back too.
  * A row leaves when the server settles it — applied, already applied or refused — and stays for a
  * retry or a type the server does not know yet. [lastReason] is why it is still here, for the
  * Server screen; never a message, which the server writes for a refusal only.
@@ -333,4 +370,5 @@ data class ServerOutboxEntity(
     val body: String,
     @ColumnInfo(name = "queued_at") val queuedAt: String,
     @ColumnInfo(name = "last_reason") val lastReason: String? = null,
+    @ColumnInfo(name = "list_id") val listId: String? = null,
 )

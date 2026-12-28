@@ -67,6 +67,26 @@ class BackupFixturesTest {
     )
 
     @Serializable
+    private data class CustomListRow(
+        val id: String,
+        val name: String,
+        val description: String = "",
+        @SerialName("order_by") val orderBy: String,
+        val order: String,
+        @SerialName("created_at") val createdAt: String,
+    )
+
+    @Serializable
+    private data class ListItem(
+        val type: String,
+        @SerialName("tmdb_id") val tmdbId: Long,
+        val title: String,
+        val list: String,
+        @SerialName("added_at") val addedAt: String,
+        val position: Int,
+    )
+
+    @Serializable
     private data class Rows(
         @SerialName("movie_watches") val movieWatches: List<MovieWatch> = emptyList(),
         @SerialName("episode_watches") val episodeWatches: List<EpisodeWatch> = emptyList(),
@@ -77,6 +97,8 @@ class BackupFixturesTest {
         val dropped: List<Listed> = emptyList(),
         @SerialName("movie_copies") val movieCopies: List<MovieCopy> = emptyList(),
         @SerialName("season_copies") val seasonCopies: List<SeasonCopy> = emptyList(),
+        val lists: List<CustomListRow> = emptyList(),
+        @SerialName("list_items") val listItems: List<ListItem> = emptyList(),
     )
 
     @Serializable
@@ -99,6 +121,8 @@ class BackupFixturesTest {
         dropped = dropped.map { BackupListRow(it.type, it.tmdbId, it.title, it.at) },
         movieCopies = movieCopies.map { BackupMovieCopyRow(it.tmdbId, it.title, it.kind, it.at) },
         seasonCopies = seasonCopies.map { BackupSeasonCopyRow(it.showTmdbId, it.showTitle, it.season, it.kind, it.at) },
+        lists = lists.map { BackupCustomListRow(it.id, it.name, it.description, it.orderBy, it.order, it.createdAt) },
+        listItems = listItems.map { BackupListItemRow(it.type, it.tmdbId, it.title, it.list, it.addedAt, it.position) },
     )
 
     @Test
@@ -119,6 +143,11 @@ class BackupFixturesTest {
             fun titles(key: String): JsonElement = document[key] ?: JsonArray(emptyList())
             assertEquals("${c.name}: movies", c.want["movies"], titles("movies"))
             assertEquals("${c.name}: shows", c.want["shows"], titles("shows"))
+            // The custom lists (D-048): the writer always names the key, so the document's is
+            // compared whole; a case that says nothing of them has none.
+            assertTrue("${c.name}: the file names its lists", "lists" in document)
+            assertEquals("${c.name}: lists", c.want["lists"] ?: JsonArray(emptyList()), document["lists"])
+            assertEquals("${c.name}: version", BACKUP_SCHEMA_VERSION, backup.schemaVersion)
         }
     }
 }

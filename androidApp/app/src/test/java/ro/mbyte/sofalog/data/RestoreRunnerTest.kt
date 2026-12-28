@@ -14,6 +14,7 @@ import ro.mbyte.sofalog.domain.MovieGroup
 import ro.mbyte.sofalog.domain.PlannedCopy
 import ro.mbyte.sofalog.domain.PlannedEpisodeWatch
 import ro.mbyte.sofalog.domain.PlannedSeasonCopy
+import ro.mbyte.sofalog.domain.PlannedList
 import ro.mbyte.sofalog.domain.RESTORE_CANCELLED_MESSAGE
 import ro.mbyte.sofalog.domain.RESTORE_DONE
 import ro.mbyte.sofalog.domain.RESTORE_FAILED
@@ -50,6 +51,12 @@ class RestoreRunnerTest {
 
         /** What happened, in order: the library's delete, then each movie written. */
         val events = mutableListOf<String>()
+
+        override suspend fun writeRestoreLists(lists: List<PlannedList>, exact: Boolean): Int {
+            check(!exact) { "a file never removes the lists it does not name" }
+            events += "lists ${lists.joinToString(",") { it.id }}"
+            return lists.size
+        }
 
         override suspend fun resolveRestoreMovie(tmdbId: Long, mayFetch: Boolean): RestoreResolved? {
             if (tmdbId in held) return RestoreResolved(tmdbId, "Movie $tmdbId", materialised = false)

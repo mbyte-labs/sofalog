@@ -26,7 +26,10 @@ import java.time.Instant
  */
 
 const val BACKUP_FORMAT = "sofalog-backup"
-const val BACKUP_SCHEMA_VERSION = 1
+
+/** Version 2 added the custom lists (D-048); a version 1 file is still read, as one with none. */
+const val BACKUP_SCHEMA_VERSION = 2
+const val BACKUP_OLDEST_SCHEMA_VERSION = 1
 
 @Serializable
 data class SofalogBackup(
@@ -34,9 +37,31 @@ data class SofalogBackup(
     val schemaVersion: Int,
     val exportedAt: String? = null,
     val appVersion: String? = null,
+    /**
+     * The custom lists (D-048), by creation date then id. The writer always names the key, an
+     * empty list included; null is a document that does not carry them at all — a version 1 file,
+     * or the snapshot of a server that predates them.
+     */
+    val lists: List<BackupList>? = null,
     val movies: List<BackupMovie> = emptyList(),
     val shows: List<BackupShow> = emptyList(),
 )
+
+/** One custom list. [id] is the id the creating side made up — never a local row id. */
+@Serializable
+data class BackupList(
+    val id: String? = null,
+    val name: String? = null,
+    /** Absent when empty. */
+    val description: String? = null,
+    val orderBy: String? = null,
+    val order: String? = null,
+    val createdAt: String? = null,
+)
+
+/** A title's place on one custom list; [position] travels whatever the list's order is. */
+@Serializable
+data class BackupMembership(val id: String? = null, val addedAt: String? = null, val position: Int? = null)
 
 @Serializable
 data class BackupRating(val value: Int? = null, val at: String? = null)
@@ -56,6 +81,8 @@ data class BackupMovie(
     val watchlistAt: String? = null,
     val favoriteAt: String? = null,
     val copies: List<BackupCopy> = emptyList(),
+    /** The custom lists the movie is on, by list id; absent when it is on none. */
+    val lists: List<BackupMembership> = emptyList(),
 )
 
 /** An episode by its own TMDB id and by its position; a restore tries the id first. */
@@ -79,6 +106,7 @@ data class BackupShow(
     val droppedAt: String? = null,
     val episodes: List<BackupEpisode> = emptyList(),
     val seasonCopies: List<BackupSeasonCopy> = emptyList(),
+    val lists: List<BackupMembership> = emptyList(),
 )
 
 /** What a backup holds, counted — for the page's confirmation and the restore's preview. */
@@ -91,6 +119,9 @@ data class BackupSummary(
     val favorites: Int = 0,
     val dropped: Int = 0,
     val copies: Int = 0,
+    /** Custom lists, and the titles' places on them. */
+    val lists: Int = 0,
+    val listItems: Int = 0,
 )
 
 fun SofalogBackup.summary(): BackupSummary {
@@ -104,6 +135,8 @@ fun SofalogBackup.summary(): BackupSummary {
         favorites = movies.count { it.favoriteAt != null } + shows.count { it.favoriteAt != null },
         dropped = shows.count { it.droppedAt != null },
         copies = movies.sumOf { it.copies.size } + shows.sumOf { it.seasonCopies.size },
+        lists = lists.orEmpty().size,
+        listItems = movies.sumOf { it.lists.size } + shows.sumOf { it.lists.size },
     )
 }
 
@@ -111,7 +144,8 @@ fun backupSummaryLine(s: BackupSummary): String {
     fun n(count: Int, one: String, many: String = one + "s") = "$count ${if (count == 1) one else many}"
     return "${n(s.movies, "movie")} and ${n(s.shows, "show")}: ${n(s.watches, "watch", "watches")}, " +
         "${n(s.ratings, "rating")}, ${s.watchlist} on the watchlist, ${n(s.favorites, "favorite")}, " +
-        "${s.dropped} dropped, ${n(s.copies, "copy", "copies")}."
+        "${s.dropped} dropped, ${n(s.copies, "copy", "copies")}" +
+        (if (s.lists > 0) ", ${n(s.lists, "custom list")} holding ${n(s.listItems, "title")}." else ".")
 }
 
 /** `sofalog-backup-2026-11-23.json`, [today] being the user's day. */
@@ -154,6 +188,19 @@ data class BackupMovieCopyRow(val tmdbId: Long, val title: String, val kind: Str
 
 data class BackupSeasonCopyRow(val showTmdbId: Long, val showTitle: String, val season: Int, val kind: String, val at: String)
 
+/** One custom list (D-048). [id] is its wire id (`uid`), [direction] its `asc` | `desc`. */
+data class BackupCustomListRow(
+    val id: String,
+    val name: String,
+    val description: String,
+    val orderBy: String,
+    val direction: String,
+    val createdAt: String,
+)
+
+/** One title on one custom list. [type] is `movie` or `show`, [list] the list's wire id. */
+data class BackupListItemRow(val type: String, val tmdbId: Long, val title: String, val list: String, val addedAt: String, val position: Int)
+
 data class BackupRows(
     val movieWatches: List<BackupMovieWatchRow> = emptyList(),
     val episodeWatches: List<BackupEpisodeWatchRow> = emptyList(),
@@ -164,6 +211,8 @@ data class BackupRows(
     val dropped: List<BackupListRow> = emptyList(),
     val movieCopies: List<BackupMovieCopyRow> = emptyList(),
     val seasonCopies: List<BackupSeasonCopyRow> = emptyList(),
+    val lists: List<BackupCustomListRow> = emptyList(),
+    val listItems: List<BackupListItemRow> = emptyList(),
 )
 
 private const val MOVIE = "movie"
@@ -185,6 +234,7 @@ fun buildBackup(rows: BackupRows, exportedAt: String, appVersion: String?): Sofa
         val copies: MutableList<BackupCopy> = mutableListOf(),
         val episodes: MutableMap<Pair<Int, Int>, EpisodeDraft> = mutableMapOf(),
         val seasonCopies: MutableList<BackupSeasonCopy> = mutableListOf(),
+        val lists: MutableList<BackupMembership> = mutableListOf(),
     )
 
     val movies = sortedMapOf<Long, Draft>()
@@ -206,14 +256,23 @@ fun buildBackup(rows: BackupRows, exportedAt: String, appVersion: String?): Sofa
     rows.dropped.forEach { show(it.tmdbId, it.title).droppedAt = it.at }
     rows.movieCopies.forEach { movie(it.tmdbId, it.title).copies += BackupCopy(it.kind, it.at) }
     rows.seasonCopies.forEach { show(it.showTmdbId, it.showTitle).seasonCopies += BackupSeasonCopy(it.season, it.kind, it.at) }
+    // A title whose only state is a place on a custom list still appears.
+    rows.listItems.forEach { title(it.type, it.tmdbId, it.title).lists += BackupMembership(it.list, it.addedAt, it.position) }
 
     return SofalogBackup(
         format = BACKUP_FORMAT,
         schemaVersion = BACKUP_SCHEMA_VERSION,
         exportedAt = exportedAt,
         appVersion = appVersion,
+        // An empty list travels: it is a row here with no title naming it.
+        lists = rows.lists.sortedWith(compareBy({ it.createdAt }, { it.id })).map {
+            BackupList(it.id, it.name, it.description.ifEmpty { null }, it.orderBy, it.direction, it.createdAt)
+        },
         movies = movies.map { (id, d) ->
-            BackupMovie(id, d.title, d.watches.sorted(), d.rating, d.watchlistAt, d.favoriteAt, d.copies.sortedBy { it.kind })
+            BackupMovie(
+                id, d.title, d.watches.sorted(), d.rating, d.watchlistAt, d.favoriteAt, d.copies.sortedBy { it.kind },
+                d.lists.sortedBy { it.id },
+            )
         },
         shows = shows.map { (id, d) ->
             BackupShow(
@@ -227,6 +286,7 @@ fun buildBackup(rows: BackupRows, exportedAt: String, appVersion: String?): Sofa
                     .sortedWith(compareBy({ it.key.first }, { it.key.second }))
                     .map { (at, e) -> BackupEpisode(e.tmdbId, at.first, at.second, e.watches.sorted(), e.rating) },
                 seasonCopies = d.seasonCopies.sortedWith(compareBy({ it.season }, { it.kind })),
+                lists = d.lists.sortedBy { it.id },
             )
         },
     )
@@ -283,7 +343,7 @@ fun parseSofalogBackup(open: () -> InputStream): BackupParse {
         )
     }
     val version = (probe.schemaVersion as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
-    if (version != BACKUP_SCHEMA_VERSION) {
+    if (version == null || version !in BACKUP_OLDEST_SCHEMA_VERSION..BACKUP_SCHEMA_VERSION) {
         return BackupParse.Rejected(
             "version",
             if (version != null && version > BACKUP_SCHEMA_VERSION) {
@@ -321,6 +381,41 @@ fun validateSofalogBackup(backup: SofalogBackup, now: Instant, copyKinds: Set<St
         InstantResult.Unparsable -> null to SKIP_INVALID_TIMESTAMP
     }
 
+    // The custom lists first (D-048): a list is judged whole, and one named twice is its last
+    // valid entry. A title's place on a list the file did not keep is refused below.
+    val lists = LinkedHashMap<String, PlannedList>()
+    for (l in backup.lists.orEmpty()) {
+        fun skip(reason: String) {
+            skips += RestoreSkip(RESTORE_LIST, RESTORE_LIST, null, null, null, null, reason, l.name)
+        }
+        val name = cleanListName(l.name)
+        val description = cleanListDescription(l.description)
+        if (!validListId(l.id) || name == null || description == null || l.orderBy !in LIST_ORDER_BYS || l.order !in LIST_DIRECTIONS) {
+            skip(SKIP_INVALID_LIST)
+            continue
+        }
+        val (createdAt, reason) = instant(l.createdAt)
+        if (createdAt == null) { skip(reason!!); continue }
+        lists[l.id!!] = PlannedList(l.id, name, description, l.orderBy!!, l.order!!, createdAt)
+    }
+    val plannedLists = lists.values.sortedWith(compareBy({ it.createdAt }, { it.id }))
+
+    /** A title's places on the lists the file kept: the list, then the position, then the date; a repeat is dropped. */
+    // Only a version 2 file speaks for a title's places: a version 1 file predates the lists, and
+    // restoring it leaves the places its titles have alone (null), as the server's reader does.
+    val listsStated = backup.schemaVersion >= 2
+
+    fun memberships(raw: List<BackupMembership>, skip: (reason: String) -> Unit): List<PlannedMembership> = raw.mapNotNull { e ->
+        when {
+            e.id == null || e.id !in lists -> { skip(SKIP_UNKNOWN_LIST); null }
+            e.position == null || e.position < 1 -> { skip(SKIP_INVALID_POSITION); null }
+            else -> {
+                val (at, reason) = instant(e.addedAt)
+                if (at == null) { skip(reason!!); null } else PlannedMembership(e.id, at, e.position)
+            }
+        }
+    }.distinctBy { it.listId }
+
     val movies = sortedMapOf<Long, MovieGroup>()
     for (m in backup.movies) {
         val id = m.tmdbId?.takeIf { it >= 1 }
@@ -348,6 +443,7 @@ fun validateSofalogBackup(backup: SofalogBackup, now: Instant, copyKinds: Set<St
                 else at(RESTORE_COPY, c.addedAt)?.let { PlannedCopy(c.kind, it) }
             }.distinctBy { it.kind },
             exact = true,
+            lists = memberships(m.lists) { skip(RESTORE_LIST, it) }.takeIf { listsStated },
         )
         if (group.entries > 0) movies[id] = group
     }
@@ -412,9 +508,10 @@ fun validateSofalogBackup(backup: SofalogBackup, now: Instant, copyKinds: Set<St
             }.distinctBy { it.season to it.kind },
             droppedAt = s.droppedAt?.let { at(RESTORE_DROPPED, "show", it) },
             exact = true,
+            lists = memberships(s.lists) { skip(RESTORE_LIST, "show", it) }.takeIf { listsStated },
         )
         if (group.entries > 0) shows[id] = group
     }
 
-    return RestorePlan(movies.values.toList(), shows.values.toList()) to skips
+    return RestorePlan(movies.values.toList(), shows.values.toList(), plannedLists) to skips
 }

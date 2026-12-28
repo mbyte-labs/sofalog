@@ -1,5 +1,6 @@
 // Package lists implements the user's lists: the watchlist (with matching, D-028), favorites
-// (D-030), the dropped-shows view and the Lists hub.
+// (D-030), the dropped-shows view, the Lists hub and the user's own custom
+// lists (D-048).
 package lists
 
 import "mbyte.ro/sofalog/features/video/common"

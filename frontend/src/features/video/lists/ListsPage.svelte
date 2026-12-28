@@ -1,6 +1,8 @@
 <script>
   import { route } from '@mateothegreat/svelte5-router'
-  import { getLists } from '../common/api.js'
+  import CustomListDialog from './CustomListDialog.svelte'
+  import { createCustomList, getCustomLists, getLists } from '../common/api.js'
+  import { orderSummary } from './customListOrder.js'
   import { plural } from '../common/format.js'
   import { assetUrl, backdropSrcset } from '../../../lib/images.js'
   import { ApiError } from '../../../lib/api/client.js'
@@ -47,7 +49,61 @@
       })
   })
 
-  /** @param {import('../common/api.js').ListSummary} l */
+  // The user's own lists (D-048) sit under the three built-in ones and load
+  // beside them: a failure here must not take the built-in cards down, so it
+  // has its own state.
+  /**
+   * @type {{ state: 'loading' }
+   *   | { state: 'loaded', lists: import('../common/api.js').CustomListSummary[] }
+   *   | { state: 'error', detail: string }}
+   */
+  let custom = $state({ state: 'loading' })
+
+  function loadCustom() {
+    return getCustomLists()
+      .then((lists) => {
+        custom = { state: 'loaded', lists }
+      })
+      .catch((err) => {
+        custom = { state: 'error', detail: err instanceof ApiError ? err.code : 'unreachable' }
+      })
+  }
+
+  $effect(() => {
+    loadCustom()
+  })
+
+  let createOpen = $state(false)
+  let creating = $state(false)
+  /** @type {string | null} */
+  let createError = $state(null)
+
+  function openCreate() {
+    createError = null
+    createOpen = true
+  }
+
+  /** @param {import('../common/api.js').CustomListInput} input */
+  async function onCreate(input) {
+    if (creating) return
+    creating = true
+    createError = null
+    try {
+      await createCustomList(input)
+      // Refetched, never patched: the counts and backdrops are the server's.
+      await loadCustom()
+      createOpen = false
+    } catch (err) {
+      createError =
+        err instanceof ApiError && err.status === 422
+          ? 'Check the name and description, then try again.'
+          : 'Saving failed — try again.'
+    } finally {
+      creating = false
+    }
+  }
+
+  /** @param {{ movies: number, shows: number }} l */
   function breakdown(l) {
     if (l.movies + l.shows === 0) return 'Nothing here yet'
     const parts = []
@@ -116,11 +172,107 @@
       {/each}
     </div>
   {/if}
+
+  <div class="page-head custom-head">
+    <h2 class="section-title">Your lists</h2>
+    <button type="button" class="new-list" onclick={openCreate}>
+      <span aria-hidden="true">+</span> New list
+    </button>
+  </div>
+
+  {#if custom.state === 'loading'}
+    <div class="grid" aria-hidden="true">
+      <div class="skeleton"></div>
+    </div>
+  {:else if custom.state === 'error'}
+    <p class="status error">Could not load your lists ({custom.detail})</p>
+  {:else if custom.lists.length === 0}
+    <p class="status empty">
+      No lists of your own yet. Make one for anything — a marathon, a mood, a year's best.
+    </p>
+  {:else}
+    <div class="grid">
+      {#each custom.lists as list (list.id)}
+        {@const total = list.movies + list.shows}
+        <a class="card" href="/video/lists/custom?id={list.id}" use:route>
+          <div class="art art-{list.backdrops.length}" aria-hidden="true">
+            {#each list.backdrops as src, i (src)}
+              <img
+                src={assetUrl(src)}
+                srcset={backdropSrcset(src, list.backdrops_full[i])}
+                sizes="(max-width: 767px) 100vw, 30rem"
+                alt=""
+                loading="lazy"
+              />
+            {/each}
+          </div>
+
+          <!-- No glyph: only the three built-in lists carry one. -->
+          <div class="caption">
+            <div class="label">
+              <div class="text">
+                <h2>{list.name}</h2>
+                <span class="breakdown">{breakdown(list)} · {orderSummary(list)}</span>
+              </div>
+            </div>
+            <div class="count">
+              <span class="count-n">{total}</span>
+              <span class="count-unit">{total === 1 ? 'title' : 'titles'}</span>
+            </div>
+          </div>
+        </a>
+      {/each}
+    </div>
+  {/if}
+
+  {#if createOpen}
+    <CustomListDialog
+      busy={creating}
+      error={createError}
+      onsave={onCreate}
+      oncancel={() => (createOpen = false)}
+    />
+  {/if}
 </section>
 
 <style>
   .page-head {
     margin-bottom: 1.25rem;
+  }
+
+  .custom-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 2rem 0 1rem;
+  }
+
+  .section-title {
+    font-size: 1.15rem;
+  }
+
+  .new-list {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.9rem;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+
+  .new-list:hover {
+    border-color: var(--accent);
+  }
+
+  .new-list:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 
   .grid {
@@ -261,6 +413,13 @@
     letter-spacing: -0.01em;
   }
 
+  /* A custom list's name is the user's and can be long. */
+  .text h2 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .breakdown {
     display: block;
     color: rgb(255 255 255 / 0.75);
@@ -312,6 +471,17 @@
 
   .status.error {
     color: var(--err);
+  }
+
+  .status.empty {
+    padding: 1.5rem 1rem;
+    color: var(--text-dim);
+  }
+
+  @media (hover: none) {
+    .new-list {
+      min-height: 2.75rem;
+    }
   }
 
   @media (max-width: 599px) {

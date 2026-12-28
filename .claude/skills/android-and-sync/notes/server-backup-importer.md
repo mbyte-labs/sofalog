@@ -3,7 +3,7 @@
 **Phase 2's seventh and last piece is built too: the backup-file importer** —
 `POST` / `GET /video/sync/backup`, in package **`restore`** (it is that package's runner and
 job; only the route sits under the linked protocol's prefix). The body is the app's backup file
-(`sofalog-backup`, version 1), the answer a `RestoreJob` of `kind` `sofalog_backup`. Eight
+(`sofalog-backup`, versions 1 and 2), the answer a `RestoreJob` of `kind` `sofalog_backup`. Eight
 things hold it:
 
 - **The file wins per title, and the write is a diff.** Every title the file names has its
@@ -70,3 +70,20 @@ half of this importer is the first link's upload and restores while linked (`not
 under the larger body limit, the `GET` its status and last report to poll; a **409** while a file
 import of any kind runs for that user. Both answer a session as well as a token. While it runs,
 every device command is answered retry (`import_running`).
+
+**Custom lists (D-048) made the file version 2.** `BackupSchemaVersion` is 2 and
+`BackupMinSchemaVersion` 1: both are read, a newer one is refused. A version 2 file has a
+top-level `lists` and a `lists` on each title. Four rules:
+
+- **Lists go first, outside the title groups** (`importLists`, before the first group): each
+  valid list is upserted by `uid` with the file's name, description, order and `createdAt`. A list
+  the file does not name is left alone — the importer never deletes a list.
+- **Only a version 2 file speaks for a title's places** (`listsStated`). For a title such a file
+  names, `applyCustomLists` makes its places the file's inside the group's transaction, removals
+  included; a version 1 file leaves them as they are.
+- **Skips, kind `list`.** A list entry (type `list`, `title` its name): `invalid_list`,
+  `invalid_timestamp`, `future_timestamp`. A title's place (type `movie` / `show`):
+  `unknown_list` (the file does not describe that list), then `invalid_position` (absent or
+  under 1), then the timestamp reasons. A list id named twice is its last valid entry; a place
+  repeated on one title is dropped silently.
+- **The report** gained `lists_upserted` and `list_items_inserted`.

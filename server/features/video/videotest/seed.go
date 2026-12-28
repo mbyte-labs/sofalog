@@ -366,3 +366,38 @@ func Recompute(t *testing.T, database *db.DB, userID, showID int64) {
 		t.Fatalf("recomputeShowStatus: %v", err)
 	}
 }
+
+// SeedCustomList writes one custom list (D-048) directly and returns its local
+// id. Its uid is "uid-" plus the name, and its creation date a fixed instant,
+// so a test can name both.
+func SeedCustomList(t *testing.T, database *db.DB, userID int64, name, orderBy, orderDir string) int64 {
+	t.Helper()
+	var id int64
+	err := database.InTx(context.Background(), func(tx db.Tx) error {
+		return tx.QueryRow(context.Background(),
+			`INSERT INTO user_video_lists (user_id, uid, name, description, order_by, order_dir, created_at, updated_at)
+			 VALUES (?, ?, ?, '', ?, ?, '2026-01-01T10:00:00Z', '2026-01-01T10:00:00Z')
+			 RETURNING id`,
+			userID, "uid-"+name, name, orderBy, orderDir).Scan(&id)
+	})
+	if err != nil {
+		t.Fatalf("seeding custom list: %v", err)
+	}
+	return id
+}
+
+// SeedCustomListItem puts one title on a custom list directly — including a
+// row pointing at nothing, which the write path cannot produce.
+func SeedCustomListItem(t *testing.T, database *db.DB, userID, listID int64, targetType string, targetID int64, at string, position int) {
+	t.Helper()
+	err := database.InTx(context.Background(), func(tx db.Tx) error {
+		_, err := tx.Exec(context.Background(),
+			`INSERT INTO user_video_list_items (list_id, user_id, target_type, target_id, added_at, position)
+			 VALUES (?, ?, ?, ?, ?, ?)`,
+			listID, userID, targetType, targetID, at, position)
+		return err
+	})
+	if err != nil {
+		t.Fatalf("seeding custom list item: %v", err)
+	}
+}

@@ -959,6 +959,9 @@ private fun LazyGridScope.job(
     val own = listOfNotNull(
         ("Shows marked dropped" to r.showsDropped).takeIf { drops },
         ("Copies added" to r.copiesInserted).takeIf { copies },
+        // Custom lists (D-048): only a backup carries them, and only one that has any says so.
+        ("Custom lists restored" to r.listsUpserted).takeIf { r.listsUpserted > 0 },
+        ("Titles put on custom lists" to r.listItemsInserted).takeIf { r.listItemsInserted > 0 },
     )
     val counters = listOf(
         "Watches added" to r.historyInserted,

@@ -47,6 +47,9 @@ func TestBackupRestoreFixtures(t *testing.T) {
 			Skips  []skip          `json:"skips"`
 			Movies []group         `json:"movies"`
 			Shows  []group         `json:"shows"`
+			// The ids of the custom lists the plan keeps, in order (D-048);
+			// absent for a case that names none.
+			Lists []string `json:"lists"`
 		} `json:"validate"`
 	}
 	if err := json.Unmarshal(raw, &file); err != nil {
@@ -101,6 +104,13 @@ func TestBackupRestoreFixtures(t *testing.T) {
 		shows := make([]group, 0, len(plan.shows))
 		for _, g := range plan.shows {
 			shows = append(shows, group{g.tmdbID, len(g.skips(""))})
+		}
+		lists := make([]string, 0, len(plan.lists))
+		for _, l := range plan.lists {
+			lists = append(lists, l.uid)
+		}
+		if !slices.Equal(lists, append([]string{}, c.Lists...)) {
+			t.Errorf("%s: lists = %v, want %v", c.Name, lists, c.Lists)
 		}
 		if !slices.Equal(movies, c.Movies) || !slices.Equal(shows, c.Shows) {
 			t.Errorf("%s: groups = movies %v shows %v, want movies %v shows %v", c.Name, movies, shows, c.Movies, c.Shows)

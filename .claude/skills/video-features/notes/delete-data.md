@@ -10,7 +10,9 @@ Settings → Delete data (`frontend/src/features/settings/DeleteDataPage.svelte`
   in the caller's `InTx` by `user_id` (it lives in `common` because the Trakt restore's overwrite,
   D-045, is its second caller — `erase` has no store file of its own):
   `user_tmdb_sync` (first), `user_watch_history`, `user_movie_states`, `user_show_states`,
-  `user_video_ratings`, `user_video_watchlist`, `user_video_favorites`, `user_video_copies`.
+  `user_video_ratings`, `user_video_watchlist`, `user_video_favorites`, `user_video_copies`,
+  then the custom lists (D-048) — `user_video_list_items` before `user_video_lists`, the one pair
+  whose order matters: the items carry a foreign key to their list.
   **A new per-user library table must be added to that list**; the service test fails when a
   listed table is not seeded, not when one is missing from the list.
 - **Never enqueue a TMDB `delete` here**, and never call `KickTMDBSync`: the queue is only emptied.

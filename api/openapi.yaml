@@ -2392,6 +2392,310 @@ paths:
         "422":
           $ref: "#/components/responses/ValidationError"
 
+  /video/custom-lists:
+    get:
+      operationId: getCustomLists
+      summary: The user's own lists
+      description: >
+        Every custom list this user has made (D-048), oldest first, each with
+        its counts and a few backdrops — the Lists page shows them under the
+        three built-in lists of `/video/lists`. Naming a target
+        (`target_type` and `target_id`, both or neither) marks the lists that
+        hold it, as `contains`. A pure local read — never a provider call —
+        and never another user's lists.
+      parameters:
+        - name: target_type
+          in: query
+          description: With `target_id`, the title whose lists are marked.
+          schema:
+            type: string
+            enum: [movie, show]
+        - name: target_id
+          in: query
+          description: Local catalog id (`movies.id` or `shows.id`).
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: The lists; `[]` when the user has made none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomListSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+    post:
+      operationId: createCustomList
+      summary: Make a list
+      description: >
+        Creates an empty list (D-048). `name` is 1 to 100 characters after
+        trimming, `description` at most 1000. The order is the list's own:
+        `order_by` is what its items are sorted on and `order` which way, and
+        the items route takes no order of its own.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomListRequest"
+      responses:
+        "201":
+          description: The new list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomList"
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /video/custom-lists/{id}:
+    parameters:
+      - $ref: "#/components/parameters/CustomListID"
+    get:
+      operationId: getCustomList
+      summary: One of the user's own lists
+      description: >
+        The list as `GET /video/custom-lists` states it; `contains` is always
+        false here. Another user's list is a 404.
+      responses:
+        "200":
+          description: The list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomListSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    put:
+      operationId: updateCustomList
+      summary: Change a list's name, description or order
+      description: >
+        States all four fields: an empty `description` clears it. The items
+        and their hand-made positions are untouched, so a list switched away
+        from the `custom` order and back finds it as it was.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomListRequest"
+      responses:
+        "200":
+          description: The list as it now is.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomList"
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      operationId: deleteCustomList
+      summary: Delete a list
+      description: >
+        Removes the list and its items. The titles, their artwork and
+        everything else recorded about them stay; untracking never
+        hard-deletes (D-008). Not idempotent — it names one row, so a repeat
+        is a 404.
+      responses:
+        "204":
+          description: The list is gone.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /video/custom-lists/{id}/items:
+    parameters:
+      - $ref: "#/components/parameters/CustomListID"
+    get:
+      operationId: getCustomListItems
+      summary: The titles on one of the user's own lists
+      description: >
+        The list's movies and shows, interleaved, in **the list's own order**
+        (`order_by` and `order` on the list — there is no order parameter):
+        `title`; `rating`, the caller's own rating with unrated titles last in
+        both directions and equal ratings by title; `added`; or `custom`, the
+        hand-made order of `PUT …/order`. Ordering and paging happen in the
+        database. Each entry is the watchlist card's shape, with `added_at`
+        the instant the title joined the list. A pure local read.
+      parameters:
+        - name: type
+          in: query
+          description: Restrict the list to one kind of item.
+          schema:
+            type: string
+            enum: [all, movie, show]
+            default: all
+        - name: limit
+          in: query
+          description: At most this many entries, after ordering. Omitted means all.
+          schema:
+            type: integer
+            minimum: 1
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: The entries; `[]` for an empty list.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WatchlistEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    post:
+      operationId: addCustomListItem
+      summary: Put a movie or show on a list
+      description: >
+        Idempotent: re-adding returns `created: false`. A tracking action,
+        under the rules of `/video/watchlist`: an untracked title added by
+        `tmdb_id` comes local whole and is a 503 with nothing written when
+        TMDB is down, while a `target_id` add is local and immediate. A place
+        on a list alone keeps the item and its artwork (D-008). Unlike the
+        watchlist and favorites it is never sent to a linked TMDB account and
+        does not put the title on the faster refresh cadence. The new item
+        goes last in the list's hand-made order. A list that does not exist
+        is a 404 before anything is fetched. `target_type` is `movie` or
+        `show`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrackRequest"
+      responses:
+        "200":
+          description: The title is on the list (newly or already).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackResult"
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "503":
+          $ref: "#/components/responses/ProviderUnavailable"
+
+  /video/custom-lists/{id}/items/{target_type}/{target_id}:
+    parameters:
+      - $ref: "#/components/parameters/CustomListID"
+    delete:
+      operationId: removeCustomListItem
+      summary: Take a title off a list
+      description: >
+        Idempotent on the title — removing what is not on the list is still a
+        204 — and a 404 only for a list that does not exist. Never a provider
+        call; the catalog row and its artwork stay (D-008).
+      parameters:
+        - name: target_type
+          in: path
+          required: true
+          description: >
+            Which table `target_id` belongs to. The pair identifies the target;
+            the id alone identifies nothing.
+          schema:
+            type: string
+            enum: [movie, show]
+        - name: target_id
+          in: path
+          required: true
+          description: Local catalog id (`movies.id` or `shows.id`).
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "204":
+          description: The title is not on the list (any more).
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /video/custom-lists/{id}/order:
+    parameters:
+      - $ref: "#/components/parameters/CustomListID"
+    put:
+      operationId: reorderCustomList
+      summary: Set a list's hand-made order
+      description: >
+        `items` are the list's titles in their new order. The named items
+        come first, in that order; an item of the list the body does not name
+        keeps its place after them, and a named title that is not on the list
+        is passed over — so a body built from a stale page still applies. The
+        positions are stored whatever the list's `order_by` is and show once
+        it is `custom`. At most 5000 items; one named twice is a 422.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  maxItems: 5000
+                  items:
+                    type: object
+                    required: [target_type, target_id]
+                    properties:
+                      target_type:
+                        type: string
+                        enum: [movie, show]
+                      target_id:
+                        type: integer
+                        format: int64
+      responses:
+        "204":
+          description: The order is stored.
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
   /video/shows/{id}/drop:
     post:
       operationId: dropShow
@@ -2856,8 +3160,9 @@ paths:
       description: >
         Settings → Delete data (D-044). Removes everything the signed-in user
         has recorded about movies and shows — watch history, statuses
-        (dropped shows included), ratings, watchlist, favorites and owned
-        copies — and the TMDB changes still waiting to be sent, in one
+        (dropped shows included), ratings, watchlist, favorites, owned
+        copies, and the custom lists with the titles' places on them (D-048)
+        — and the TMDB changes still waiting to be sent, in one
         transaction. Idempotent: deleting an empty library is a 204.
 
 
@@ -2889,8 +3194,8 @@ paths:
       description: >
         The user's video state as a sofalog backup file (D-043) — the very
         document the Android app writes (D-040): `GET /video/sync/snapshot`'s
-        `movies` and `shows` under the file's envelope, with no `revision`
-        and no `appVersion`. A file from either side restores on the other:
+        `movies`, `shows` and `lists` under the file's envelope, written as
+        `schemaVersion` 2 (D-048), with no `revision` and no `appVersion`. A file from either side restores on the other:
         the app restores it on the device, and `POST /video/sync/backup` —
         the web's Restore page — restores the app's here. Served with
         `Content-Disposition: attachment`, named for the user's own day
@@ -2920,9 +3225,10 @@ paths:
       summary: The user's whole video state, for a linked device
       description: >
         Everything this user has recorded about movies and shows — watch
-        history, ratings, watchlist, favorites, dropped shows and hand-set
-        owned copies — grouped per title and addressed by TMDB id, in the
-        Android app's backup-file shape (D-040). A linked device replaces its
+        history, ratings, watchlist, favorites, dropped shows, hand-set owned
+        copies and places on custom lists — grouped per title and addressed
+        by TMDB id, with the custom lists themselves beside them (D-048), in
+        the Android app's backup-file shape (D-040). A linked device replaces its
         own state with it; it never merges. User state only: no catalog data,
         no artwork, no settings and nothing derived — a show's status is not
         sent (only the drop is), the device rebuilds it from the log.
@@ -3074,7 +3380,9 @@ paths:
         `retry` and `unsupported` stay queued, and **hold back their title**:
         every later command of the same request on the same movie or show is
         answered `retry` (`held_back`), so order is kept where it matters and
-        the rest of the batch is still applied. That holds for a command the
+        the rest of the batch is still applied. A command that names a custom
+        list (`listId`) holds back that list the same way, so a `listAdd`
+        never runs ahead of the `listCreate` it was queued behind. That holds for a command the
         server cannot read too (a field of the wrong JSON type): its `target`
         and `tmdbId` still name its title, and with a `target` the server
         cannot read, the movie and the show of that `tmdbId` are both held.
@@ -3152,7 +3460,7 @@ paths:
       summary: Import a sofalog backup file — the Android app's or the web's
       description: >
         Takes a sofalog backup file — `"format": "sofalog-backup"`,
-        `schemaVersion` 1, the document `GET /video/sync/snapshot` serves under
+        `schemaVersion` 1 or 2, the document `GET /video/sync/snapshot` serves under
         an envelope; the Android app's, or the web's own download
         `GET /video/backup` (D-043) — and makes the caller's state match it,
         **title by title** (D-040). It is what a device sends when it links
@@ -3167,6 +3475,9 @@ paths:
         its whole state replaced by the file's: watch history, ratings, the
         watchlist and favorite rows with the file's dates, owned copies, and
         for a show the drop — including the removal of what the file lacks.
+        A version 2 file also speaks for the title's places on custom lists
+        (D-048): they are made to match the file's, removals included, while
+        a version 1 file leaves them as they are.
         A title the file does not name is untouched. The replace is a diff:
         a watch the server already holds at that instant stays the same row,
         and the same file twice writes nothing. A show's status is never
@@ -3175,6 +3486,12 @@ paths:
         entry the import can take is left alone, like a title the file does
         not name; within a title that has some, an entry that was refused
         reads as absent.
+
+
+        **Custom lists go first** (D-048). A version 2 file's top-level
+        `lists` are upserted by their `id` before the first title, each with
+        the file's name, description, order and `createdAt`. A list the file
+        does not name is left alone: the import never deletes a list.
 
 
         Titles not yet in the catalog are materialised from TMDB the way every
@@ -3189,17 +3506,22 @@ paths:
         adds or changes, under that user's own sync switches: a rating that is
         new or has another value, a watchlist or favorite row that was not
         there. A rating or a listing the file lacks is removed here and is
-        **never** removed on TMDB.
+        **never** removed on TMDB. A custom list and a place on one are never
+        sent to TMDB.
 
 
         The request validates the file synchronously and answers 202 with the
         job's first snapshot; poll the GET for progress and the report.
         Entries the import cannot take are **skipped and reported, never a
-        failure**, with the Ticket Box restore's vocabulary and four more
+        failure**, with the Ticket Box restore's vocabulary and seven more
         reasons: `unknown_copy_kind`, `season_not_found`, `not_listed_yet`
-        (below), and `copy_kind_managed` — a `jellyfin` copy while the
+        (below), `copy_kind_managed` — a `jellyfin` copy while the
         Jellyfin library scan owns that kind (D-033), whose stored rows the
-        import also leaves alone. An instant up to ten minutes ahead of the server's clock is
+        import also leaves alone — and, under the kind `list` (D-048),
+        `invalid_list` (a list entry the import cannot take),
+        `unknown_list` (a title's place on a list the file does not
+        describe) and `invalid_position` (a place with no position, or one
+        under 1). An instant up to ten minutes ahead of the server's clock is
         accepted as sent, since a phone's clock stamped it; later ones are
         skipped as `future_timestamp`. After three consecutive provider
         outages the run stops asking TMDB.
@@ -3250,8 +3572,8 @@ paths:
           description: >
             The body is JSON but not a backup this server reads: another
             format (a Ticket Box export goes to its own route), a version
-            other than 1, or a field version 1 does not define. Nothing was
-            started.
+            other than 1 or 2, or a field its version does not define. Nothing
+            was started.
           content:
             application/json:
               schema:
@@ -6213,6 +6535,7 @@ components:
         [movies_total, shows_total, movies_materialised, shows_materialised,
          history_inserted, history_replaced, ratings_upserted, watchlist_inserted,
          favorites_inserted, copies_inserted, shows_dropped,
+         lists_upserted, list_items_inserted,
          skipped_total, skipped_by_reason, skipped]
       properties:
         movies_total:
@@ -6249,6 +6572,16 @@ components:
             Shows whose drop the file set or re-dated — a backup's
             `droppedAt`, a Trakt export's hidden show. Always 0 for a
             `ticket_box` job.
+        lists_upserted:
+          type: integer
+          description: >
+            Custom lists (D-048) created or rewritten from the file. Always 0
+            for a `ticket_box` or `trakt` job, whose file carries none.
+        list_items_inserted:
+          type: integer
+          description: >
+            Titles newly put on a custom list. Always 0 for a `ticket_box` or
+            `trakt` job.
         skipped_total:
           type: integer
         skipped_by_reason:
@@ -6269,9 +6602,12 @@ components:
       properties:
         kind:
           type: string
-          enum: [history, rating, watchlist, favorite, copy, dropped, title]
+          enum: [history, rating, watchlist, favorite, copy, dropped, list, title]
           description: >
-            What kind of entry it was. `copy` and `title` come from a
+            What kind of entry it was. `list` is a custom list of a
+            `sofalog_backup` job (D-048) — the list itself (`type` `list`,
+            `title` its name) or a title's place on one (`type` `movie` or
+            `show`). `copy` and `title` come from a
             `sofalog_backup` job only: an owned copy, and a title with no
             usable TMDB id (one skip for the whole title). `dropped` is a
             backup's `droppedAt` or a Trakt export's hidden show or season.
@@ -6315,6 +6651,9 @@ components:
             - copy_kind_managed
             - dropped_target_unsupported
             - dropped_not_started
+            - invalid_list
+            - unknown_list
+            - invalid_position
         title:
           type: [string, "null"]
           description: >
@@ -7044,6 +7383,85 @@ components:
             through `srcset`. Never null.
           items:
             type: string
+    CustomListRequest:
+      description: What a user says about a custom list (D-048).
+      type: object
+      required: [name, order_by, order]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Trimmed before it is checked and stored.
+        description:
+          type: string
+          maxLength: 1000
+          description: Optional; empty or absent means none.
+        order_by:
+          type: string
+          enum: [title, rating, added, custom]
+          description: >
+            What the list's items are sorted on. `rating` is the user's own
+            rating, unrated titles last; `custom` is the hand-made order.
+        order:
+          type: string
+          enum: [asc, desc]
+    CustomList:
+      description: One of the user's own lists (D-048).
+      type: object
+      required: [id, name, description, order_by, order, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: The id every `/video/custom-lists/{id}` route takes.
+        name:
+          type: string
+        description:
+          type: string
+          description: Empty when the list has none.
+        order_by:
+          type: string
+          enum: [title, rating, added, custom]
+        order:
+          type: string
+          enum: [asc, desc]
+        created_at:
+          type: string
+          format: date-time
+    CustomListSummary:
+      description: >
+        A custom list with what the Lists page shows of it: `ListSummary`'s
+        counts and backdrops, taken from the list's most recently added items
+        whatever its own order.
+      allOf:
+        - $ref: "#/components/schemas/CustomList"
+        - type: object
+          required: [movies, shows, backdrops, backdrops_full, contains]
+          properties:
+            movies:
+              type: integer
+              minimum: 0
+            shows:
+              type: integer
+              minimum: 0
+            backdrops:
+              type: array
+              maxItems: 4
+              description: Grid-sized backdrops (w300), newest first. Never null.
+              items:
+                type: string
+            backdrops_full:
+              type: array
+              maxItems: 4
+              description: The same backdrops at the full size (w1280), in the same order. Never null.
+              items:
+                type: string
+            contains:
+              type: boolean
+              description: >
+                Whether the list holds the target the request named; false
+                when it named none.
     Stats:
       description: >
         The Stats page for one user and one period. Nullable sections are
@@ -8179,17 +8597,18 @@ components:
       description: >
         One user's whole video state (D-040). `movies` and `shows` are always
         present and hold only titles the user has some state for, ordered by
-        TMDB id. Inside a title, an absent field means "not there" — the
+        TMDB id; `lists` is always present too and holds every custom list
+        (D-048), empty ones included, ordered by `createdAt` then `id`. Inside a title, an absent field means "not there" — the
         document carries no nulls and no empty lists — and the field names are
         camelCase, unlike the rest of this API, because this is the Android
         app's backup-file shape.
       type: object
-      required: [revision, movies, shows]
+      required: [revision, movies, shows, lists]
       properties:
         revision:
           type: string
           description: >
-            A hash of `movies` and `shows`. Opaque — the server may change how
+            A hash of `movies`, `shows` and `lists`. Opaque — the server may change how
             it is computed without notice; compare for equality only.
           example: 9f2c1d0e6a7b4c58a3f1e2d4b6c8a0e1f3d5b7c9a1e3f5d7b9c1a3e5f7d9b1c3
         movies:
@@ -8200,6 +8619,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BackupShow"
+        lists:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupList"
     SyncConfig:
       description: >
         The server's settings a linked device follows (D-040). camelCase like
@@ -8213,8 +8636,9 @@ components:
           description: >
             The version of the linked protocol this server speaks. Starts at 1
             and is raised when a command type or a snapshot field is added, so
-            a newer app can say that the server needs updating.
-          example: 1
+            a newer app can say that the server needs updating. 2 added custom
+            lists (D-048).
+          example: 2
         timezone:
           type: string
           description: >
@@ -8317,8 +8741,11 @@ components:
         show are their TMDB id, a season its number, an episode its own TMDB
         id with its position as the fallback. A field the server does not
         know is ignored, so a newer app's command is never failed for it.
+        `target` and `tmdbId` are required by every type that names a title —
+        all but `listCreate`, `listUpdate`, `listDelete` and `listReorder`,
+        which name a custom list (`listId`) and nothing else.
       type: object
-      required: [id, type, target, tmdbId]
+      required: [id, type]
       properties:
         id:
           type: string
@@ -8343,7 +8770,17 @@ components:
             and a `kind` — never a show: a show-wide copy is sent as one
             command per season the device wrote, for the reason a bulk mark is
             sent per episode. `drop` /
-            `undrop` take a show. Any other value is answered `unsupported`,
+            `undrop` take a show. The six `list…` types are custom lists
+            (D-048) and all carry `listId`: `listCreate` (with `name`,
+            `orderBy`, `order`, `at` and an optional `description`; an id that
+            exists is already applied), `listUpdate` (states `name`,
+            `description`, `orderBy` and `order`; an unknown list is refused),
+            `listDelete` (an unknown list is already applied), `listAdd` (a
+            movie or a show, with `at` and an optional `position`; a tracking
+            action, and an unknown list is refused before the title is
+            looked for), `listRemove` (an unknown list or title is already
+            applied) and `listReorder` (`items`, the list's titles in their
+            new order). Any other value is answered `unsupported`,
             never refused.
           enum:
             - watch
@@ -8358,6 +8795,12 @@ components:
             - copyRemove
             - drop
             - undrop
+            - listCreate
+            - listUpdate
+            - listDelete
+            - listAdd
+            - listRemove
+            - listReorder
         target:
           type: string
           enum: [movie, show, season, episode]
@@ -8408,6 +8851,53 @@ components:
           description: >
             `copyAdd` and `copyRemove` only. `jellyfin` is refused while the
             Jellyfin library scan owns that kind (D-033).
+        listId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >
+            The six `list…` types: the id both sides know the custom list by
+            (`BackupList.id`) — the app's own for a list made on the phone.
+            Never the server's local id.
+        name:
+          type: string
+          maxLength: 100
+          description: "`listCreate` and `listUpdate`: 1 to 100 characters after trimming."
+        description:
+          type: string
+          maxLength: 1000
+          description: "`listCreate` and `listUpdate`; absent means none."
+        orderBy:
+          type: string
+          enum: [title, rating, added, custom]
+          description: "`listCreate` and `listUpdate`."
+        order:
+          type: string
+          enum: [asc, desc]
+          description: "`listCreate` and `listUpdate`."
+        position:
+          type: integer
+          minimum: 1
+          description: >
+            `listAdd` only: the place the device gave the item — one more than
+            the highest on its list — stored as sent. Absent means last.
+        items:
+          type: array
+          description: >
+            `listReorder` only: the list's titles in their new order. The
+            named items get positions 1..n; every other item of the list gets
+            n plus its old position, so the unnamed keep their order after the
+            named. A title the server does not hold is passed over.
+          items:
+            type: object
+            required: [target, tmdbId]
+            properties:
+              target:
+                type: string
+                enum: [movie, show]
+              tmdbId:
+                type: integer
+                format: int64
     SyncCommandResults:
       description: The answer to a command batch.
       type: object
@@ -8463,15 +8953,16 @@ components:
         title groups of `VideoSnapshot` under the envelope of
         `SofalogBackup`, every field named. `exportedAt` is the server's
         instant of writing; `appVersion` is never written by the server.
+        Written as version 2, which added custom lists (D-048).
       type: object
-      required: [format, schemaVersion, exportedAt, movies, shows]
+      required: [format, schemaVersion, exportedAt, movies, shows, lists]
       properties:
         format:
           type: string
           enum: [sofalog-backup]
         schemaVersion:
           type: integer
-          enum: [1]
+          enum: [2]
         exportedAt:
           type: string
           format: date-time
@@ -8483,17 +8974,24 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BackupShow"
+        lists:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupList"
 
     SofalogBackup:
       description: >
         A sofalog backup file — the Android app's (D-040) or the web's
         download (`BackupFile`, D-043): the title groups of
         `VideoSnapshot` under an envelope that says what the file is. The
-        decode is strict — a field version 1 does not define is a 422 naming
-        it — but lenient about what a title holds: `movies` and `shows` may
-        be absent, and an entry field that is missing, null or invalid makes
-        that one entry a skipped entry in the report rather than a refused
-        file. `exportedAt` and `appVersion` are accepted and not read.
+        decode is strict — a field the format does not define is a 422 naming
+        it — but lenient about what a title holds: `movies`, `shows` and
+        `lists` may be absent, and an entry field that is missing, null or
+        invalid makes that one entry a skipped entry in the report rather
+        than a refused file. `exportedAt` and `appVersion` are accepted and
+        not read. Versions 1 and 2 are read; a newer one is a 422. Version 2
+        added custom lists (D-048): only a version 2 file speaks for a
+        title's places on them, so an older file leaves those as they are.
       type: object
       required: [format, schemaVersion]
       properties:
@@ -8502,7 +9000,7 @@ components:
           enum: [sofalog-backup]
         schemaVersion:
           type: integer
-          enum: [1]
+          enum: [1, 2]
         exportedAt:
           type: [string, "null"]
           format: date-time
@@ -8516,6 +9014,54 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BackupShow"
+        lists:
+          type: array
+          description: Version 2 only.
+          items:
+            $ref: "#/components/schemas/BackupList"
+    BackupList:
+      description: >
+        One custom list (D-048). `id` is the id both sides of the linked
+        protocol know the list by — made up by whichever side created the
+        list, never the server's local id. An empty list is listed too.
+      type: object
+      required: [id, name, orderBy, order, createdAt]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        name:
+          type: string
+        description:
+          type: string
+          description: Absent when the list has none.
+        orderBy:
+          type: string
+          enum: [title, rating, added, custom]
+        order:
+          type: string
+          enum: [asc, desc]
+        createdAt:
+          type: string
+          format: date-time
+    BackupListItem:
+      description: One title's place on one custom list (D-048).
+      type: object
+      required: [id, addedAt, position]
+      properties:
+        id:
+          type: string
+          description: The list's `BackupList.id`.
+        addedAt:
+          type: string
+          format: date-time
+        position:
+          type: integer
+          minimum: 1
+          description: >
+            The item's place in a `custom` order, carried whatever the list's
+            order is. Two items may share one; `addedAt` breaks the tie.
     BackupRating:
       description: A rating and the instant it was last set.
       type: object
@@ -8589,6 +9135,11 @@ components:
           description: Ordered by kind.
           items:
             $ref: "#/components/schemas/BackupCopy"
+        lists:
+          type: array
+          description: The custom lists the movie is on, ordered by list id; absent when none.
+          items:
+            $ref: "#/components/schemas/BackupListItem"
     BackupEpisode:
       description: >
         One episode's watches and rating; listed only when it has either. It
@@ -8651,6 +9202,11 @@ components:
           description: Ordered by season, then kind.
           items:
             $ref: "#/components/schemas/BackupSeasonCopy"
+        lists:
+          type: array
+          description: The custom lists the show is on, ordered by list id; absent when none.
+          items:
+            $ref: "#/components/schemas/BackupListItem"
     Error:
       description: >
         The one error envelope every endpoint returns. `code` is a stable
@@ -8669,6 +9225,14 @@ components:
               type: string
               example: no such endpoint
   parameters:
+    CustomListID:
+      name: id
+      in: path
+      required: true
+      description: The custom list's id (`CustomList.id`).
+      schema:
+        type: integer
+        format: int64
     ListPage:
       name: page
       in: query

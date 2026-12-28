@@ -109,18 +109,22 @@ type RestoreReport struct {
 	FavoritesInserted  int `json:"favorites_inserted"`
 	// The two counts only the app's own backup can move (D-040): a Ticket Box
 	// file carries neither copies nor a drop, so they stay 0 for one.
-	CopiesInserted  int            `json:"copies_inserted"`
-	ShowsDropped    int            `json:"shows_dropped"`
-	SkippedTotal    int            `json:"skipped_total"`
-	SkippedByReason map[string]int `json:"skipped_by_reason"`
-	Skipped         []RestoreSkip  `json:"skipped"` // the first restoreSkipCap only
+	CopiesInserted int `json:"copies_inserted"`
+	ShowsDropped   int `json:"shows_dropped"`
+	// Custom lists (D-048), which only the app's own backup carries: lists
+	// created or rewritten from the file, and titles newly put on one.
+	ListsUpserted     int            `json:"lists_upserted"`
+	ListItemsInserted int            `json:"list_items_inserted"`
+	SkippedTotal      int            `json:"skipped_total"`
+	SkippedByReason   map[string]int `json:"skipped_by_reason"`
+	Skipped           []RestoreSkip  `json:"skipped"` // the first restoreSkipCap only
 }
 
 // RestoreSkip names one entry the restore did not take and why. Reason is a
 // stable code the SPA maps to words; Hint narrows an episode_not_found to its
 // likely cause, again as a code — the SPA owns every sentence.
 type RestoreSkip struct {
-	Kind       string `json:"kind"` // history | rating | watchlist | favorite | copy | dropped | title
+	Kind       string `json:"kind"` // history | rating | watchlist | favorite | copy | dropped | list | title
 	Type       string `json:"type"` // the entry's type as the file gave it
 	TMDBID     *int64 `json:"tmdb_id"`
 	ShowTMDBID *int64 `json:"show_tmdb_id"`
@@ -188,6 +192,15 @@ const (
 
 const (
 	skipSeasonNotFound = "season_not_found"
+)
+
+// The three reasons only a custom list earns (D-048): a list entry with no
+// usable id, name or order; a membership naming a list the file did not keep;
+// and one with no place on its list.
+const (
+	skipInvalidList     = "invalid_list"
+	skipUnknownList     = "unknown_list"
+	skipInvalidPosition = "invalid_position"
 )
 
 const (
@@ -294,6 +307,13 @@ const (
 	restoreKindTitle = "title"
 )
 
+// A custom list of the app's own backup (D-048), or a title's place on one:
+// the skip's type is `list` for the list itself, `movie` or `show` for a
+// membership.
+const (
+	restoreKindList = "list"
+)
+
 const (
 	restoreInternalErrMessage = "the import stopped on an internal error; the server log has the cause"
 )
@@ -370,6 +390,21 @@ type plannedCopy struct {
 	kind, at string
 }
 
+// plannedList is one custom list of a backup file (D-048), every field already
+// checked and trimmed; uid is the id the file names it by.
+type plannedList struct {
+	uid, name, description string
+	orderBy, order         string
+	createdAt              string
+}
+
+// plannedListItem is one title's place on one of the file's custom lists.
+type plannedListItem struct {
+	uid      string
+	at       string
+	position int
+}
+
 type plannedSeasonCopy struct {
 	season   int
 	kind, at string
@@ -382,6 +417,11 @@ type plannedSeasonCopy struct {
 // keepCopies is a Trakt export's (D-045): its groups state a title's whole
 // state EXCEPT the owned copies, which the export does not carry, so the exact
 // writers leave the title's copies as they are.
+//
+// lists is the title's places on custom lists (D-048), and listsStated says
+// the file speaks for them at all: only a version 2 backup does. A version 1
+// backup and a Trakt export know nothing of custom lists, so the exact writers
+// leave the title's memberships as they are.
 type movieGroup struct {
 	tmdbID      int64
 	title       *string
@@ -391,6 +431,8 @@ type movieGroup struct {
 	favoriteAt  *string
 	copies      []plannedCopy
 	keepCopies  bool
+	lists       []plannedListItem
+	listsStated bool
 }
 
 type showGroup struct {
@@ -404,11 +446,16 @@ type showGroup struct {
 	seasonCopies   []plannedSeasonCopy
 	droppedAt      *string
 	keepCopies     bool
+	lists          []plannedListItem
+	listsStated    bool
 }
 
+// lists is the file's custom lists (D-048), written before any group so a
+// title's membership finds its list.
 type restorePlan struct {
 	movies []*movieGroup
 	shows  []*showGroup
+	lists  []plannedList
 }
 
 // skips expands a whole-group refusal into one skip per entry, so the counts
@@ -430,6 +477,9 @@ func (g *movieGroup) skips(reason string) []RestoreSkip {
 	}
 	for range g.copies {
 		out = append(out, RestoreSkip{Kind: restoreKindCopy, Type: "movie", TMDBID: &id, Reason: reason})
+	}
+	for range g.lists {
+		out = append(out, RestoreSkip{Kind: restoreKindList, Type: "movie", TMDBID: &id, Reason: reason})
 	}
 	for i := range out {
 		out[i].Title = g.title
@@ -463,6 +513,9 @@ func (g *showGroup) skips(reason string) []RestoreSkip {
 	}
 	if g.droppedAt != nil {
 		out = append(out, RestoreSkip{Kind: restoreKindDropped, Type: "show", TMDBID: &id, Reason: reason})
+	}
+	for range g.lists {
+		out = append(out, RestoreSkip{Kind: restoreKindList, Type: "show", TMDBID: &id, Reason: reason})
 	}
 	for i := range out {
 		out[i].Title = g.title

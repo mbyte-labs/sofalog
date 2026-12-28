@@ -15,6 +15,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import ro.mbyte.sofalog.data.CustomListCard
+import ro.mbyte.sofalog.ui.common.attempt
+import ro.mbyte.sofalog.ui.common.userMessage
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,28 +81,63 @@ internal fun breakdown(summary: ListSummary): String {
     ).joinToString(" · ")
 }
 
-class ListsViewModel(repo: VideoRepository) : ViewModel() {
+class ListsViewModel(private val repo: VideoRepository) : ViewModel() {
     /** null while the first read is in flight. Live: the counts follow every add and removal. */
     val lists: StateFlow<List<Pair<ListKey, ListSummary>>?> =
         repo.observeListSummaries().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The user's own lists (D-048), by creation date; null while the first read is in flight. */
+    val custom: StateFlow<List<CustomListCard>?> =
+        repo.observeCustomLists().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Set when a list could not be made; the page says it once. */
+    val message = MutableStateFlow<String?>(null)
+
+    fun create(draft: CustomListDraft, onCreated: (uid: String) -> Unit) {
+        viewModelScope.launch {
+            attempt { repo.createCustomList(draft.name, draft.description, draft.orderBy, draft.order) }
+                .onSuccess(onCreated)
+                .onFailure { e -> message.value = e.userMessage() }
+        }
+    }
 }
 
-/** The Lists page: one card per list. Every list is always shown, an empty one included. */
+/**
+ * The Lists page: one card per list. The three built-in lists come first and are always shown, an
+ * empty one included; the user's own lists (D-048) follow them, drawn the same without the glyph,
+ * and a new one is made from here.
+ */
 @Composable
-fun ListsScreen(onMenu: () -> Unit, onOpen: (ListKey) -> Unit) {
+fun ListsScreen(onMenu: () -> Unit, onOpen: (ListKey) -> Unit, onOpenCustom: (uid: String) -> Unit) {
     val repo = repository()
     val vm: ListsViewModel = viewModel(factory = viewModelFactory { initializer { ListsViewModel(repo) } })
     val lists by vm.lists.collectAsStateWithLifecycle()
+    val custom by vm.custom.collectAsStateWithLifecycle()
+    val message by vm.message.collectAsStateWithLifecycle()
+    var creating by rememberSaveable { mutableStateOf(false) }
     // The narrow edges of the other browsing pages, not the settings pages' 16dp.
-    SettingsPage("Lists", onMenu, side = 5.dp) {
+    SettingsPage("Lists", onMenu, message = message, onMessageShown = { vm.message.value = null }, side = 5.dp) {
         val current = lists
-        if (current == null) {
+        val own = custom
+        if (current == null || own == null) {
             Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
         } else {
-            current.forEach { (key, summary) -> ListCard(key, summary) { onOpen(key) } }
+            current.forEach { (key, summary) -> ListCard(key.title, key.icon, summary) { onOpen(key) } }
+            own.forEach { card -> ListCard(card.list.name, null, card.summary) { onOpenCustom(card.list.uid) } }
+            OutlinedButton(onClick = { creating = true }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("New list") }
         }
+    }
+    if (creating) {
+        CustomListEditor(
+            editing = null,
+            onSave = { draft ->
+                creating = false
+                vm.create(draft, onOpenCustom)
+            },
+            onDismiss = { creating = false },
+        )
     }
 }
 
@@ -113,9 +157,12 @@ private val ChevronGutter = 40.dp
 private val FanTilt = listOf(4.6f, 1.7f, -1.1f, -3.4f, -5.7f)
 private val FanDrop = listOf(0f, 0.04f, -0.03f, 0.03f, -0.02f)
 
-/** One list: its glyph, name and counts on the left, a fan of its newest posters on the right. */
+/**
+ * One list: its glyph, name and counts on the left, a fan of its posters on the right. [icon] is
+ * null for a custom list, which has no glyph: its name starts where a built-in list's glyph does.
+ */
 @Composable
-private fun ListCard(key: ListKey, summary: ListSummary, onClick: () -> Unit) {
+private fun ListCard(title: String, icon: ImageVector?, summary: ListSummary, onClick: () -> Unit) {
     val surface = MaterialTheme.colorScheme.surfaceContainer
     Box(
         Modifier
@@ -123,7 +170,7 @@ private fun ListCard(key: ListKey, summary: ListSummary, onClick: () -> Unit) {
             .height(CardHeight)
             .clip(CardShape)
             .background(surface)
-            .clickable(onClickLabel = "Open ${key.title}", onClick = onClick),
+            .clickable(onClickLabel = "Open $title", onClick = onClick),
     ) {
         PosterFan(summary.posters, Modifier.align(Alignment.CenterEnd).padding(end = ChevronGutter))
         // The card's own colour over the fan's left side: the posters dissolve under the caption.
@@ -141,16 +188,18 @@ private fun ListCard(key: ListKey, summary: ListSummary, onClick: () -> Unit) {
             Modifier.fillMaxSize().padding(start = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                key.icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp),
-            )
-            Spacer(Modifier.width(16.dp))
+            if (icon != null) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
+                Spacer(Modifier.width(16.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Text(
-                    key.title,
+                    title,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -166,4 +166,127 @@ class SnapshotTest {
         assertEquals(listOf(PlannedSeasonCopy(1, "dvd", "2020-01-01T00:00:00Z")), group.seasonCopies)
         assertEquals(listOf(SKIP_MISSING_POSITION), skips.map { it.reason })
     }
+
+    // ------------------------------------------------------------------ custom lists (D-048)
+
+    private val heists = CustomList("L1", "Heists", "In watch order", LIST_ORDER_CUSTOM, LIST_ASC, "2026-01-01T10:00:00Z")
+
+    @Test
+    fun `the answer's lists are read, and their absence is kept apart from an empty array`() {
+        val old = parseSyncSnapshot("""{"revision":"a","movies":[],"shows":[]}""")
+        assertNull(old.lists)
+        val s = parseSyncSnapshot(
+            """{"revision":"a","lists":[{"id":"L1","name":"Heists","orderBy":"custom","order":"asc","createdAt":"2026-01-01T10:00:00Z"}],
+               "movies":[{"tmdbId":603,"lists":[{"id":"L1","addedAt":"2026-01-02T10:00:00Z","position":2}]}],"shows":[]}""",
+        )
+        assertEquals(listOf("L1"), s.lists?.map { it.id })
+        assertEquals(listOf(BackupMembership("L1", "2026-01-02T10:00:00Z", 2)), s.movies.single().lists)
+        // A library of lists alone is not an empty library.
+        assertFalse(SofalogBackup(BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, lists = s.lists).isEmptyLibrary())
+        assertTrue(SofalogBackup(BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, lists = emptyList()).isEmptyLibrary())
+    }
+
+    @Test
+    fun `list commands fold onto the lists as the server would apply them`() {
+        val base = listOf(BackupList("L0", "Old", null, "title", "asc", "2025-01-01T00:00:00Z"))
+        val folded = foldLists(
+            base,
+            listOf(
+                commands.listCreate(heists),
+                // A second create of the same id changes nothing.
+                commands.listCreate(heists.copy(name = "Again")),
+                commands.listUpdate(heists.copy(name = "Heist films", description = "", orderBy = LIST_ORDER_RATING, order = LIST_DESC)),
+                // An update of a list that does not exist changes nothing.
+                commands.listUpdate(heists.copy(uid = "nope")),
+                commands.listDelete("L0"),
+                // Commands that name a title or reorder a list leave the lists themselves alone.
+                commands.listAdd("L1", movie, "2026-01-02T00:00:00Z", 1),
+                commands.listReorder("L1", listOf(SyncTitle(false, 603))),
+                commands.watch(movie, "2026-01-02T00:00:00Z"),
+            ),
+        )
+        assertEquals(listOf(BackupList("L1", "Heist films", null, "rating", "desc", "2026-01-01T10:00:00Z")), folded)
+        // A server that predates custom lists: nothing is known, nothing is folded.
+        assertNull(foldLists(null, listOf(commands.listCreate(heists))))
+    }
+
+    @Test
+    fun `list commands fold onto a title's places`() {
+        val base = BackupMovie(tmdbId = 603, lists = listOf(BackupMembership("L1", "2026-01-01T00:00:00Z", 4), BackupMembership("L2", "2026-01-01T00:00:00Z", 2)))
+        val folded = foldMovie(
+            603, base,
+            listOf(
+                // Already on it: the add keeps the place it has.
+                commands.listAdd("L1", movie, "2026-02-01T00:00:00Z", 9),
+                commands.listAdd("L3", movie, "2026-02-01T00:00:00Z", 5),
+                // Another title's add, and the show of the same TMDB id: not this movie's.
+                commands.listAdd("L4", SyncTarget.Movie(1), "2026-02-01T00:00:00Z", 1),
+                commands.listAdd("L4", SyncTarget.Show(603), "2026-02-01T00:00:00Z", 1),
+                // Named second of two: position 2. Not named, on L3: 2 + its old 5.
+                commands.listReorder("L1", listOf(SyncTitle(true, 603), SyncTitle(false, 603))),
+                commands.listReorder("L3", listOf(SyncTitle(false, 1), SyncTitle(false, 2))),
+                commands.listDelete("L2"),
+            ),
+        )
+        assertEquals(
+            listOf(BackupMembership("L1", "2026-01-01T00:00:00Z", 2), BackupMembership("L3", "2026-02-01T00:00:00Z", 7)),
+            folded.lists,
+        )
+        val show = foldShow(
+            603, BackupShow(tmdbId = 603, lists = listOf(BackupMembership("L1", "2026-01-01T00:00:00Z", 1))),
+            listOf(commands.listRemove("L1", SyncTarget.Show(603)), commands.listAdd("L4", SyncTarget.Show(603), "2026-02-01T00:00:00Z", 1), commands.listRemove("L4", movie)),
+        )
+        assertEquals(listOf(BackupMembership("L4", "2026-02-01T00:00:00Z", 1)), show.lists)
+    }
+
+    @Test
+    fun `a title's places are part of whether it matches`() {
+        val a = BackupMovie(tmdbId = 603, lists = listOf(BackupMembership("L2", "2026-01-01T00:00:00Z", 2), BackupMembership("L1", "2026-01-01T00:00:00.000Z", 1)))
+        // The same places in another order, the instant spelled differently: the same state.
+        val b = BackupMovie(tmdbId = 603, lists = listOf(BackupMembership("L1", "2026-01-01T00:00:00Z", 1), BackupMembership("L2", "2026-01-01T00:00:00Z", 2)))
+        assertTrue(sameMovieState(a, b))
+        assertFalse(sameMovieState(a, b.copy(lists = b.lists.dropLast(1))))
+        assertFalse(sameMovieState(a, b.copy(lists = listOf(b.lists[0].copy(position = 3), b.lists[1]))))
+        assertFalse(sameMovieState(a, b.copy(lists = listOf(b.lists[0].copy(addedAt = "2026-01-01T00:00:01Z"), b.lists[1]))))
+        val show = BackupShow(tmdbId = 1399, lists = listOf(BackupMembership("L1", "2026-01-01T00:00:00Z", 1)))
+        assertTrue(sameShowState(show, show.copy(title = "Other")))
+        assertFalse(sameShowState(show, show.copy(lists = emptyList())))
+        // A place alone is state: a title that holds one is not "nothing held".
+        assertFalse(sameMovieState(null, BackupMovie(tmdbId = 603, lists = listOf(BackupMembership("L1", "2026-01-01T00:00:00Z", 1)))))
+    }
+
+    @Test
+    fun `lists match whatever their order, and an empty description is none`() {
+        val l1 = BackupList("L1", "A", null, "title", "asc", "2026-01-01T00:00:00Z")
+        val l2 = BackupList("L2", "B", "about", "custom", "desc", "2026-01-02T00:00:00Z")
+        assertTrue(sameLists(listOf(l2, l1.copy(description = "", createdAt = "2026-01-01T00:00:00.000Z")), listOf(l1, l2)))
+        assertTrue(sameLists(null, emptyList()))
+        assertFalse(sameLists(listOf(l1), listOf(l1, l2)))
+        assertFalse(sameLists(listOf(l1), listOf(l1.copy(name = "Z"))))
+        assertFalse(sameLists(listOf(l1), listOf(l1.copy(order = "desc"))))
+    }
+
+    @Test
+    fun `the writer's groups carry the places, or leave them alone for a server that knows no lists`() {
+        val m = BackupMovie(tmdbId = 603, lists = listOf(BackupMembership("L1", "2026-01-01T00:00:00Z", 2), BackupMembership("L1", "2026-01-02T00:00:00Z", 3), BackupMembership("L2", null, 1)))
+        val (group, skips) = snapshotMovieGroup(m, emptySet())
+        // The first place on a list stands; one with no date is refused and said.
+        assertEquals(listOf(PlannedMembership("L1", "2026-01-01T00:00:00Z", 2)), group.lists)
+        assertEquals(listOf(SKIP_INVALID_TIMESTAMP), skips.map { it.reason })
+        assertNull(snapshotMovieGroup(m, emptySet(), withLists = false).first.lists)
+        assertNull(snapshotShowGroup(BackupShow(tmdbId = 1), emptySet(), withLists = false).first.lists)
+        assertEquals(emptyList<PlannedMembership>(), snapshotShowGroup(BackupShow(tmdbId = 1), emptySet()).first.lists)
+    }
+
+    @Test
+    fun `the snapshot's lists become the writer's, a malformed one refused`() {
+        val (planned, skips) = snapshotLists(
+            listOf(
+                BackupList("L1", " Heists ", null, "custom", "asc", "2026-01-01T00:00:00Z"),
+                BackupList("L2", "Bad order", null, "sideways", "asc", "2026-01-01T00:00:00Z"),
+            ),
+        )
+        assertEquals(listOf(PlannedList("L1", "Heists", "", "custom", "asc", "2026-01-01T00:00:00Z")), planned)
+        assertEquals(listOf(SKIP_INVALID_LIST), skips.map { it.reason })
+    }
 }

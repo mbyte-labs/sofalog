@@ -11,6 +11,8 @@ import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import ro.mbyte.sofalog.domain.BackupEpisodeRatingRow
 import ro.mbyte.sofalog.domain.BackupEpisodeWatchRow
+import ro.mbyte.sofalog.domain.BackupCustomListRow
+import ro.mbyte.sofalog.domain.BackupListItemRow
 import ro.mbyte.sofalog.domain.BackupListRow
 import ro.mbyte.sofalog.domain.BackupMovieCopyRow
 import ro.mbyte.sofalog.domain.BackupMovieWatchRow
@@ -189,6 +191,34 @@ private const val LIST_JOINS =
     "LEFT JOIN movies m ON l.target_type = 'movie' AND m.id = l.target_id " +
         "LEFT JOIN shows sh ON l.target_type = 'show' AND sh.id = l.target_id " +
         "WHERE (m.id IS NOT NULL OR sh.id IS NOT NULL)"
+
+/** One item of a custom list (D-048): a [ListRow] with the list it is on and its place there. */
+data class CustomListItemRow(
+    @ColumnInfo(name = "list_id") val listId: Long,
+    @ColumnInfo(name = "target_type") val targetType: String,
+    @ColumnInfo(name = "local_id") val localId: Long,
+    @ColumnInfo(name = "tmdb_id") val tmdbId: Long,
+    val title: String,
+    val date: String?,
+    @ColumnInfo(name = "poster_path") val posterPath: String?,
+    @ColumnInfo(name = "backdrop_path") val backdropPath: String?,
+    @ColumnInfo(name = "vote_average") val voteAverage: Double?,
+    @ColumnInfo(name = "user_rating") val userRating: Int?,
+    val watched: Boolean,
+    @ColumnInfo(name = "added_at") val addedAt: String,
+    val position: Int,
+)
+
+/** The list pages' columns plus a custom list item's own two. */
+private const val CUSTOM_LIST_COLUMNS = LIST_COLUMNS + ", l.list_id AS list_id, l.position AS position "
+
+/** One item of a custom list by both of its keys: what a reorder renumbers. */
+data class CustomListItemKey(
+    @ColumnInfo(name = "target_type") val targetType: String,
+    @ColumnInfo(name = "target_id") val targetId: Long,
+    @ColumnInfo(name = "tmdb_id") val tmdbId: Long,
+    val position: Int,
+)
 
 /** One tracked movie as the catalog refresh sees it (`domain/CatalogRefresh.kt`). */
 data class RefreshMovieRow(
@@ -671,6 +701,80 @@ interface VideoDao {
     @Query("SELECT EXISTS(SELECT 1 FROM user_video_favorites WHERE target_type = :type AND target_id = :targetId)")
     fun observeFavorited(type: String, targetId: Long): Flow<Boolean>
 
+    // ---- custom lists (D-048): the lists themselves, then their items. An item is keyed by the
+    // list and the target pair; the id alone identifies nothing.
+    @Insert
+    suspend fun insertCustomList(row: CustomListEntity): Long
+
+    @Query("UPDATE user_video_lists SET name = :name, description = :description, order_by = :orderBy, order_dir = :orderDir WHERE id = :id")
+    suspend fun updateCustomList(id: Long, name: String, description: String, orderBy: String, orderDir: String)
+
+    /** A restore's or a snapshot's overwrite: the creation date is the document's too. */
+    @Query(
+        "UPDATE user_video_lists SET name = :name, description = :description, order_by = :orderBy, " +
+            "order_dir = :orderDir, created_at = :createdAt WHERE id = :id",
+    )
+    suspend fun overwriteCustomList(id: Long, name: String, description: String, orderBy: String, orderDir: String, createdAt: String)
+
+    @Query("DELETE FROM user_video_lists WHERE id = :id")
+    suspend fun deleteCustomList(id: Long)
+
+    @Query("SELECT * FROM user_video_lists WHERE uid = :uid")
+    suspend fun customListByUid(uid: String): CustomListEntity?
+
+    @Query("SELECT * FROM user_video_lists WHERE uid = :uid")
+    fun observeCustomListByUid(uid: String): Flow<CustomListEntity?>
+
+    @Query("SELECT * FROM user_video_lists ORDER BY created_at, uid")
+    suspend fun customLists(): List<CustomListEntity>
+
+    @Query("SELECT * FROM user_video_lists ORDER BY created_at, uid")
+    fun observeCustomLists(): Flow<List<CustomListEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCustomListItem(row: CustomListItemEntity): Long
+
+    @Query("DELETE FROM user_video_list_items WHERE list_id = :listId AND target_type = :type AND target_id = :targetId")
+    suspend fun deleteCustomListItem(listId: Long, type: String, targetId: Long): Int
+
+    @Query("DELETE FROM user_video_list_items WHERE list_id = :listId")
+    suspend fun deleteCustomListItems(listId: Long)
+
+    /** One title's places on every custom list: what an exact restore group clears before it writes the file's. */
+    @Query("DELETE FROM user_video_list_items WHERE target_type = :type AND target_id = :targetId")
+    suspend fun deleteTargetListItems(type: String, targetId: Long)
+
+    @Query("SELECT MAX(position) FROM user_video_list_items WHERE list_id = :listId")
+    suspend fun maxCustomListPosition(listId: Long): Int?
+
+    @Query("UPDATE user_video_list_items SET position = :position WHERE list_id = :listId AND target_type = :type AND target_id = :targetId")
+    suspend fun setCustomListPosition(listId: Long, type: String, targetId: Long, position: Int)
+
+    /** A list's items with their titles' TMDB ids; an item whose title is gone is left out. */
+    @Query(
+        "SELECT l.target_type AS target_type, l.target_id AS target_id, m.tmdb_id AS tmdb_id, l.position AS position " +
+            "FROM user_video_list_items l JOIN movies m ON m.id = l.target_id WHERE l.target_type = 'movie' AND l.list_id = :listId " +
+            "UNION ALL " +
+            "SELECT l.target_type AS target_type, l.target_id AS target_id, sh.tmdb_id AS tmdb_id, l.position AS position " +
+            "FROM user_video_list_items l JOIN shows sh ON sh.id = l.target_id WHERE l.target_type = 'show' AND l.list_id = :listId",
+    )
+    suspend fun customListItemKeys(listId: Long): List<CustomListItemKey>
+
+    /** The wire ids of the custom lists one title is on. */
+    @Query(
+        "SELECT cl.uid FROM user_video_list_items l JOIN user_video_lists cl ON cl.id = l.list_id " +
+            "WHERE l.target_type = :type AND l.target_id = :targetId",
+    )
+    fun observeTargetListUids(type: String, targetId: Long): Flow<List<String>>
+
+    /** One custom list's items, read whole and live. No ORDER BY: `orderCustomList` owns the order. */
+    @Query(CUSTOM_LIST_COLUMNS + "FROM user_video_list_items l " + LIST_JOINS + " AND l.list_id = :listId")
+    fun observeCustomListRows(listId: Long): Flow<List<CustomListItemRow>>
+
+    /** Every custom list's items at once: the Lists page's cards. */
+    @Query(CUSTOM_LIST_COLUMNS + "FROM user_video_list_items l " + LIST_JOINS)
+    fun observeAllCustomListRows(): Flow<List<CustomListItemRow>>
+
     // ---- the list pages: each list read whole, live.
     @Query(LIST_COLUMNS + "FROM user_video_watchlist l " + LIST_JOINS)
     fun observeWatchlistRows(): Flow<List<ListRow>>
@@ -872,6 +976,20 @@ interface VideoDao {
     )
     suspend fun backupSeasonCopies(): List<BackupSeasonCopyRow>
 
+    @Query("SELECT uid AS id, name, description, order_by AS orderBy, order_dir AS direction, created_at AS createdAt FROM user_video_lists")
+    suspend fun backupCustomLists(): List<BackupCustomListRow>
+
+    @Query(
+        "SELECT 'movie' AS type, m.tmdb_id AS tmdbId, m.title AS title, cl.uid AS list, l.added_at AS addedAt, l.position AS position " +
+            "FROM user_video_list_items l JOIN user_video_lists cl ON cl.id = l.list_id " +
+            "JOIN movies m ON m.id = l.target_id WHERE l.target_type = 'movie' " +
+            "UNION ALL " +
+            "SELECT 'show' AS type, sh.tmdb_id AS tmdbId, sh.title AS title, cl.uid AS list, l.added_at AS addedAt, l.position AS position " +
+            "FROM user_video_list_items l JOIN user_video_lists cl ON cl.id = l.list_id " +
+            "JOIN shows sh ON sh.id = l.target_id WHERE l.target_type = 'show'",
+    )
+    suspend fun backupListItems(): List<BackupListItemRow>
+
     // What an exact restore group clears before it writes the file's rows for one title.
 
     @Query("DELETE FROM user_video_copies WHERE target_type = :type AND target_id = :targetId")
@@ -911,6 +1029,12 @@ interface VideoDao {
     @Query("DELETE FROM user_video_copies")
     suspend fun deleteAllCopies()
 
+    @Query("DELETE FROM user_video_list_items")
+    suspend fun deleteAllCustomListItems()
+
+    @Query("DELETE FROM user_video_lists")
+    suspend fun deleteAllCustomLists()
+
     @Query("DELETE FROM episodes")
     suspend fun deleteAllEpisodes()
 
@@ -936,6 +1060,9 @@ interface VideoDao {
         deleteAllWatchlist()
         deleteAllFavorites()
         deleteAllCopies()
+        // The custom lists are part of the library (D-048): their items, then the lists.
+        deleteAllCustomListItems()
+        deleteAllCustomLists()
         deleteAllEpisodes()
         deleteAllSeasons()
         deleteAllShows()

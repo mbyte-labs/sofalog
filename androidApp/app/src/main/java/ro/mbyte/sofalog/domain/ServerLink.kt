@@ -17,7 +17,7 @@ import java.util.Base64
 // the code and the verifier only it holds for an API token. The token never travels in a link.
 
 /** The linked protocol's version this app speaks (`protocolVersion` in the configuration read). */
-const val SYNC_PROTOCOL_VERSION = 1
+const val SYNC_PROTOCOL_VERSION = 2
 
 /** Where the approval page sends the user back. The host matches the manifest's intent filter. */
 const val PAIR_REDIRECT = "sofalog://pair"

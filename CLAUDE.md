@@ -20,7 +20,7 @@ editing it:
 - **`video-features`** ([index](.claude/skills/video-features/SKILL.md)) — every shipped video
   feature: watches and bulk marks, Up Next, copies and Jellyfin, streaming, drop, restore, season
   progress, similar, refresh, upcoming, time zones, people, matching, the TMDB account, lists and
-  favorites, trending and discover, For you (D-046), stats, IMDb, the web's backup file (D-043), delete data (D-044),
+  favorites, custom lists (D-048), trending and discover, For you (D-046), stats, IMDb, the web's backup file (D-043), delete data (D-044),
   the Trakt export restore (D-045).
 - **`android-and-sync`** ([index](.claude/skills/android-and-sync/SKILL.md)) — the Android app and
   both halves of the linked-device protocol (D-040): tokens, pairing, snapshot, command batch,
@@ -98,6 +98,10 @@ Each is stated in full in the notes named after it.
 - **Every device command replays through the web's own write function.** A write the batch replays
   calls `o.Begin(ctx, tx)` first in its transaction and guards its asset sync with
   `o.DeferAssets`. *(server-snapshot-and-batch)*
+- **A custom list's order is stored on the list, and its page orders and pages in SQL** (D-048);
+  `rating` is the user's own, unrated last in both directions. A list travels by its `uid`, never
+  its local id; a place on one is a tracking action but never mirrored to TMDB. *(lists,
+  server-snapshot-and-batch)*
 - **Trending takes no filters, and Up Next stays a pure local page** — no provider rail there.
   *(trending-discover)*
 
@@ -189,7 +193,7 @@ and the other side. Everything else: the `android-and-sync` skill.
 - Every store query touching personal state filters on the authenticated user's id. No endpoint may
   return another user's state, ever.
 - **Polymorphic columns** (`user_watch_history`, `user_video_ratings`, `user_video_watchlist`,
-  `user_video_favorites`, `user_video_copies`, `user_tmdb_sync`, `asset_jobs`, `pending_deletions`) carry `target_type` + `target_id`. **The pair identifies the
+  `user_video_favorites`, `user_video_list_items`, `user_video_copies`, `user_tmdb_sync`, `asset_jobs`, `pending_deletions`) carry `target_type` + `target_id`. **The pair identifies the
   target; the id alone identifies nothing** — every join or predicate through one must carry its
   `target_type`, or a watch on movie 5 makes episode 5 look watched. They also **cannot have a foreign
   key**, so every delete path removes those rows explicitly in the same transaction.
@@ -278,9 +282,10 @@ and the other side. Everything else: the `android-and-sync` skill.
   queue. Never call a provider from a handler, and never in a bare loop.
 - Untracking the last reference **does not hard-delete**: queue a `pending_deletions` row, confirm in
   the UI, and let a deferred sweep remove the row plus one `os.RemoveAll` of the item directory
-  (D-008). A show is referenced ten ways — state, watchlist, favorite, any episode watch, a rating
-  on the show, a season or an episode, or an owned copy on the show, a season or an episode. A
-  rating, a watchlist row, a favorite or a copy alone counts.
+  (D-008). A show is referenced eleven ways — state, watchlist, favorite, a place on a custom
+  list (D-048), any episode watch, a rating on the show, a season or an episode, or an owned copy
+  on the show, a season or an episode. A rating, a watchlist row, a favorite, a place on a list
+  or a copy alone counts.
 - The TMDB attribution notice must be **visible in the UI**: "This product uses the TMDB API but is
   not endorsed or certified by TMDB". It lives on **Settings → Data Sources and nowhere else** — that
   page is the single home for every provider disclosure. Never repeat a provider disclaimer on an

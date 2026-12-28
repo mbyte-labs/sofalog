@@ -202,7 +202,7 @@ private fun Filters(
 }
 
 @Composable
-private fun ListCard(entry: ListEntry, subLine: String?, onClick: () -> Unit) {
+internal fun ListCard(entry: ListEntry, subLine: String?, onClick: () -> Unit) {
     Column(Modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.clip(PosterShape)) {
             Poster(entry.posterPath, entry.title, Modifier.fillMaxWidth())

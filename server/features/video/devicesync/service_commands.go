@@ -104,6 +104,14 @@ const (
 	cmdCopyRemove      = "copyRemove"
 	cmdDrop            = "drop"
 	cmdUndrop          = "undrop"
+	// Custom lists (D-048). The first three and the reorder name a list and no
+	// title; add and remove name both.
+	cmdListCreate  = "listCreate"
+	cmdListUpdate  = "listUpdate"
+	cmdListDelete  = "listDelete"
+	cmdListAdd     = "listAdd"
+	cmdListRemove  = "listRemove"
+	cmdListReorder = "listReorder"
 )
 
 // commandKind is what the batch needs to know about a type before running it.
@@ -117,6 +125,11 @@ type commandKind struct {
 	adds bool
 	// dated is true when the command writes a dated row and so must carry `at`.
 	dated bool
+	// list is true for a custom-list command (D-048), which must carry listId.
+	list bool
+	// untargeted is true for a command that names no title — a list's own
+	// create, update, delete and reorder. It is never located.
+	untargeted bool
 }
 
 var commandKinds = map[string]commandKind{
@@ -137,6 +150,13 @@ var commandKinds = map[string]commandKind{
 	cmdCopyRemove: {targets: []string{"movie", "season"}},
 	cmdDrop:       {targets: []string{"show"}, dated: true},
 	cmdUndrop:     {targets: []string{"show"}},
+
+	cmdListCreate:  {list: true, untargeted: true, dated: true},
+	cmdListUpdate:  {list: true, untargeted: true},
+	cmdListDelete:  {list: true, untargeted: true},
+	cmdListAdd:     {targets: []string{"movie", "show"}, adds: true, dated: true, list: true},
+	cmdListRemove:  {targets: []string{"movie", "show"}, list: true},
+	cmdListReorder: {list: true, untargeted: true},
 }
 
 // Command is one queued write. Nothing in it is a local id (D-013): a movie and
@@ -159,6 +179,22 @@ type Command struct {
 	At     string `json:"at"`
 	Rating *int   `json:"rating"` // rate
 	Kind   string `json:"kind"`   // copyAdd, copyRemove
+
+	// Custom lists (D-048). ListID is the id the device knows the list by —
+	// its own for a list made on the phone, the snapshot's otherwise.
+	ListID      string        `json:"listId"`
+	Name        string        `json:"name"`        // listCreate, listUpdate
+	Description string        `json:"description"` // listCreate, listUpdate
+	OrderBy     string        `json:"orderBy"`     // listCreate, listUpdate
+	Order       string        `json:"order"`       // listCreate, listUpdate
+	Position    *int          `json:"position"`    // listAdd: the place the device gave the item
+	Items       []CommandItem `json:"items"`       // listReorder: the list's items in their new order
+}
+
+// CommandItem names one title inside a listReorder.
+type CommandItem struct {
+	Target string `json:"target"` // movie | show
+	TMDBID int64  `json:"tmdbId"`
 }
 
 // CommandResult answers one command, by its id.
@@ -180,10 +216,14 @@ type CommandResults struct {
 }
 
 // titleKey is what a retry holds back: every later command on the same title
-// waits with it, so order is kept where it matters.
+// waits with it, so order is kept where it matters. A custom list is held the
+// same way, by its id (D-048): a listAdd must not run ahead of the listCreate
+// it was queued behind. A key is a title or a list, never both — a command
+// about a title on a list holds two.
 type titleKey struct {
 	show   bool
 	tmdbID int64
+	list   string
 }
 
 // title is the title of a command whose target has been validated.
@@ -198,17 +238,23 @@ func (c Command) title() titleKey {
 // holding one title too many only delays a command, while holding one too few
 // lets it run ahead of a command it was queued behind. None when there is no
 // id to go by.
+//
+// A command that names a custom list is held by the list as well.
 func (c Command) titles() []titleKey {
+	var keys []titleKey
+	if c.ListID != "" {
+		keys = append(keys, titleKey{list: c.ListID})
+	}
 	if c.TMDBID < 1 {
-		return nil
+		return keys
 	}
 	switch c.Target {
 	case "movie":
-		return []titleKey{{tmdbID: c.TMDBID}}
+		return append(keys, titleKey{tmdbID: c.TMDBID})
 	case "show", "season", "episode":
-		return []titleKey{{show: true, tmdbID: c.TMDBID}}
+		return append(keys, titleKey{show: true, tmdbID: c.TMDBID})
 	}
-	return []titleKey{{tmdbID: c.TMDBID}, {show: true, tmdbID: c.TMDBID}}
+	return append(keys, titleKey{tmdbID: c.TMDBID}, titleKey{show: true, tmdbID: c.TMDBID})
 }
 
 // heldBack reports whether any title the command may be about is held.
@@ -513,13 +559,40 @@ func (s *Service) runCommand(ctx context.Context, run *batchRun, c Command, kind
 		}
 	}
 
-	target, stop, err := s.locate(ctx, run, c, kind, at)
-	if err != nil {
-		return CommandResult{}, err
+	// A custom-list command's list is looked up before its title is: locating
+	// an untracked title fetches it and writes its catalog rows, and a listAdd
+	// refused only afterwards would leave a title nothing references.
+	var listID int64
+	if kind.list {
+		list, err := common.GetCustomListByUID(ctx, s.DB, run.userID, c.ListID)
+		switch {
+		case err == nil:
+			listID = list.ID
+		case !errors.Is(err, httpx.ErrNotFound):
+			return CommandResult{}, err
+		case c.Type == cmdListCreate:
+			// The one type whose list is not there yet.
+		case c.Type == cmdListDelete || c.Type == cmdListRemove:
+			// What the server does not hold has nothing to remove.
+			return CommandResult{Status: StatusAlreadyApplied}, nil
+		default:
+			return refused(ReasonNotFound, "the server does not hold this list"), nil
+		}
 	}
-	if stop != nil {
-		return *stop, nil
+
+	var target located
+	if !kind.untargeted {
+		var stop *CommandResult
+		var err error
+		target, stop, err = s.locate(ctx, run, c, kind, at)
+		if err != nil {
+			return CommandResult{}, err
+		}
+		if stop != nil {
+			return *stop, nil
+		}
 	}
+	target.listID = listID
 
 	changed, err := s.write(ctx, run, c, target, at)
 	if err != nil {
@@ -555,6 +628,15 @@ func (s *Service) runCommand(ctx context.Context, run *batchRun, c Command, kind
 // that address a target by TMDB's ids. What the write itself requires is
 // checkPayload's, for the types that can cost a TMDB call, and the writer's.
 func checkEnvelope(c Command, kind commandKind) string {
+	if kind.list && !common.ValidCustomListUID(c.ListID) {
+		return fmt.Sprintf("listId must be 1 to %d characters", common.CustomListUIDMax)
+	}
+	if kind.untargeted {
+		return checkListEnvelope(c, kind)
+	}
+	if c.Position != nil && *c.Position < 1 {
+		return "position must be a positive integer"
+	}
 	allowed := false
 	for _, t := range kind.targets {
 		if t == c.Target {
@@ -576,6 +658,38 @@ func checkEnvelope(c Command, kind commandKind) string {
 		return "episodeTmdbId must be a positive integer"
 	case kind.dated && c.At == "":
 		return "at is required"
+	}
+	return ""
+}
+
+// checkListEnvelope is checkEnvelope for a command that names a custom list
+// and no title (D-048). What a list may be called and ordered by is the
+// writer's own rule (common.NormaliseCustomList), so the two cannot disagree.
+func checkListEnvelope(c Command, kind commandKind) string {
+	if kind.dated && c.At == "" {
+		return "at is required"
+	}
+	switch c.Type {
+	case cmdListCreate, cmdListUpdate:
+		_, err := common.NormaliseCustomList(common.CustomListParams{
+			Name: c.Name, Description: c.Description, OrderBy: c.OrderBy, Order: c.Order,
+		})
+		if err != nil {
+			return err.Error()
+		}
+	case cmdListReorder:
+		seen := make(map[CommandItem]bool, len(c.Items))
+		for _, it := range c.Items {
+			switch {
+			case it.Target != "movie" && it.Target != "show":
+				return "a reordered item must be a movie or a show"
+			case it.TMDBID < 1:
+				return "a reordered item needs a positive tmdbId"
+			case seen[it]:
+				return "a reorder names each item once"
+			}
+			seen[it] = true
+		}
 	}
 	return ""
 }
@@ -613,6 +727,9 @@ type located struct {
 	// adds; a removal reconciles nothing.
 	movie *common.MovieRow
 	show  *common.ShowRow
+	// The local id of the custom list a list command names (D-048); zero for
+	// every other command, and for a listCreate.
+	listID int64
 }
 
 // locate turns TMDB's ids into local ones, and is where every TMDB decision of
@@ -917,6 +1034,7 @@ func (s *Service) write(ctx context.Context, run *batchRun, c Command, t located
 	userID := run.userID
 	track := common.TrackParams{TargetType: t.targetType, TargetID: &t.targetID}
 	localID := strconv.FormatInt(t.targetID, 10)
+	listID := strconv.FormatInt(t.listID, 10)
 	w := s.writers
 
 	switch c.Type {
@@ -967,7 +1085,70 @@ func (s *Service) write(ctx context.Context, run *batchRun, c Command, t located
 	case cmdUndrop:
 		res, err := w.Watches.UndropShow(ctx, userID, localID, record)
 		return res.Changed, err
+
+	case cmdListCreate:
+		_, created, err := w.Lists.CustomListCreate(ctx, userID, common.CustomListParams{
+			UID: c.ListID, Name: c.Name, Description: c.Description, OrderBy: c.OrderBy, Order: c.Order,
+		}, record, stamp)
+		return created, err
+
+	case cmdListUpdate:
+		_, err := w.Lists.CustomListUpdate(ctx, userID, listID, common.CustomListParams{
+			Name: c.Name, Description: c.Description, OrderBy: c.OrderBy, Order: c.Order,
+		}, record)
+		return err == nil, err
+
+	case cmdListDelete:
+		err := w.Lists.CustomListDelete(ctx, userID, listID, record)
+		return err == nil, err
+
+	case cmdListAdd:
+		res, err := w.Lists.CustomListAdd(ctx, userID, listID,
+			common.CustomListItemParams{TrackParams: track, Position: c.Position}, record, stamp, later)
+		return res.Created, err
+
+	case cmdListRemove:
+		err := w.Lists.CustomListRemove(ctx, userID, listID, t.targetType, localID, record)
+		return err == nil, err
+
+	case cmdListReorder:
+		items, err := s.reorderItems(ctx, c.Items)
+		if err != nil {
+			return false, err
+		}
+		err = w.Lists.CustomListReorder(ctx, userID, listID, items, record)
+		return err == nil, err
 	}
 	// commandKinds and this switch list the same types.
 	return false, fmt.Errorf("devicesync: no writer for command type %q", c.Type)
+}
+
+// reorderItems turns a listReorder's titles into local targets, in order. A
+// title the server does not hold is left out: it is on no list here, and a
+// reorder never fetches. The items that follow it then number one lower than
+// on the phone, which changes no order — the next snapshot states the server's
+// numbers.
+func (s *Service) reorderItems(ctx context.Context, items []CommandItem) ([]common.CustomListItemRef, error) {
+	out := make([]common.CustomListItemRef, 0, len(items))
+	for _, it := range items {
+		var id int64
+		var err error
+		if it.Target == "movie" {
+			var row common.MovieRow
+			row, err = common.GetMovieByTMDBID(ctx, s.DB, it.TMDBID)
+			id = row.ID
+		} else {
+			var row common.ShowRow
+			row, err = common.GetShowByTMDBID(ctx, s.DB, it.TMDBID)
+			id = row.ID
+		}
+		if errors.Is(err, httpx.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, common.CustomListItemRef{TargetType: it.Target, TargetID: id})
+	}
+	return out, nil
 }

@@ -30,6 +30,11 @@ const val SKIP_SEASON_NOT_FOUND = "season_not_found"
 const val SKIP_NOT_LISTED_YET = "not_listed_yet"
 const val SKIP_COPY_KIND_MANAGED = "copy_kind_managed"
 
+// A custom list of the app's own backup (D-048): the list entry itself, or a title's place on one.
+const val SKIP_INVALID_LIST = "invalid_list"
+const val SKIP_UNKNOWN_LIST = "unknown_list"
+const val SKIP_INVALID_POSITION = "invalid_position"
+
 const val RESTORE_HISTORY = "history"
 const val RESTORE_RATING = "rating"
 const val RESTORE_WATCHLIST = "watchlist"
@@ -40,6 +45,9 @@ const val RESTORE_FAVORITE = "favorite"
 const val RESTORE_COPY = "copy"
 const val RESTORE_DROPPED = "dropped"
 const val RESTORE_TITLE = "title"
+
+/** A custom list (D-048): the skip's kind, and — for a refused list entry — its type too. */
+const val RESTORE_LIST = "list"
 
 internal val WATCH_TYPES = setOf("watch", "checkin", "scrobble")
 
@@ -68,6 +76,19 @@ data class PlannedCopy(val kind: String, val at: String)
 
 data class PlannedSeasonCopy(val season: Int, val kind: String, val at: String)
 
+/** A custom list a file or a snapshot states (D-048): created, or overwritten, by [id]. */
+data class PlannedList(
+    val id: String,
+    val name: String,
+    val description: String,
+    val orderBy: String,
+    val order: String,
+    val createdAt: String,
+)
+
+/** A title's place on the custom list [listId]. */
+data class PlannedMembership(val listId: String, val at: String, val position: Int)
+
 /**
  * [exact] is the app's own backup, and a Trakt export: the group states the title's WHOLE state,
  * so the write replaces everything the device holds for it — what the group lacks is removed.
@@ -76,6 +97,10 @@ data class PlannedSeasonCopy(val season: Int, val kind: String, val at: String)
  * [keepCopies] is the one thing an exact group may not state: a Trakt export carries no owned
  * copies, so the title's are left as they are instead of being removed. [title] is the file's own
  * name for the title, which names a skip when the catalog cannot — a title TMDB does not know.
+ *
+ * [lists] is the title's places on the custom lists (D-048). Null — a Ticket Box file, a Trakt
+ * export, the snapshot of a server that predates them — leaves the title's as they are; a list,
+ * empty included, replaces them in an exact group.
  */
 data class MovieGroup(
     val tmdbId: Long,
@@ -87,6 +112,7 @@ data class MovieGroup(
     val exact: Boolean = false,
     val keepCopies: Boolean = false,
     val title: String? = null,
+    val lists: List<PlannedMembership>? = null,
 ) {
     /** How many entries of the file the group carries. */
     val entries: Int get() = skips("").size
@@ -98,6 +124,7 @@ data class MovieGroup(
         if (watchlistAt != null) add(RestoreSkip(RESTORE_WATCHLIST, "movie", tmdbId, null, null, null, reason, title))
         if (favoriteAt != null) add(RestoreSkip(RESTORE_FAVORITE, "movie", tmdbId, null, null, null, reason, title))
         repeat(copies.size) { add(RestoreSkip(RESTORE_COPY, "movie", tmdbId, null, null, null, reason, title)) }
+        repeat(lists.orEmpty().size) { add(RestoreSkip(RESTORE_LIST, "movie", tmdbId, null, null, null, reason, title)) }
     }
 }
 
@@ -112,9 +139,10 @@ data class ShowGroup(
     /** When the show was dropped; read only in an [exact] group. */
     val droppedAt: String? = null,
     val exact: Boolean = false,
-    /** See [MovieGroup.keepCopies] and [MovieGroup.title]. */
+    /** See [MovieGroup.keepCopies], [MovieGroup.title] and [MovieGroup.lists]. */
     val keepCopies: Boolean = false,
     val title: String? = null,
+    val lists: List<PlannedMembership>? = null,
 ) {
     val entries: Int get() = skips("").size
 
@@ -126,10 +154,12 @@ data class ShowGroup(
         if (favoriteAt != null) add(RestoreSkip(RESTORE_FAVORITE, "show", tmdbId, null, null, null, reason, title))
         seasonCopies.forEach { add(RestoreSkip(RESTORE_COPY, "season", null, tmdbId, it.season, null, reason, title)) }
         if (droppedAt != null) add(RestoreSkip(RESTORE_DROPPED, "show", tmdbId, null, null, null, reason, title))
+        repeat(lists.orEmpty().size) { add(RestoreSkip(RESTORE_LIST, "show", tmdbId, null, null, null, reason, title)) }
     }
 }
 
-data class RestorePlan(val movies: List<MovieGroup>, val shows: List<ShowGroup>) {
+/** [lists] are the custom lists the file names (D-048), written before the first title group. */
+data class RestorePlan(val movies: List<MovieGroup>, val shows: List<ShowGroup>, val lists: List<PlannedList> = emptyList()) {
     val groups: Int get() = movies.size + shows.size
 }
 

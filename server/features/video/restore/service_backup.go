@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -91,7 +92,130 @@ func (s *Service) BackupImportStatus(userID int64) (RestoreJob, error) {
 // RunTicketBoxRestore's contract, and its loop. Synchronous so a test can
 // drive it without the runner.
 func (s *Service) RunBackupImport(ctx context.Context, userID int64, plan restorePlan, job *restoreJob) {
+	// The custom lists go in first (D-048), so each title's membership finds
+	// its list. A failure here ends the job as a group's would.
+	if err := s.importLists(ctx, userID, plan.lists, job); err != nil {
+		code, message := restoreErrInternal, restoreInternalErrMessage
+		if ctx.Err() != nil {
+			code, message = restoreErrCancelled, restoreCancelledErrMessage
+		} else {
+			slog.Error("restore: writing custom lists", "user_id", userID, "err", err)
+		}
+		job.finish(restoreStateFailed, s.Now().UTC(), &RestoreError{Code: code, Message: message})
+		return
+	}
 	s.runPlan(ctx, userID, plan, job, s.exactWriters(userID, job))
+}
+
+// importLists makes each of the file's custom lists the server's, in one
+// transaction: a list the user already holds under that id takes the file's
+// name, description, order and creation date; one they do not is created. A
+// list the file does not name is left alone, as a title it does not name is.
+func (s *Service) importLists(ctx context.Context, userID int64, lists []plannedList, job *restoreJob) error {
+	if len(lists) == 0 {
+		return nil
+	}
+	now := s.Now().UTC().Format(time.RFC3339)
+	written := 0
+	err := s.DB.InTx(ctx, func(tx db.Tx) error {
+		written = 0
+		ids, err := customListIDs(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		for _, l := range lists {
+			id, held := ids[l.uid]
+			if !held {
+				if _, _, err := common.InsertCustomList(ctx, tx, common.CustomListRow{
+					UserID: userID, UID: l.uid, Name: l.name, Description: l.description,
+					OrderBy: l.orderBy, OrderDir: l.order, CreatedAt: l.createdAt, UpdatedAt: now,
+				}); err != nil {
+					return err
+				}
+				written++
+				continue
+			}
+			have, err := common.GetCustomListTx(ctx, tx, userID, id)
+			if err != nil {
+				return err
+			}
+			if have.Name == l.name && have.Description == l.description && have.OrderBy == l.orderBy &&
+				have.OrderDir == l.order && have.CreatedAt == l.createdAt {
+				continue
+			}
+			if _, err := common.UpdateCustomList(ctx, tx, userID, id, l.name, l.description, l.orderBy, l.order, now); err != nil {
+				return err
+			}
+			if err := setCustomListCreatedAt(ctx, tx, userID, id, l.createdAt); err != nil {
+				return err
+			}
+			written++
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	job.update(func(r *RestoreJob) { r.Report.ListsUpserted += written })
+	return nil
+}
+
+// applyCustomLists brings one title's places on custom lists to the file's
+// (D-048): a place the file lacks is removed, one it corrects is rewritten,
+// and a new one is counted. A membership whose list is not there — deleted
+// under the job — is passed over. Custom lists are never mirrored anywhere.
+func applyCustomLists(ctx context.Context, tx db.Tx, userID int64, targetType string, targetID int64, want []plannedListItem, c *importCounts) error {
+	have, err := titleListItems(ctx, tx, userID, targetType, targetID)
+	if err != nil {
+		return err
+	}
+	if len(have) == 0 && len(want) == 0 {
+		return nil
+	}
+	held := make(map[string]heldListItem, len(have))
+	for _, h := range have {
+		held[h.uid] = h
+	}
+	wanted := make(map[string]bool, len(want))
+	for _, w := range want {
+		wanted[w.uid] = true
+	}
+	for _, h := range have {
+		if !wanted[h.uid] {
+			if _, err := common.DeleteCustomListItem(ctx, tx, userID, h.listID, targetType, targetID); err != nil {
+				return err
+			}
+		}
+	}
+	var ids map[string]int64
+	for _, w := range want {
+		h, on := held[w.uid]
+		if on && h.at == w.at && h.position == w.position {
+			continue
+		}
+		listID := h.listID
+		if on {
+			if _, err := common.DeleteCustomListItem(ctx, tx, userID, listID, targetType, targetID); err != nil {
+				return err
+			}
+		} else {
+			if ids == nil {
+				if ids, err = customListIDs(ctx, tx, userID); err != nil {
+					return err
+				}
+			}
+			var known bool
+			if listID, known = ids[w.uid]; !known {
+				continue
+			}
+			c.listItems++
+		}
+		position := w.position
+		if _, err := common.InsertCustomListItem(ctx, tx, userID, listID, targetType, targetID, w.at, &position); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // exactWriters are the writers of a file whose groups state a title's whole
@@ -114,6 +238,7 @@ type importCounts struct {
 	ratings                         int
 	watchlist, favorites            int
 	copies, dropped                 int
+	listItems                       int
 	// queued says a row went into the TMDB outbox, which is the worker's cue.
 	queued bool
 }
@@ -127,6 +252,7 @@ func (c importCounts) report(job *restoreJob) {
 		r.Report.FavoritesInserted += c.favorites
 		r.Report.CopiesInserted += c.copies
 		r.Report.ShowsDropped += c.dropped
+		r.Report.ListItemsInserted += c.listItems
 	})
 }
 
@@ -357,6 +483,11 @@ func (s *Service) importMovieGroup(ctx context.Context, userID int64, movie comm
 		}
 		if err := applyLists(ctx, tx, userID, "movie", movie.ID, g.watchlistAt, g.favoriteAt, now, &c); err != nil {
 			return err
+		}
+		if g.listsStated {
+			if err := applyCustomLists(ctx, tx, userID, "movie", movie.ID, g.lists, &c); err != nil {
+				return err
+			}
 		}
 		if !g.keepCopies {
 			held, err := movieCopyRows(ctx, tx, userID, movie.ID)
@@ -629,6 +760,11 @@ func (s *Service) importShowGroup(ctx context.Context, userID int64, show common
 
 		if err := applyLists(ctx, tx, userID, "show", show.ID, g.watchlistAt, g.favoriteAt, now, &c); err != nil {
 			return err
+		}
+		if g.listsStated {
+			if err := applyCustomLists(ctx, tx, userID, "show", show.ID, g.lists, &c); err != nil {
+				return err
+			}
 		}
 		if !g.keepCopies {
 			held, err := showSeasonCopyRows(ctx, tx, userID, show.ID)

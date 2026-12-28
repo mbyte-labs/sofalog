@@ -31,7 +31,7 @@
       "name": "the web's download (D-043) is a backup: no appVersion, every list named",
       "file": {
         "format": "sofalog-backup",
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "exportedAt": "2026-08-19T11:00:00Z",
         "movies": [
           {
@@ -85,7 +85,8 @@
               }
             ]
           }
-        ]
+        ],
+        "lists": []
       }
     },
     {
@@ -102,6 +103,65 @@
             "watchlistAt": null
           }
         ]
+      }
+    },
+    {
+      "name": "version 2 names the custom lists (D-048), at the top and inside a title",
+      "file": {
+        "format": "sofalog-backup",
+        "schemaVersion": 2,
+        "lists": [
+          {
+            "id": "5d0c7a52-0001",
+            "name": "Heist films",
+            "description": "In watch order",
+            "orderBy": "custom",
+            "order": "asc",
+            "createdAt": "2026-01-01T10:00:00Z"
+          },
+          {
+            "id": "5d0c7a52-0002",
+            "name": "Empty",
+            "orderBy": "title",
+            "order": "desc",
+            "createdAt": "2026-01-02T10:00:00Z"
+          }
+        ],
+        "movies": [
+          {
+            "tmdbId": 603,
+            "title": "The Matrix",
+            "lists": [
+              {
+                "id": "5d0c7a52-0001",
+                "addedAt": "2026-01-03T10:00:00Z",
+                "position": 1
+              }
+            ]
+          }
+        ],
+        "shows": [
+          {
+            "tmdbId": 1396,
+            "title": "Breaking Bad",
+            "lists": [
+              {
+                "id": "5d0c7a52-0001",
+                "addedAt": "2026-01-03T10:00:00Z",
+                "position": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a version 2 file with no lists at all",
+      "file": {
+        "format": "sofalog-backup",
+        "schemaVersion": 2,
+        "movies": [],
+        "shows": []
       }
     },
     {
@@ -153,7 +213,7 @@
       "name": "a newer version",
       "file": {
         "format": "sofalog-backup",
-        "schemaVersion": 2
+        "schemaVersion": 3
       },
       "refused": "version"
     },
@@ -192,7 +252,7 @@
       "name": "the version is judged before the fields",
       "file": {
         "format": "sofalog-backup",
-        "schemaVersion": 2,
+        "schemaVersion": 3,
         "books": []
       },
       "refused": "version"
@@ -240,6 +300,25 @@
         "format": "sofalog-backup",
         "schemaVersion": 1,
         "movies": {}
+      },
+      "refused": "shape"
+    },
+    {
+      "name": "an unknown field inside a custom list",
+      "file": {
+        "format": "sofalog-backup",
+        "schemaVersion": 2,
+        "lists": [
+          {
+            "id": "5d0c7a52-0001",
+            "name": "Heist films",
+            "description": "In watch order",
+            "orderBy": "custom",
+            "order": "asc",
+            "createdAt": "2026-01-01T10:00:00Z",
+            "color": "red"
+          }
+        ]
       },
       "refused": "shape"
     }
@@ -1005,6 +1084,374 @@
         }
       ],
       "shows": []
+    },
+    {
+      "name": "custom lists come out by creation date then id; a title only on a list is a group, one entry per list",
+      "backup": {
+        "format": "sofalog-backup",
+        "schemaVersion": 2,
+        "lists": [
+          {
+            "id": "b",
+            "name": "Later",
+            "orderBy": "title",
+            "order": "asc",
+            "createdAt": "2026-01-02T10:00:00Z"
+          },
+          {
+            "id": "z",
+            "name": "Same day",
+            "orderBy": "rating",
+            "order": "desc",
+            "createdAt": "2026-01-01T10:00:00Z"
+          },
+          {
+            "id": "a",
+            "name": "First",
+            "description": "Kept",
+            "orderBy": "custom",
+            "order": "asc",
+            "createdAt": "2026-01-01T10:00:00Z"
+          }
+        ],
+        "movies": [
+          {
+            "tmdbId": 603,
+            "title": "The Matrix",
+            "lists": [
+              {
+                "id": "a",
+                "addedAt": "2026-01-03T10:00:00Z",
+                "position": 2
+              },
+              {
+                "id": "b",
+                "addedAt": "2026-01-03T10:00:00Z",
+                "position": 1
+              }
+            ]
+          }
+        ],
+        "shows": [
+          {
+            "tmdbId": 1396,
+            "title": "Breaking Bad",
+            "watchlistAt": "2026-01-03T10:00:00Z",
+            "lists": [
+              {
+                "id": "a",
+                "addedAt": "2026-01-03T10:00:00Z",
+                "position": 1
+              }
+            ]
+          }
+        ]
+      },
+      "skips": [],
+      "lists": [
+        "a",
+        "z",
+        "b"
+      ],
+      "movies": [
+        {
+          "tmdbId": 603,
+          "entries": 2
+        }
+      ],
+      "shows": [
+        {
+          "tmdbId": 1396,
+          "entries": 2
+        }
+      ]
+    },
+    {
+      "name": "a custom list is judged whole, and one named twice is its last valid entry",
+      "backup": {
+        "format": "sofalog-backup",
+        "schemaVersion": 2,
+        "lists": [
+          {
+            "name": "No id",
+            "orderBy": "title",
+            "order": "asc",
+            "createdAt": "2026-01-03T10:00:00Z"
+          },
+          {
+            "id": "",
+            "name": "Empty id",
+            "orderBy": "title",
+            "order": "asc",
+            "createdAt": "2026-01-03T10:00:00Z"
+          },
+          {
+            "id": "n",
+            "name": "   ",
+            "orderBy": "title",
+            "order": "asc",
+            "createdAt": "2026-01-03T10:00:00Z"
+          },
+          {
+            "id": "o",
+            "name": "Bad order",
+            "orderBy": "release_date",
+            "order": "asc",
+            "createdAt": "2026-01-03T10:00:00Z"
+          },
+          {
+            "id": "d",
+            "name": "Bad direction",
+            "orderBy": "title",
+            "order": "up",
+            "createdAt": "2026-01-03T10:00:00Z"
+          },
+          {
+            "id": "t",
+            "name": "Bad date",
+            "orderBy": "title",
+            "order": "asc",
+            "createdAt": "yesterday"
+          },
+          {
+            "id": "f",
+            "name": "Future",
+            "orderBy": "title",
+            "order": "asc",
+            "createdAt": "2030-01-01T10:00:00Z"
+          },
+          {
+            "id": "k",
+            "name": "Kept",
+            "orderBy": "title",
+            "order": "asc",
+            "createdAt": "2026-01-03T10:00:00Z"
+          },
+          {
+            "id": "k",
+            "name": "Kept, renamed",
+            "orderBy": "added",
+            "order": "desc",
+            "createdAt": "2026-01-03T10:00:00Z"
+          },
+          {
+            "id": "k",
+            "name": "",
+            "orderBy": "added",
+            "order": "desc",
+            "createdAt": "2026-01-03T10:00:00Z"
+          }
+        ],
+        "movies": [],
+        "shows": []
+      },
+      "skips": [
+        {
+          "kind": "list",
+          "type": "list",
+          "reason": "invalid_list"
+        },
+        {
+          "kind": "list",
+          "type": "list",
+          "reason": "invalid_list"
+        },
+        {
+          "kind": "list",
+          "type": "list",
+          "reason": "invalid_list"
+        },
+        {
+          "kind": "list",
+          "type": "list",
+          "reason": "invalid_list"
+        },
+        {
+          "kind": "list",
+          "type": "list",
+          "reason": "invalid_list"
+        },
+        {
+          "kind": "list",
+          "type": "list",
+          "reason": "invalid_timestamp"
+        },
+        {
+          "kind": "list",
+          "type": "list",
+          "reason": "future_timestamp"
+        },
+        {
+          "kind": "list",
+          "type": "list",
+          "reason": "invalid_list"
+        }
+      ],
+      "lists": [
+        "k"
+      ],
+      "movies": [],
+      "shows": []
+    },
+    {
+      "name": "a title's place on a custom list: the list must be one the file kept, then the position, then the date; a repeat is dropped",
+      "backup": {
+        "format": "sofalog-backup",
+        "schemaVersion": 2,
+        "lists": [
+          {
+            "id": "k",
+            "name": "Kept",
+            "orderBy": "custom",
+            "order": "asc",
+            "createdAt": "2026-01-03T10:00:00Z"
+          },
+          {
+            "id": "bad",
+            "name": "",
+            "orderBy": "custom",
+            "order": "asc",
+            "createdAt": "2026-01-03T10:00:00Z"
+          }
+        ],
+        "movies": [
+          {
+            "tmdbId": 603,
+            "title": "The Matrix",
+            "lists": [
+              {
+                "id": "gone",
+                "addedAt": "2026-01-03T10:00:00Z",
+                "position": 1
+              },
+              {
+                "id": "bad",
+                "addedAt": "2026-01-03T10:00:00Z",
+                "position": 1
+              },
+              {
+                "addedAt": "2026-01-03T10:00:00Z",
+                "position": 1
+              },
+              {
+                "id": "k",
+                "addedAt": "2026-01-03T10:00:00Z"
+              },
+              {
+                "id": "k",
+                "addedAt": "2026-01-03T10:00:00Z",
+                "position": 0
+              },
+              {
+                "id": "k",
+                "addedAt": "yesterday",
+                "position": 1
+              },
+              {
+                "id": "k",
+                "addedAt": "2026-01-03T10:00:00Z",
+                "position": 4
+              },
+              {
+                "id": "k",
+                "addedAt": "2026-01-03T10:00:00Z",
+                "position": 9
+              }
+            ]
+          },
+          {
+            "tmdbId": 604,
+            "title": "Reloaded",
+            "lists": [
+              {
+                "id": "gone",
+                "addedAt": "2026-01-03T10:00:00Z",
+                "position": 1
+              }
+            ]
+          }
+        ],
+        "shows": [
+          {
+            "tmdbId": 1396,
+            "title": "Breaking Bad",
+            "lists": [
+              {
+                "id": "k",
+                "addedAt": "2030-01-01T10:00:00Z",
+                "position": 1
+              },
+              {
+                "id": "k",
+                "addedAt": "2026-01-03T10:00:00Z",
+                "position": 2
+              }
+            ]
+          }
+        ]
+      },
+      "skips": [
+        {
+          "kind": "list",
+          "type": "list",
+          "reason": "invalid_list"
+        },
+        {
+          "kind": "list",
+          "type": "movie",
+          "reason": "unknown_list"
+        },
+        {
+          "kind": "list",
+          "type": "movie",
+          "reason": "unknown_list"
+        },
+        {
+          "kind": "list",
+          "type": "movie",
+          "reason": "unknown_list"
+        },
+        {
+          "kind": "list",
+          "type": "movie",
+          "reason": "invalid_position"
+        },
+        {
+          "kind": "list",
+          "type": "movie",
+          "reason": "invalid_position"
+        },
+        {
+          "kind": "list",
+          "type": "movie",
+          "reason": "invalid_timestamp"
+        },
+        {
+          "kind": "list",
+          "type": "movie",
+          "reason": "unknown_list"
+        },
+        {
+          "kind": "list",
+          "type": "show",
+          "reason": "future_timestamp"
+        }
+      ],
+      "lists": [
+        "k"
+      ],
+      "movies": [
+        {
+          "tmdbId": 603,
+          "entries": 1
+        }
+      ],
+      "shows": [
+        {
+          "tmdbId": 1396,
+          "entries": 1
+        }
+      ]
     }
   ]
 }

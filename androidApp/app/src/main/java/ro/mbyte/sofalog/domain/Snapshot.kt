@@ -17,6 +17,11 @@ import java.time.OffsetDateTime
 data class SyncSnapshot(
     /** Opaque: sent back as `?revision=` once the whole snapshot has been applied, never read. */
     val revision: String,
+    /**
+     * The custom lists (D-048). A server that knows them always names the key; null is a server
+     * that predates them, and then the device's custom lists are left exactly as they are.
+     */
+    val lists: List<BackupList>? = null,
     val movies: List<BackupMovie> = emptyList(),
     val shows: List<BackupShow> = emptyList(),
 )
@@ -27,7 +32,7 @@ private val syncSnapshotJson = Json { ignoreUnknownKeys = true }
 fun parseSyncSnapshot(body: String): SyncSnapshot = syncSnapshotJson.decodeFromString(SyncSnapshot.serializer(), body)
 
 /** The library as the snapshot addresses it: every title with some user state, by TMDB id. */
-fun SofalogBackup.isEmptyLibrary(): Boolean = movies.isEmpty() && shows.isEmpty()
+fun SofalogBackup.isEmptyLibrary(): Boolean = movies.isEmpty() && shows.isEmpty() && lists.isNullOrEmpty()
 
 // ------------------------------------------------------------------ folding queued commands
 
@@ -39,6 +44,10 @@ fun SofalogBackup.isEmptyLibrary(): Boolean = movies.isEmpty() && shows.isEmpty(
 fun foldMovie(tmdbId: Long, base: BackupMovie?, commands: List<SyncCommand>): BackupMovie {
     var m = base ?: BackupMovie(tmdbId = tmdbId)
     for (c in commands) {
+        if (c.listWide) {
+            m = m.copy(lists = foldMemberships(m.lists, c, "movie", tmdbId))
+            continue
+        }
         if (c.target != "movie" || c.tmdbId != tmdbId) continue
         m = when (c.type) {
             CMD_WATCH -> c.at?.let { m.copy(watches = m.watches + it) } ?: m
@@ -51,6 +60,7 @@ fun foldMovie(tmdbId: Long, base: BackupMovie?, commands: List<SyncCommand>): Ba
             CMD_FAVORITE_REMOVE -> m.copy(favoriteAt = null)
             CMD_COPY_ADD -> if (c.kind == null || m.copies.any { it.kind == c.kind }) m else m.copy(copies = m.copies + BackupCopy(c.kind, c.at))
             CMD_COPY_REMOVE -> m.copy(copies = m.copies.filter { it.kind != c.kind })
+            CMD_LIST_ADD, CMD_LIST_REMOVE -> m.copy(lists = foldMemberships(m.lists, c, "movie", tmdbId))
             else -> m
         }
     }
@@ -61,6 +71,10 @@ fun foldMovie(tmdbId: Long, base: BackupMovie?, commands: List<SyncCommand>): Ba
 fun foldShow(tmdbId: Long, base: BackupShow?, commands: List<SyncCommand>): BackupShow {
     var s = base ?: BackupShow(tmdbId = tmdbId)
     for (c in commands) {
+        if (c.listWide) {
+            s = s.copy(lists = foldMemberships(s.lists, c, "show", tmdbId))
+            continue
+        }
         if (c.target == "movie" || c.tmdbId != tmdbId) continue
         s = when (c.target) {
             "show" -> when (c.type) {
@@ -72,6 +86,7 @@ fun foldShow(tmdbId: Long, base: BackupShow?, commands: List<SyncCommand>): Back
                 CMD_FAVORITE_REMOVE -> s.copy(favoriteAt = null)
                 CMD_DROP -> s.copy(droppedAt = s.droppedAt ?: c.at)
                 CMD_UNDROP -> s.copy(droppedAt = null)
+                CMD_LIST_ADD, CMD_LIST_REMOVE -> s.copy(lists = foldMemberships(s.lists, c, "show", tmdbId))
                 else -> s
             }
             "season" -> {
@@ -89,6 +104,57 @@ fun foldShow(tmdbId: Long, base: BackupShow?, commands: List<SyncCommand>): Back
         }
     }
     return s
+}
+
+/**
+ * One title's places on the custom lists with one list command applied (D-048), as the server
+ * applies it: an add of a title already on the list changes nothing, a removal and the list's
+ * deletion take the place away, and a reorder renumbers it — its index among the items named when
+ * it is one of them, else the number of items named plus its old position. [target] and [tmdbId]
+ * are the title being folded; the caller has matched a `listAdd` / `listRemove` to it.
+ */
+private fun foldMemberships(lists: List<BackupMembership>, c: SyncCommand, target: String, tmdbId: Long): List<BackupMembership> {
+    val list = c.listId ?: return lists
+    return when (c.type) {
+        CMD_LIST_ADD -> if (lists.any { it.id == list }) lists else lists + BackupMembership(list, c.at, c.position ?: 1)
+        CMD_LIST_REMOVE, CMD_LIST_DELETE -> lists.filter { it.id != list }
+        CMD_LIST_REORDER -> {
+            val items = c.items.orEmpty()
+            val index = items.indexOfFirst { it.target == target && it.tmdbId == tmdbId }
+            lists.map { m ->
+                when {
+                    m.id != list -> m
+                    index >= 0 -> m.copy(position = index + 1)
+                    else -> m.copy(position = items.size + (m.position ?: 0))
+                }
+            }
+        }
+        else -> lists
+    }
+}
+
+/**
+ * The custom lists with [commands] applied in order (D-048), as the server would apply them: a
+ * create of an id that exists changes nothing, an update of one that does not is refused there
+ * and changes nothing here, a delete removes. [base] null — a server that predates custom lists —
+ * stays null: nothing is known, so nothing is folded.
+ */
+fun foldLists(base: List<BackupList>?, commands: List<SyncCommand>): List<BackupList>? {
+    var lists = base ?: return null
+    for (c in commands) {
+        val id = c.listId ?: continue
+        lists = when (c.type) {
+            CMD_LIST_CREATE ->
+                if (lists.any { it.id == id }) lists
+                else lists + BackupList(id, c.name, c.description?.ifEmpty { null }, c.orderBy, c.order, c.at)
+            CMD_LIST_UPDATE -> lists.map {
+                if (it.id == id) it.copy(name = c.name, description = c.description?.ifEmpty { null }, orderBy = c.orderBy, order = c.order) else it
+            }
+            CMD_LIST_DELETE -> lists.filter { it.id != id }
+            else -> lists
+        }
+    }
+    return lists
 }
 
 private fun foldEpisode(s: BackupShow, c: SyncCommand): BackupShow {
@@ -141,7 +207,12 @@ private fun BackupMovie.canonical() = listOf(
     instantKey(watchlistAt),
     instantKey(favoriteAt),
     copies.map { it.kind to instantKey(it.addedAt) }.sortedBy { it.first },
+    lists.memberships(),
 )
+
+/** A title's places on the custom lists: the list, the instant it was added, the position. */
+private fun List<BackupMembership>.memberships() =
+    map { Triple(it.id.orEmpty(), instantKey(it.addedAt), it.position) }.sortedBy { it.first }
 
 private fun BackupShow.canonical() = listOf(
     rating.key(),
@@ -152,6 +223,7 @@ private fun BackupShow.canonical() = listOf(
         .map { listOf(it.season, it.episode, it.watches.map(::instantKey).sortedBy { w -> w }, it.rating.key()) }
         .sortedWith(compareBy({ it[0] as Int? }, { it[1] as Int? })),
     seasonCopies.map { Triple(it.season, it.kind, instantKey(it.addedAt)) }.sortedWith(compareBy({ it.first }, { it.second })),
+    lists.memberships(),
 )
 
 /** Whether the device already holds [target] for this movie, so applying it would write nothing. */
@@ -160,6 +232,49 @@ fun sameMovieState(held: BackupMovie?, target: BackupMovie): Boolean =
 
 fun sameShowState(held: BackupShow?, target: BackupShow): Boolean =
     (held ?: BackupShow(tmdbId = target.tmdbId)).canonical() == target.canonical()
+
+/** Whether the device already holds exactly [target]'s custom lists: the order of the two does not count. */
+fun sameLists(held: List<BackupList>?, target: List<BackupList>): Boolean {
+    fun List<BackupList>.canonical() =
+        map { listOf(it.id, it.name, it.description.orEmpty(), it.orderBy, it.order, instantKey(it.createdAt)) }.sortedBy { it[0].orEmpty() }
+    return held.orEmpty().canonical() == target.canonical()
+}
+
+/**
+ * A snapshot's custom lists as the lists the device's writer takes. One the device cannot take —
+ * no usable id or name, an order this build does not know, an unreadable date — is skipped and
+ * reported, and reads as absent; its date is never refused for being ahead of this device's clock.
+ */
+fun snapshotLists(lists: List<BackupList>): Pair<List<PlannedList>, List<RestoreSkip>> {
+    val skips = mutableListOf<RestoreSkip>()
+    val planned = LinkedHashMap<String, PlannedList>()
+    for (l in lists) {
+        fun skip(reason: String) {
+            skips += RestoreSkip(RESTORE_LIST, RESTORE_LIST, null, null, null, null, reason, l.name)
+        }
+        val name = cleanListName(l.name)
+        val description = cleanListDescription(l.description)
+        if (!validListId(l.id) || name == null || description == null || l.orderBy !in LIST_ORDER_BYS || l.order !in LIST_DIRECTIONS) {
+            skip(SKIP_INVALID_LIST)
+            continue
+        }
+        val createdAt = snapshotInstant(l.createdAt)
+        if (createdAt == null) { skip(SKIP_INVALID_TIMESTAMP); continue }
+        planned[l.id!!] = PlannedList(l.id, name, description, l.orderBy!!, l.order!!, createdAt)
+    }
+    return planned.values.toList() to skips
+}
+
+/** A snapshot title's places on the custom lists, for its exact group; an unusable one is skipped and reported. */
+private fun snapshotMemberships(lists: List<BackupMembership>, skip: (reason: String) -> Unit): List<PlannedMembership> =
+    lists.mapNotNull { e ->
+        val position = e.position
+        when {
+            !validListId(e.id) -> { skip(SKIP_UNKNOWN_LIST); null }
+            position == null || position < 1 -> { skip(SKIP_INVALID_POSITION); null }
+            else -> snapshotInstant(e.addedAt)?.let { PlannedMembership(e.id!!, it, position) } ?: run { skip(SKIP_INVALID_TIMESTAMP); null }
+        }
+    }.distinctBy { it.listId }
 
 // ------------------------------------------------------------------ into the writer's groups
 
@@ -175,8 +290,10 @@ private fun snapshotInstant(raw: String?): String? =
  * A movie's target state as the exact group the restore writer takes: what it names replaces what
  * the device holds, and what it lacks is removed. An entry the device cannot take — an unreadable
  * instant, a copy kind this build does not know — is skipped and reported, and reads as absent.
+ * [withLists] false is a server that predates custom lists (D-048): the title's places on the
+ * device's own are then left as they are.
  */
-fun snapshotMovieGroup(m: BackupMovie, copyKinds: Set<String>): Pair<MovieGroup, List<RestoreSkip>> {
+fun snapshotMovieGroup(m: BackupMovie, copyKinds: Set<String>, withLists: Boolean = true): Pair<MovieGroup, List<RestoreSkip>> {
     val id = requireNotNull(m.tmdbId)
     val skips = mutableListOf<RestoreSkip>()
     fun at(kind: String, raw: String?): String? =
@@ -204,11 +321,16 @@ fun snapshotMovieGroup(m: BackupMovie, copyKinds: Set<String>): Pair<MovieGroup,
             }
         }.distinctBy { it.kind },
         exact = true,
+        lists = if (withLists) {
+            snapshotMemberships(m.lists) { skips += RestoreSkip(RESTORE_LIST, "movie", id, null, null, null, it, m.title) }
+        } else {
+            null
+        },
     )
     return group to skips
 }
 
-fun snapshotShowGroup(s: BackupShow, copyKinds: Set<String>): Pair<ShowGroup, List<RestoreSkip>> {
+fun snapshotShowGroup(s: BackupShow, copyKinds: Set<String>, withLists: Boolean = true): Pair<ShowGroup, List<RestoreSkip>> {
     val id = requireNotNull(s.tmdbId)
     val skips = mutableListOf<RestoreSkip>()
     fun skip(kind: String, type: String, reason: String, season: Int? = null, episode: Int? = null) {
@@ -263,6 +385,7 @@ fun snapshotShowGroup(s: BackupShow, copyKinds: Set<String>): Pair<ShowGroup, Li
         }.distinctBy { it.season to it.kind },
         droppedAt = s.droppedAt?.let { at(RESTORE_DROPPED, "show", it) },
         exact = true,
+        lists = if (withLists) snapshotMemberships(s.lists) { skip(RESTORE_LIST, "show", it) } else null,
     )
     return group to skips
 }

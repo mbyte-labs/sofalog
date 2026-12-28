@@ -108,6 +108,32 @@ class ServerUploadTest {
     }
 
     @Test
+    fun aListCommandIsCoveredByItsTitleOrElseByItsList() {
+        val doc = SofalogBackup(
+            format = BACKUP_FORMAT,
+            schemaVersion = BACKUP_SCHEMA_VERSION,
+            lists = listOf(BackupList("L1", "Heists", null, "custom", "asc", "2026-01-01T00:00:00Z")),
+            movies = listOf(BackupMovie(tmdbId = 603, lists = listOf(BackupMembership("L1", "2026-01-02T00:00:00Z", 1)))),
+        )
+        val covers = doc.syncCovers()
+        assertEquals(setOf(SyncTitle(false, 603), SyncList("L1")), covers)
+        val queue = listOf(
+            // The list the file names: its create is in the file.
+            QueuedCommand(1, "a", NO_TITLE, "{}", "L1"),
+            // An add to it of the movie the file names: the file states the movie's places.
+            QueuedCommand(2, "b", SyncTitle(false, 603), "{}", "L1"),
+            // A removal from it of a title the file does not name: only the command carries it.
+            QueuedCommand(3, "c", SyncTitle(false, 550), "{}", "L1"),
+            // A list the file cannot name — it was deleted: never covered.
+            QueuedCommand(4, "d", NO_TITLE, "{}", "L0"),
+        )
+        assertEquals(listOf(1L, 2L), coveredCommands(covers, queue))
+        // Until the file is taken, everything on a covered title or list waits behind it.
+        val pending = PendingUpload(covered = listOf(1L, 2L))
+        assertEquals(listOf(4L), sendableDuringUpload(pending, queue).map { it.seq })
+    }
+
+    @Test
     fun anUnsettledUploadHoldsBackEveryCommandOnACoveredTitle() {
         val queue = listOf(
             QueuedCommand(1, "watch", SyncTitle(false, 603), "{}"),
@@ -146,7 +172,7 @@ class ServerUploadTest {
         val doc = SofalogBackup(BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, exportedAt = "2026-12-04T10:00:00Z", movies = listOf(BackupMovie(tmdbId = 603)))
         val body = encodeSofalogBackup(doc)
         assertEquals(
-            """{"format":"sofalog-backup","schemaVersion":1,"exportedAt":"2026-12-04T10:00:00Z","movies":[{"tmdbId":603}]}""",
+            """{"format":"sofalog-backup","schemaVersion":2,"exportedAt":"2026-12-04T10:00:00Z","movies":[{"tmdbId":603}]}""",
             body,
         )
     }

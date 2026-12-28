@@ -29,6 +29,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import ro.mbyte.sofalog.data.MediaKind
+import ro.mbyte.sofalog.ui.lists.AddToListSheet
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -230,6 +233,9 @@ fun MovieScreen(tmdbId: Long, onMenu: () -> Unit, onOpenMovie: (Long) -> Unit, o
     val similarMarks by vm.similarMarks.collectAsStateWithLifecycle()
     var overlay by remember { mutableStateOf<MovieOverlay?>(null) }
     val movie = state.movie
+    // The custom lists the movie is on (D-048), and whether their sheet is open.
+    val onLists by remember(tmdbId) { repo.observeTitleLists(MediaKind.MOVIE, tmdbId) }.collectAsStateWithLifecycle(emptySet())
+    var listsOpen by rememberSaveable { mutableStateOf(false) }
 
     val snackbar = remember { SnackbarHostState() }
     val list = rememberLazyListState()
@@ -328,6 +334,8 @@ fun MovieScreen(tmdbId: Long, onMenu: () -> Unit, onOpenMovie: (Long) -> Unit, o
                             onFavorite = vm::setFavorited,
                             wide = wide,
                             page = page,
+                            onLists = { listsOpen = true },
+                            listed = onLists.isNotEmpty(),
                         )
                     }
                     item(key = "cast") {
@@ -354,6 +362,10 @@ fun MovieScreen(tmdbId: Long, onMenu: () -> Unit, onOpenMovie: (Long) -> Unit, o
                 }
             }
         }
+    }
+
+    if (listsOpen && movie != null) {
+        AddToListSheet(MediaKind.MOVIE, tmdbId, movie.title, note = null, onDismiss = { listsOpen = false })
     }
 
     val close = { overlay = null }

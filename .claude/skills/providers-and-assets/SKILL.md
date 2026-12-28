@@ -251,7 +251,8 @@ Never a hard delete on untrack:
 
 1. Last reference dropped → insert `pending_deletions` (see the reference-count queries in the
    `sofalog-schema` skill). **A rating, a watchlist row, a favorite or an owned copy alone counts as a
-   reference.** A show is referenced ten ways — state, watchlist, favorite, any episode watch, a
+   reference.** A show is referenced eleven ways — state, watchlist, favorite, a place on a custom
+   list (D-048), any episode watch, a
    rating on the show, a season or an episode, or an owned copy on the show, a season or an episode.
 2. UI confirms when a user's action would orphan an item.
 3. Deferred sweep, after a grace period, **re-checks** the reference count, then deletes and does one

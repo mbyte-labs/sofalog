@@ -31,7 +31,7 @@ backup file's "absent means not there" does not apply here). Six things hold it:
 - **`jellyfinSynced` is `Core.JellyfinSynced()`** (D-033): while true the snapshot carries no
   `jellyfin` copy and a `copyAdd` / `copyRemove` of that kind is refused, so the app shows the
   kind as not the user's to set.
-- **`ProtocolVersion` (1) is raised when a command type or a snapshot field is added.** The app
+- **`ProtocolVersion` (2 — custom lists, D-048) is raised when a command type or a snapshot field is added.** The app
   reads the configuration on every foreground sync, not once at pairing.
 
 `fixtures/video-rules/sync-config.json` holds the served document for each link state

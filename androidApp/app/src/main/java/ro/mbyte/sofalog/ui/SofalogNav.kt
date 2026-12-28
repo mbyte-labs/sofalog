@@ -47,6 +47,7 @@ import ro.mbyte.sofalog.ui.details.MovieScreen
 import ro.mbyte.sofalog.ui.details.SeasonScreen
 import ro.mbyte.sofalog.ui.details.ShowScreen
 import ro.mbyte.sofalog.ui.history.HistoryScreen
+import ro.mbyte.sofalog.ui.lists.CustomListScreen
 import ro.mbyte.sofalog.ui.lists.ListScreen
 import ro.mbyte.sofalog.ui.lists.ListsScreen
 import ro.mbyte.sofalog.ui.discover.DiscoverScreen
@@ -277,7 +278,20 @@ fun SofalogNav() {
                 )
             }
             // The Lists page and one page per list, pushed above it like a Settings sub-page.
-            composable(LISTS) { ListsScreen(onMenu = openMenu, onOpen = { push(it.route) }) }
+            composable(LISTS) {
+                ListsScreen(onMenu = openMenu, onOpen = { push(it.route) }, onOpenCustom = { uid -> push("$LISTS/custom/$uid") })
+            }
+            // A custom list (D-048), addressed by its wire id.
+            composable("$LISTS/custom/{uid}", listOf(navArgument("uid") { type = NavType.StringType })) {
+                CustomListScreen(
+                    it.arguments!!.getString("uid").orEmpty(),
+                    onMenu = openMenu,
+                    onOpenMovie = { id -> nav.navigate("movie/$id") },
+                    onOpenShow = { id -> nav.navigate("show/$id") },
+                    onSearch = { nav.topLevel(SEARCH) },
+                    onGone = { nav.popBackStack() },
+                )
+            }
             for (key in ListKey.entries) {
                 composable(key.route) {
                     ListScreen(

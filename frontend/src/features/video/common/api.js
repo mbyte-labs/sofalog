@@ -1600,6 +1600,158 @@ export function getDropped({ orderBy, order, limit, offset }) {
   return api.get(`/video/dropped?${qs}`)
 }
 
+/**
+ * One of the user's own lists (D-048). The order is the LIST's: `order_by` is
+ * what its items are sorted on and `order` which way, and the items read takes
+ * no order of its own. `rating` is the user's own rating, unrated titles last;
+ * `custom` is the hand-made order `reorderCustomList` writes.
+ *
+ * @typedef {Object} CustomList
+ * @property {number} id
+ * @property {string} name
+ * @property {string} description empty when the list has none
+ * @property {'title' | 'rating' | 'added' | 'custom'} order_by
+ * @property {'asc' | 'desc'} order
+ * @property {string} created_at RFC3339 UTC instant
+ */
+
+/**
+ * A custom list as the Lists hub shows it: `ListSummary`'s counts and
+ * backdrops, plus `contains` — whether the list holds the target the request
+ * named (false when it named none).
+ *
+ * @typedef {CustomList & {
+ *   movies: number,
+ *   shows: number,
+ *   backdrops: string[],
+ *   backdrops_full: string[],
+ *   contains: boolean,
+ * }} CustomListSummary
+ */
+
+/**
+ * What the create and edit forms send.
+ * @typedef {Object} CustomListInput
+ * @property {string} name
+ * @property {string} description
+ * @property {'title' | 'rating' | 'added' | 'custom'} orderBy
+ * @property {'asc' | 'desc'} order
+ */
+
+/** @param {CustomListInput} input */
+function customListBody({ name, description, orderBy, order }) {
+  return { name, description, order_by: orderBy, order }
+}
+
+/**
+ * Every custom list this user has made, oldest first. Naming a target marks
+ * the lists that hold it (`contains`). A pure local read.
+ *
+ * @param {{ targetType?: 'movie' | 'show', targetId?: number }} [params]
+ * @returns {Promise<CustomListSummary[]>}
+ */
+export function getCustomLists({ targetType, targetId } = {}) {
+  const qs = new URLSearchParams()
+  if (targetType != null && targetId != null) {
+    qs.set('target_type', targetType)
+    qs.set('target_id', String(targetId))
+  }
+  const q = qs.toString()
+  return api.get(q ? `/video/custom-lists?${q}` : '/video/custom-lists')
+}
+
+/**
+ * @param {number | string} id
+ * @returns {Promise<CustomListSummary>}
+ */
+export function getCustomList(id) {
+  return api.get(`/video/custom-lists/${encodeURIComponent(id)}`)
+}
+
+/**
+ * @param {CustomListInput} input
+ * @returns {Promise<CustomList>}
+ */
+export function createCustomList(input) {
+  return api.post('/video/custom-lists', customListBody(input))
+}
+
+/**
+ * States all four fields; the items and their hand-made positions are kept.
+ * @param {number | string} id
+ * @param {CustomListInput} input
+ * @returns {Promise<CustomList>}
+ */
+export function updateCustomList(id, input) {
+  return api.put(`/video/custom-lists/${encodeURIComponent(id)}`, customListBody(input))
+}
+
+/**
+ * Delete a list and its items; the titles themselves stay.
+ * @param {number | string} id
+ * @returns {Promise<null>}
+ */
+export function deleteCustomList(id) {
+  return api.del(`/video/custom-lists/${encodeURIComponent(id)}`)
+}
+
+/**
+ * The list's titles in the list's own order — the server sorts and pages.
+ * Each entry is the watchlist card's shape, `added_at` the instant the title
+ * joined this list.
+ *
+ * @param {number | string} id
+ * @param {{ type?: string, limit?: number, offset?: number }} [params]
+ * @returns {Promise<WatchlistEntry[]>}
+ */
+export function getCustomListItems(id, { type, limit, offset } = {}) {
+  const qs = new URLSearchParams()
+  if (type != null) qs.set('type', type)
+  if (limit != null) qs.set('limit', String(limit))
+  if (offset != null) qs.set('offset', String(offset))
+  return api.get(`/video/custom-lists/${encodeURIComponent(id)}/items?${qs}`)
+}
+
+/**
+ * Put a movie or a show on a list. A tracking action with the watchlist's
+ * rules: a title addressed by `tmdbId` is materialised on the way in, so await
+ * it and show a pending state.
+ *
+ * @param {number | string} listId
+ * @param {{ targetType?: 'movie' | 'show', tmdbId?: number, id?: number }} params
+ *   exactly one of tmdbId and id
+ * @returns {Promise<TrackResult>}
+ */
+export function addToCustomList(listId, { targetType = 'movie', tmdbId, id }) {
+  return api.post(
+    `/video/custom-lists/${encodeURIComponent(listId)}/items`,
+    trackBody({ targetType, tmdbId, id }),
+  )
+}
+
+/**
+ * Take a title off a list. Idempotent.
+ * @param {number | string} listId
+ * @param {'movie' | 'show'} targetType
+ * @param {number} id local catalog id
+ * @returns {Promise<null>}
+ */
+export function removeFromCustomList(listId, targetType, id) {
+  return api.del(`/video/custom-lists/${encodeURIComponent(listId)}/items/${targetType}/${id}`)
+}
+
+/**
+ * Store a list's hand-made order: the titles, in their new order.
+ * @param {number | string} listId
+ * @param {{ targetType: 'movie' | 'show', id: number }[]} items
+ * @returns {Promise<null>}
+ */
+export function reorderCustomList(listId, items) {
+  return api.put(`/video/custom-lists/${encodeURIComponent(listId)}/order`, {
+    items: items.map((it) => ({ target_type: it.targetType, target_id: it.id })),
+  })
+}
+
 // ── Stats (D-039) ────────────────────────────────────────────────────────────
 
 /**

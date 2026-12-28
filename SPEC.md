@@ -443,7 +443,7 @@ references after a grace period before removing the row and its one directory. R
 the sweep drops the pending row and loses nothing.
 
 A rating, a watchlist row, a favorite or an owned copy **alone** counts as a reference. A show is
-referenced ten ways, and missing one deletes data somebody still tracks.
+referenced eleven ways, and missing one deletes data somebody still tracks.
 
 **The sweep is not built yet.** Until it is, no removal path queues a row, and catalog rows and
 their artwork simply stay.
@@ -464,7 +464,8 @@ never fails on it; it materialises missing titles outside any transaction and wr
 per title.
 
 - **Sofalog backup** (D-043). One user's video state as one JSON document: watch history, ratings,
-  watchlist, favorites, dropped shows and owned copies, grouped per title by TMDB id. No catalog, no
+  watchlist, favorites, dropped shows and owned copies, grouped per title by TMDB id, and the
+  user's own lists with each title's place on them (D-048). No catalog, no
   images, no settings, no games, nothing of the TMDB link. The web and the Android app write the
   same document, so a file from either restores on the other. Restoring makes every title the file
   names match it — removing what the file lacks for that title — and leaves every other title alone.
@@ -553,6 +554,11 @@ None of these is a status, and each is orthogonal to watching and to the others.
   and in progress at once.
 - **Favorites** (D-030) — the watchlist's shape exactly. A favorite keeps its title on the faster
   refresh cadence and mirrors to a linked TMDB account, but does not feed the upcoming calendar.
+- **Custom lists** (D-048) — lists the user makes and names: a name, an optional description and
+  an order (by title, by the user's own rating, by date added or by hand; ascending or
+  descending). A list holds movies and shows, a title can be on any number of them, and being on
+  one is a reference like a watchlist row. They sit under the three built-in lists on the Lists
+  page, on the web and in the Android app.
 - **Owned copies** (D-021) — which formats or services a user holds an item on: `jellyfin`, `dvd`,
   `bluray`, `uhd`, `physical`, `digital`. Stored **per movie and per season**. A show is never
   itself owned, so at show level a copy action fans out across every non-special season, and the
@@ -916,8 +922,8 @@ removes the row and its one directory.
 serve what was cached. Without a mechanism decided up front, the first delete path written is an
 immediate `RemoveAll`. The one-directory-per-item layout exists for this.
 
-**What makes it easy to get wrong:** a show is referenced ten ways (its state, a watchlist row, a
-favorite, any episode watch, a rating on the show, a season or an episode, a copy on the show, a
+**What makes it easy to get wrong:** a show is referenced eleven ways (its state, a watchlist row, a
+favorite, a place on a custom list, any episode watch, a rating on the show, a season or an episode, a copy on the show, a
 season or an episode). The polymorphic tables have no foreign keys, so the sweep must delete their
 rows itself, before the show, since those statements read rows the show delete cascades away.
 
@@ -1636,3 +1642,30 @@ the user's own key is the way out that needs no new release.
 **Rejected:** hiding the key by encoding it or keeping it only in a build recipe (as public as the
 source); shipping with no key (every new user would need a TMDB account before the first search); a
 proxy that holds the key (a service to run, and it would see what every user looks up).
+
+### D-048 — Custom lists are the user's own named lists, each with one stored order
+
+Two per-user tables: the lists (name, description, order) and their items (a movie or a show, the
+date it was added, a position). The built-in lists stay what they are — the watchlist and the
+favorites are axes with their own rules, the dropped list a view — and custom lists come after them.
+
+**Why:**
+- **A tracking action and a reference**, like the watchlist: adding an untracked title brings it
+  into the library, and a title that is only on a custom list is kept.
+- **The order belongs to the list, not to the page**: a ranking or a watch order is part of what
+  the list is, so it is stored, shown at the top of the list, and the same on every device.
+- **"By rating" is the user's own rating**, unrated titles last: a personal list is ranked by its
+  owner, and the TMDB score lives only in a stored snapshot, where the database cannot sort by it.
+- **A custom order is a position per item**, rewritten by a reorder; a new item goes last.
+- **Never mirrored to TMDB, never on the faster refresh cadence, not on the upcoming calendar**:
+  a list is the user's own arrangement and says nothing about waiting for a title.
+- **Linked devices address a list by an id the creating side made up** (D-040: nothing on the wire
+  is a local id). List changes are commands like any other write; the snapshot and the backup file
+  carry the lists, and each title's memberships travel with that title. The backup file's schema
+  version is 2; both readers still take version 1.
+- **"Delete movies and shows" (D-044) deletes the custom lists too**: they are part of the library.
+
+**Rejected:** generalising the watchlist and favorites into rows of the same table (they carry a
+TMDB mirror and a refresh cadence a custom list must not); sorting chosen per visit (a list's order
+would then differ between the web and the phone); seasons and episodes as items (a list names
+titles, as the watchlist does); sharing a list with another account (§9).

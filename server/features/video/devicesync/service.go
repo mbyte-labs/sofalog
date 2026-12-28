@@ -41,6 +41,14 @@ type ListWriter interface {
 	WatchlistRemove(ctx context.Context, userID int64, targetType, targetID string, opts ...common.WriteOption) error
 	FavoriteAdd(ctx context.Context, userID int64, p common.TrackParams, opts ...common.WriteOption) (common.TrackResult, error)
 	FavoriteRemove(ctx context.Context, userID int64, targetType, targetID string, opts ...common.WriteOption) error
+	// Custom lists (D-048). listID is the local id, as the web's routes take
+	// it: the batch resolves the device's own id for the list first.
+	CustomListCreate(ctx context.Context, userID int64, p common.CustomListParams, opts ...common.WriteOption) (common.CustomList, bool, error)
+	CustomListUpdate(ctx context.Context, userID int64, listID string, p common.CustomListParams, opts ...common.WriteOption) (common.CustomList, error)
+	CustomListDelete(ctx context.Context, userID int64, listID string, opts ...common.WriteOption) error
+	CustomListAdd(ctx context.Context, userID int64, listID string, p common.CustomListItemParams, opts ...common.WriteOption) (common.TrackResult, error)
+	CustomListRemove(ctx context.Context, userID int64, listID, targetType, targetID string, opts ...common.WriteOption) error
+	CustomListReorder(ctx context.Context, userID int64, listID string, items []common.CustomListItemRef, opts ...common.WriteOption) error
 }
 
 type CopyWriter interface {

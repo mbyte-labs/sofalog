@@ -51,15 +51,27 @@ fun SofalogBackup.syncTitles(): Set<SyncTitle> =
         shows.mapNotNull { s -> s.tmdbId?.let { SyncTitle(show = true, tmdbId = it) } }
 
 /**
+ * What a backup document covers (D-048 added the lists): the titles it names, and its custom
+ * lists — the import creates or overwrites each by id, and leaves one the file does not name alone.
+ */
+fun SofalogBackup.syncCovers(): Set<SyncHold> =
+    syncTitles() + lists.orEmpty().mapNotNull { l -> l.id?.let(::SyncList) }
+
+/**
  * The queued commands the file makes redundant: every command on a title the file names. The
  * import makes such a title the file's, which already carries the command's effect; applied after
  * the import — the server answers every command `import_running` until it ends — a `watch` would
  * insert a second row, since a dated watch always inserts. A command on a title the file does not
  * name (a movie whose every watch was removed, say) is not covered: the import leaves that title
  * alone, so only the command can carry the change.
+ *
+ * A custom-list command (D-048) is judged by its title when it has one — `listAdd`, `listRemove`:
+ * the file states that title's places — and by its list otherwise: a create, an update or a
+ * reorder of a list the file names is in the file, while the deletion of a list is never covered,
+ * since the file cannot name what is gone.
  */
-fun coveredCommands(titles: Set<SyncTitle>, queue: List<QueuedCommand>): List<Long> =
-    queue.filter { it.title in titles }.map { it.seq }
+fun coveredCommands(covers: Set<SyncHold>, queue: List<QueuedCommand>): List<Long> =
+    queue.filter { c -> if (c.title != NO_TITLE) c.title in covers else c.listId?.let { SyncList(it) in covers } == true }.map { it.seq }
 
 /**
  * The queue the push may send while [pending] is unsettled. Until the server takes the file, every
@@ -71,8 +83,9 @@ fun coveredCommands(titles: Set<SyncTitle>, queue: List<QueuedCommand>): List<Lo
 fun sendableDuringUpload(pending: PendingUpload?, queue: List<QueuedCommand>): List<QueuedCommand> {
     if (pending == null || pending.accepted || pending.covered.isEmpty()) return queue
     val covered = pending.covered.toSet()
-    val heldTitles = queue.filter { it.seq in covered }.map { it.title }.toSet()
-    return queue.filter { it.seq !in covered && it.title !in heldTitles }
+    // A title, or a custom list: a later command on either waits with the covered one.
+    val held = queue.filter { it.seq in covered }.flatMap { it.holds }.toSet()
+    return queue.filter { c -> c.seq !in covered && c.holds.none { it in held } }
 }
 
 /**
@@ -168,6 +181,8 @@ private data class WireReport(
     @SerialName("watchlist_inserted") val watchlistInserted: Int = 0,
     @SerialName("favorites_inserted") val favoritesInserted: Int = 0,
     @SerialName("copies_inserted") val copiesInserted: Int = 0,
+    @SerialName("lists_upserted") val listsUpserted: Int = 0,
+    @SerialName("list_items_inserted") val listItemsInserted: Int = 0,
     @SerialName("shows_dropped") val showsDropped: Int = 0,
     @SerialName("skipped_total") val skippedTotal: Int = 0,
     @SerialName("skipped_by_reason") val skippedByReason: Map<String, Int> = emptyMap(),
@@ -220,6 +235,8 @@ fun parseServerRestoreJob(body: String, kind: String = BACKUP_JOB_KIND): Restore
             watchlistInserted = r.watchlistInserted,
             favoritesInserted = r.favoritesInserted,
             copiesInserted = r.copiesInserted,
+            listsUpserted = r.listsUpserted,
+            listItemsInserted = r.listItemsInserted,
             showsDropped = r.showsDropped,
             skippedTotal = r.skippedTotal,
             skipped = r.skipped.map { RestoreSkip(it.kind, it.type, it.tmdbId, it.showTmdbId, it.season, it.episode, it.reason, it.title, it.hint, it.tmdbLastEpisode) },

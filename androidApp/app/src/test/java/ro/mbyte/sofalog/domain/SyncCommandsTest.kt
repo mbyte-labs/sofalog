@@ -50,6 +50,7 @@ class SyncCommandsTest {
         listOf(
             CMD_WATCH, CMD_WATCH_DELETE, CMD_RATE, CMD_UNRATE, CMD_WATCHLIST_ADD, CMD_WATCHLIST_REMOVE,
             CMD_FAVORITE_ADD, CMD_FAVORITE_REMOVE, CMD_COPY_ADD, CMD_COPY_REMOVE, CMD_DROP, CMD_UNDROP,
+            CMD_LIST_CREATE, CMD_LIST_UPDATE, CMD_LIST_DELETE, CMD_LIST_ADD, CMD_LIST_REMOVE, CMD_LIST_REORDER,
         ).forEach { assertTrue("no well-formed $it command in the fixture", it in sent) }
     }
 
@@ -87,6 +88,45 @@ class SyncCommandsTest {
 
     // ------------------------------------------------------------------ the builders
 
+    private val list = "5d0c7a52-0001"
+
+    @Test
+    fun aListCommandIsFiledUnderItsListAndItsTitleWhenItHasOne() {
+        val b = builders("x")
+        val create = b.listCreate(CustomList(list, "A", "", LIST_ORDER_TITLE, LIST_ASC, "2026-01-01T00:00:00Z"))
+        assertTrue(create.listWide)
+        assertEquals(NO_TITLE, create.title)
+        assertEquals(SyncList(list), create.list)
+        val add = b.listAdd(list, SyncTarget.Show(1396), "2026-01-01T00:00:00Z", 1)
+        assertFalse(add.listWide)
+        assertEquals(SyncTitle(show = true, tmdbId = 1396), add.title)
+        assertEquals(SyncList(list), add.list)
+        // A list-wide command reaches every title's fold; a titled one only its own.
+        assertTrue(b.listDelete(list).concerns(SyncTitle(false, 603)))
+        assertFalse(add.concerns(SyncTitle(false, 603)))
+        assertNull(b.unrate(SyncTarget.Movie(603)).list)
+    }
+
+    @Test
+    fun aHeldListKeepsItsLaterCommandsInOrderAndSoDoesWhatWaitsBehindIt() {
+        fun listed(seq: Long, show: Boolean, tmdbId: Long, listId: String) =
+            QueuedCommand(seq, "c$seq", if (tmdbId == 0L) NO_TITLE else SyncTitle(show, tmdbId), "{}", listId)
+        val queue = listOf(
+            listed(1, false, 0, "a"), // a list-wide command on the held list
+            listed(2, false, 603, "a"), // an add to it: waits, and holds its movie back in turn
+            queued(3, false, 603), // so this later write on the movie waits too
+            listed(4, false, 0, "b"), // another list goes
+            queued(5, true, 603), // and so does the show of the same TMDB id
+            listed(6, false, 604, "b"),
+        )
+        assertEquals(listOf(4L, 5L, 6L), nextPushChunk(queue, setOf(SyncList("a"))).map { it.seq })
+        // A held title holds the list an add to it is about: the reorder behind it must not run first.
+        val behind = listOf(listed(1, false, 603, "a"), listed(2, false, 0, "a"), listed(3, false, 0, "b"))
+        assertEquals(listOf(3L), nextPushChunk(behind, setOf(SyncTitle(false, 603))).map { it.seq })
+        assertEquals(setOf(SyncTitle(false, 603), SyncList("a")), behind[0].holds)
+        assertEquals(setOf<SyncHold>(SyncList("a")), behind[1].holds)
+    }
+
     @Test
     fun theBuildersWriteTheFixturesCommands() {
         val episode = SyncTarget.Episode(1396, 1, 1, 62085)
@@ -106,6 +146,17 @@ class SyncCommandsTest {
             "remove a copy of a season" to builders("0b5f6d5e-15").copy(SyncTarget.Season(1396, 2), "bluray", false, "2026-08-05T10:00:00Z"),
             "drop a show" to builders("0b5f6d5e-17").drop(1396, true, "2026-08-07T10:00:00Z"),
             "un-drop a show" to builders("0b5f6d5e-18").drop(1396, false, "2026-08-07T10:00:00Z"),
+            // Custom lists (D-048).
+            "create a custom list" to builders("0b5f6d5e-60").listCreate(
+                CustomList(list, "Heist films", "In watch order", LIST_ORDER_CUSTOM, LIST_ASC, "2026-08-08T10:00:00Z"),
+            ),
+            "change a custom list, clearing its description" to builders("0b5f6d5e-61").listUpdate(
+                CustomList(list, "Heists", "", LIST_ORDER_RATING, LIST_DESC, "2026-08-08T10:00:00Z"),
+            ),
+            "put a movie on a custom list" to builders("0b5f6d5e-62").listAdd(list, SyncTarget.Movie(603), "2026-08-08T10:05:00Z", 3),
+            "take a show off a custom list" to builders("0b5f6d5e-63").listRemove(list, SyncTarget.Show(1396)),
+            "reorder a custom list" to builders("0b5f6d5e-64").listReorder(list, listOf(SyncTitle(true, 1396), SyncTitle(false, 603))),
+            "delete a custom list" to builders("0b5f6d5e-65").listDelete(list),
         )
         for ((name, built) in checks) {
             assertNull("$name: ${syncEnvelopeError(built)}", syncEnvelopeError(built))

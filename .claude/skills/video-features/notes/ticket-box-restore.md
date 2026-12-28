@@ -60,8 +60,10 @@ hold it:
   dropped` for every kind but `ticket_box`. Keep the flows in one component: a fix to polling,
   the stale-response `seq` guard or the skip table belongs to all three.
 - **The backup file's download is `GET /video/backup`** (`devicesync`'s `BackupFile`): the
-  snapshot's `titleGroups` (`movies`, `shows`) under the `common.BackupFormat` envelope (`format`
-  `sofalog-backup`, `schemaVersion` 1, `exportedAt`), a pure local read, `Content-Disposition:
+  snapshot's `titleGroups` (`movies`, `shows`) and its `lists` (D-048) under the
+  `common.BackupFormat` envelope (`format` `sofalog-backup`, `schemaVersion` 2 — version 1 is
+  still read; the list rules are in the `android-and-sync` skill's `server-backup-importer`
+  notes — `exportedAt`), a pure local read, `Content-Disposition:
   attachment` named for the user's day (`ClockFor`). The SPA reaches it by a plain `<a download>`
   to `backupDownloadUrl()` — a navigation, not a fetch. No `revision`, no `appVersion`: the
   Android reader is strict and would refuse either. The file holds user state only — no catalog,

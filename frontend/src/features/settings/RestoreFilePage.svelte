@@ -527,6 +527,7 @@
     favorite: 'Favorite',
     copy: 'Copy',
     dropped: 'Dropped',
+    list: 'List',
     title: 'Title',
   }
 
@@ -552,7 +553,9 @@
     const showId = s.type === 'show' ? (s.tmdb_id ?? s.show_tmdb_id) : s.show_tmdb_id
     const inSeason = (s.type === 'season' || s.type === 'episode') && s.season != null
     return {
-      name: s.title ?? (showId != null ? `Show ${showId}` : s.type || 'Unknown'),
+      name:
+        s.title ??
+        (showId != null ? `Show ${showId}` : s.type === 'list' ? 'A list' : s.type || 'Unknown'),
       href: linkable && showId != null ? `/video/show-details?tmdb_id=${showId}` : null,
       season: inSeason
         ? {
@@ -583,7 +586,12 @@
       // A Ticket Box dump carries neither, so its report never shows them;
       // a Trakt export carries the drops and no copies.
       ...(job.kind === 'sofalog_backup'
-        ? [{ label: 'Copies added', value: r.copies_inserted, tone: 'ok' }]
+        ? [
+            { label: 'Copies added', value: r.copies_inserted, tone: 'ok' },
+            // Your own lists (D-048) travel in a sofalog backup only.
+            { label: 'Lists restored', value: r.lists_upserted ?? 0, tone: 'ok' },
+            { label: 'List entries added', value: r.list_items_inserted ?? 0, tone: 'ok' },
+          ]
         : []),
       ...(job.kind !== 'ticket_box'
         ? [{ label: 'Shows dropped', value: r.shows_dropped, tone: 'ok' }]

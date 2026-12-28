@@ -33,6 +33,8 @@ class BackupRestoreFixturesTest {
         val name: String,
         val backup: JsonElement,
         val skips: List<SkipCase>,
+        /** The ids of the planned custom lists (D-048), in order; absent means none. */
+        val lists: List<String> = emptyList(),
         val movies: List<GroupCase>,
         val shows: List<GroupCase>,
     )
@@ -66,6 +68,7 @@ class BackupRestoreFixturesTest {
             val backup = (parse(c.backup) as BackupParse.Ok).backup
             val (plan, skips) = validateSofalogBackup(backup, now, file.copyKinds.toSet())
             assertEquals(c.name, c.skips, skips.map { SkipCase(it.kind, it.type.orEmpty(), it.reason) })
+            assertEquals(c.name, c.lists, plan.lists.map { it.id })
             assertEquals(c.name, c.movies, plan.movies.map { GroupCase(it.tmdbId, it.entries) })
             assertEquals(c.name, c.shows, plan.shows.map { GroupCase(it.tmdbId, it.entries) })
         }

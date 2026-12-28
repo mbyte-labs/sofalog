@@ -27,6 +27,18 @@ const val CMD_COPY_REMOVE = "copyRemove"
 const val CMD_DROP = "drop"
 const val CMD_UNDROP = "undrop"
 
+// Custom lists (D-048): all six carry `listId`, the id the creating side made up.
+const val CMD_LIST_CREATE = "listCreate"
+const val CMD_LIST_UPDATE = "listUpdate"
+const val CMD_LIST_DELETE = "listDelete"
+const val CMD_LIST_ADD = "listAdd"
+const val CMD_LIST_REMOVE = "listRemove"
+const val CMD_LIST_REORDER = "listReorder"
+
+/** The four that name no title: they are about the list itself, or about every item on it. */
+private val LIST_WIDE = setOf(CMD_LIST_CREATE, CMD_LIST_UPDATE, CMD_LIST_DELETE, CMD_LIST_REORDER)
+private val LIST_COMMANDS = LIST_WIDE + setOf(CMD_LIST_ADD, CMD_LIST_REMOVE)
+
 /** What the server needs to know about a type: the targets it may name and whether it is dated. */
 private data class CommandKind(val targets: Set<String>, val dated: Boolean)
 
@@ -45,6 +57,13 @@ private val COMMAND_KINDS = mapOf(
     CMD_COPY_REMOVE to CommandKind(setOf("movie", "season"), dated = false),
     CMD_DROP to CommandKind(setOf("show"), dated = true),
     CMD_UNDROP to CommandKind(setOf("show"), dated = false),
+    // The list-wide four name no target at all; `listAdd` and `listRemove` name a movie or a show.
+    CMD_LIST_CREATE to CommandKind(emptySet(), dated = true),
+    CMD_LIST_UPDATE to CommandKind(emptySet(), dated = false),
+    CMD_LIST_DELETE to CommandKind(emptySet(), dated = false),
+    CMD_LIST_ADD to CommandKind(setOf("movie", "show"), dated = true),
+    CMD_LIST_REMOVE to CommandKind(setOf("movie", "show"), dated = false),
+    CMD_LIST_REORDER to CommandKind(emptySet(), dated = false),
 )
 
 /**
@@ -56,22 +75,58 @@ private val COMMAND_KINDS = mapOf(
 data class SyncCommand(
     val id: String,
     val type: String,
-    val target: String,
-    /** The movie's TMDB id; for a show, season or episode target, the SHOW's. */
-    val tmdbId: Long,
+    /** Empty (and absent on the wire) for the custom-list commands that name no title. */
+    val target: String = "",
+    /** The movie's TMDB id; for a show, season or episode target, the SHOW's. 0 (absent) with no target. */
+    val tmdbId: Long = 0,
     val season: Int? = null,
     val episode: Int? = null,
     val episodeTmdbId: Long? = null,
     val at: String? = null,
     val rating: Int? = null,
     val kind: String? = null,
+    // ---- custom lists (D-048)
+    val listId: String? = null,
+    val name: String? = null,
+    val description: String? = null,
+    val orderBy: String? = null,
+    val order: String? = null,
+    /** A `listAdd`'s place on its list, computed from the device's own rows. */
+    val position: Int? = null,
+    /** A `listReorder`'s items, in their new order. */
+    val items: List<SyncListItem>? = null,
 ) {
-    /** What a retry holds back: every later command on the same title waits with it. */
-    val title: SyncTitle get() = SyncTitle(show = target != "movie", tmdbId = tmdbId)
+    /**
+     * What a retry holds back: every later command on the same title waits with it. A command
+     * that names no title ([listWide]) answers the placeholder [NO_TITLE], which is no title.
+     */
+    val title: SyncTitle get() = if (listWide) NO_TITLE else SyncTitle(show = target != "movie", tmdbId = tmdbId)
+
+    /** A custom-list command about the list itself or all of its items: it names no title. */
+    val listWide: Boolean get() = type in LIST_WIDE
+
+    /** The custom list the command is about, for the commands that have one. */
+    val list: SyncList? get() = listId?.takeIf { type in LIST_COMMANDS && it.isNotEmpty() }?.let(::SyncList)
+
+    /** Whether folding [title]'s state has to read this command: its own, and every list-wide one. */
+    fun concerns(title: SyncTitle): Boolean = listWide || this.title == title
 }
 
+/** One item of a `listReorder`: a movie or a show by TMDB id. */
+@Serializable
+data class SyncListItem(val target: String = "", val tmdbId: Long = 0)
+
+/** What the server holds back on a retry: a title, or a custom list (D-048). */
+sealed interface SyncHold
+
 /** A movie, or a show with everything under it — the unit the server holds back on a retry. */
-data class SyncTitle(val show: Boolean, val tmdbId: Long)
+data class SyncTitle(val show: Boolean, val tmdbId: Long) : SyncHold
+
+/** A custom list by its wire id: a retry on it keeps later commands on the same list in order. */
+data class SyncList(val id: String) : SyncHold
+
+/** The title of a command that names none — how a list-wide command is filed in the outbox. */
+val NO_TITLE = SyncTitle(show = false, tmdbId = 0)
 
 @OptIn(ExperimentalSerializationApi::class)
 val syncCommandJson = Json {
@@ -93,6 +148,8 @@ fun decodeSyncCommand(body: String): SyncCommand = syncCommandJson.decodeFromStr
  */
 fun syncEnvelopeError(c: SyncCommand): String? {
     val kind = COMMAND_KINDS[c.type] ?: return null
+    if (c.type in LIST_COMMANDS) listEnvelopeError(c, kind)?.let { return it }
+    if (c.type in LIST_WIDE) return if (c.id.isEmpty() || c.id.length > MAX_COMMAND_ID) "id must be 1 to $MAX_COMMAND_ID characters" else null
     return when {
         c.target !in kind.targets -> "a ${c.type} command cannot target \"${c.target}\""
         c.tmdbId < 1 -> "tmdbId must be a positive integer"
@@ -104,6 +161,28 @@ fun syncEnvelopeError(c: SyncCommand): String? {
         c.id.isEmpty() || c.id.length > MAX_COMMAND_ID -> "id must be 1 to $MAX_COMMAND_ID characters"
         else -> null
     }
+}
+
+/** What only a custom-list command can get wrong; the title of a `listAdd` / `listRemove` is checked with the rest. */
+private fun listEnvelopeError(c: SyncCommand, kind: CommandKind): String? = when {
+    !validListId(c.listId) -> "listId must be 1 to $LIST_ID_MAX characters"
+    kind.dated && c.at.isNullOrEmpty() -> "at is required"
+    c.type == CMD_LIST_CREATE || c.type == CMD_LIST_UPDATE -> when {
+        cleanListName(c.name) == null -> "name must be 1 to $LIST_NAME_MAX characters"
+        cleanListDescription(c.description) == null -> "description must be at most $LIST_DESCRIPTION_MAX characters"
+        c.orderBy !in LIST_ORDER_BYS -> "orderBy must be one of ${LIST_ORDER_BYS.joinToString()}"
+        c.order !in LIST_DIRECTIONS -> "order must be asc or desc"
+        else -> null
+    }
+    c.type == CMD_LIST_ADD && c.position != null && c.position < 1 -> "position must be a positive integer"
+    c.type == CMD_LIST_REORDER -> when {
+        c.items == null -> "items is required"
+        c.items.any { it.target != "movie" && it.target != "show" } -> "a reorder names movies and shows"
+        c.items.any { it.tmdbId < 1 } -> "tmdbId must be a positive integer"
+        c.items.distinct().size != c.items.size -> "an item is named twice"
+        else -> null
+    }
+    else -> null
 }
 
 /** Whether this build knows the type — the server's question too, answered the same way. */
@@ -147,6 +226,35 @@ class SyncCommands(private val newId: () -> String) {
     fun drop(showTmdbId: Long, dropped: Boolean, at: String) =
         if (dropped) build(CMD_DROP, SyncTarget.Show(showTmdbId), at) else build(CMD_UNDROP, SyncTarget.Show(showTmdbId), null)
 
+    // ---- custom lists (D-048). A list is its wire id; a title on it is a movie or a show.
+
+    fun listCreate(list: CustomList) = SyncCommand(
+        newId(), CMD_LIST_CREATE,
+        listId = list.uid, name = list.name, description = list.description.ifEmpty { null },
+        orderBy = list.orderBy, order = list.order, at = list.createdAt,
+    )
+
+    /** States all four: an absent description clears it. */
+    fun listUpdate(list: CustomList) = SyncCommand(
+        newId(), CMD_LIST_UPDATE,
+        listId = list.uid, name = list.name, description = list.description.ifEmpty { null },
+        orderBy = list.orderBy, order = list.order,
+    )
+
+    fun listDelete(listId: String) = SyncCommand(newId(), CMD_LIST_DELETE, listId = listId)
+
+    /** [target] is a [SyncTarget.Movie] or a [SyncTarget.Show]; [position] the place the device gave the item. */
+    fun listAdd(listId: String, target: SyncTarget, at: String, position: Int) =
+        build(CMD_LIST_ADD, target, at).copy(listId = listId, position = position)
+
+    fun listRemove(listId: String, target: SyncTarget) = build(CMD_LIST_REMOVE, target, null).copy(listId = listId)
+
+    /** [items] in their new order, each a movie or a show. */
+    fun listReorder(listId: String, items: List<SyncTitle>) = SyncCommand(
+        newId(), CMD_LIST_REORDER,
+        listId = listId, items = items.map { SyncListItem(if (it.show) "show" else "movie", it.tmdbId) },
+    )
+
     private fun build(type: String, target: SyncTarget, at: String?): SyncCommand {
         val id = newId()
         return when (target) {
@@ -180,17 +288,33 @@ data class PushResult(val id: String, val status: String, val reason: String? = 
 @Serializable
 data class PushResults(val results: List<PushResult> = emptyList())
 
-/** One outbox row as the push reads it. [seq] is the queue's order. */
-data class QueuedCommand(val seq: Long, val id: String, val title: SyncTitle, val body: String)
+/**
+ * One outbox row as the push reads it. [seq] is the queue's order. [title] is [NO_TITLE] for a
+ * custom-list command that names none, and [listId] the custom list a list command is about.
+ */
+data class QueuedCommand(val seq: Long, val id: String, val title: SyncTitle, val body: String, val listId: String? = null) {
+    /** What the command waits behind and holds back: its title, its list, or both (`listAdd`, `listRemove`). */
+    val holds: Set<SyncHold> get() = setOfNotNull(title.takeIf { it != NO_TITLE }, listId?.let(::SyncList))
+}
 
 /**
- * The next request: up to [max] queued commands, oldest first, skipping every title [held] back —
- * a title one request answered retry or unsupported keeps its later commands out of the next, or
- * they would run ahead of the write they were queued behind. The server holds titles back within
- * one request; across requests that is the device's to do.
+ * The next request: up to [max] queued commands, oldest first, skipping every title and custom
+ * list [held] back — one a request answered retry or unsupported keeps its later commands out of
+ * the next, or they would run ahead of the write they were queued behind. A command passed over
+ * holds back what it is about in turn, as the server's `held_back` does: a `listAdd` waiting on
+ * its title keeps a later reorder of its list behind it. The server holds back within one
+ * request; across requests that is the device's to do.
  */
-fun nextPushChunk(queue: List<QueuedCommand>, held: Set<SyncTitle>, max: Int = PUSH_BATCH): List<QueuedCommand> =
-    queue.asSequence().filter { it.title !in held }.take(max).toList()
+fun nextPushChunk(queue: List<QueuedCommand>, held: Set<SyncHold>, max: Int = PUSH_BATCH): List<QueuedCommand> {
+    val waiting = held.toMutableSet()
+    val chunk = ArrayList<QueuedCommand>(minOf(max, queue.size))
+    for (command in queue) {
+        if (chunk.size >= max) break
+        val holds = command.holds
+        if (holds.any { it in waiting }) waiting += holds else chunk += command
+    }
+    return chunk
+}
 
 /** What one answer does to the outbox. */
 data class PushSettlement(

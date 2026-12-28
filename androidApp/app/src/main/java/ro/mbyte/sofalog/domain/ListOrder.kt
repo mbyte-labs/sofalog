@@ -21,6 +21,8 @@ data class ListEntry(
     val watched: Boolean,
     /** When it joined the list (a dropped show: when it was dropped), RFC3339 UTC. */
     val addedAt: String,
+    /** A custom list's item only (D-048): its place in a `custom` order. */
+    val position: Int = 0,
 )
 
 enum class ListSort { ADDED, TITLE, RELEASE }
@@ -61,6 +63,16 @@ data class ListSummary(
 ) {
     val total: Int get() = movies + shows
 }
+
+/**
+ * A custom list's card (D-048): the same counts, the posters in the list's own order — the first
+ * titles of the list are the ones its card shows.
+ */
+fun summarizeCustomList(entries: List<ListEntry>, orderBy: String, descending: Boolean): ListSummary = ListSummary(
+    movies = entries.count { it.kind == ListItemKind.MOVIE },
+    shows = entries.count { it.kind == ListItemKind.SHOW },
+    posters = orderCustomList(entries, orderBy, descending).take(LIST_ART_SCAN).mapNotNull { it.posterPath }.take(LIST_ART_MAX),
+)
 
 const val LIST_ART_MAX = 5
 

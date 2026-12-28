@@ -93,16 +93,16 @@
   <div class="card">
     <p>
       Removes your whole library from this server: watch history, ratings, watchlist, favorites,
-      dropped shows and owned copies. Your settings and your TMDB account link stay.
+      your own lists, dropped shows and owned copies. Your settings and your TMDB account link stay.
     </p>
     <div class="actions">
       {#if busy === 'library'}
         <button type="button" class="ghost" disabled>Deleting…</button>
       {:else if confirming === 'library'}
         <span class="confirm-text">
-          Delete your movies and shows? Your watch history, ratings, watchlist, favorites, dropped
-          shows and copies are removed, here and on every paired device at its next sync. This
-          cannot be undone.
+          Delete your movies and shows? Your watch history, ratings, watchlist, favorites, lists,
+          dropped shows and copies are removed, here and on every paired device at its next sync.
+          This cannot be undone.
         </span>
         <button type="button" class="danger" onclick={removeLibrary}>Delete</button>
         <button type="button" class="ghost" onclick={() => (confirming = null)}>Cancel</button>

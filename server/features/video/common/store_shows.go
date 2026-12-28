@@ -89,11 +89,13 @@ RETURNING ` + ShowColumns
 }
 
 // ShowReferenced reports whether ANY user references the show — D-008's
-// reference set, which for a show is TEN ways, not four: a state row, a
-// watchlist row, a favorite row (D-030), a watch on ANY of its episodes, a
+// reference set, which for a show is ELEVEN ways, not four: a state row, a
+// watchlist row, a favorite row (D-030), a place on a custom list (D-048), a
+// watch on ANY of its episodes, a
 // rating on the show, on ANY of its seasons, or on ANY of its episodes, or an
 // owned copy on the show, on ANY of its seasons, or on ANY of its episodes
-// (D-021). A rating, a watchlist row, a favorite or a copy alone counts.
+// (D-021). A rating, a watchlist row, a favorite, a list item or a copy alone
+// counts.
 //
 // Missing one arm here deletes artwork somebody still tracks, which is why the
 // arms that reach through seasons and episodes are spelled out rather than
@@ -107,6 +109,7 @@ func ShowReferenced(ctx context.Context, d *db.DB, showID int64) (bool, error) {
 SELECT EXISTS (SELECT 1 FROM user_show_states     WHERE show_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_watchlist WHERE target_type = 'show' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_favorites WHERE target_type = 'show' AND target_id = ?)
+    OR EXISTS (SELECT 1 FROM user_video_list_items WHERE target_type = 'show' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_video_ratings   WHERE target_type = 'show' AND target_id = ?)
     OR EXISTS (SELECT 1 FROM user_watch_history wh
                JOIN episodes e ON e.id = wh.target_id
@@ -126,7 +129,7 @@ SELECT EXISTS (SELECT 1 FROM user_show_states     WHERE show_id = ?)
                WHERE vc.target_type = 'episode' AND e.show_id = ?)`
 	var referenced bool
 	err := d.ReadRow(ctx, q, showID, showID, showID, showID, showID, showID,
-		showID, showID, showID, showID).Scan(&referenced)
+		showID, showID, showID, showID, showID).Scan(&referenced)
 	return referenced, err
 }
 

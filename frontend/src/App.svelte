@@ -10,6 +10,7 @@
   import FavoritesPage from './features/video/lists/FavoritesPage.svelte'
   import ListsPage from './features/video/lists/ListsPage.svelte'
   import DroppedPage from './features/video/lists/DroppedPage.svelte'
+  import CustomListPage from './features/video/lists/CustomListPage.svelte'
   import SearchPage from './features/video/search/SearchPage.svelte'
   import TrendingPage from './features/video/trending/TrendingPage.svelte'
   import StatsPage from './features/video/stats/StatsPage.svelte'
@@ -51,6 +52,8 @@
     { path: 'video/lists/watchlist', component: WatchlistPage },
     { path: 'video/lists/favorites', component: FavoritesPage },
     { path: 'video/lists/dropped', component: DroppedPage },
+    // One of the user's own lists (D-048); its id travels as ?id=.
+    { path: 'video/lists/custom', component: CustomListPage },
     { path: 'video/trending', component: TrendingPage },
     // The user's own numbers over one period (D-039).
     { path: 'video/stats', component: StatsPage },

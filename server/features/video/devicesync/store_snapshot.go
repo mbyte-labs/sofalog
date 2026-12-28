@@ -81,17 +81,40 @@ type seasonCopyRow struct {
 	At         string `json:"at"`
 }
 
+// customListRow is one custom list (D-048), named by its uid.
+type customListRow struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	OrderBy     string `json:"order_by"`
+	Order       string `json:"order"`
+	CreatedAt   string `json:"created_at"`
+}
+
+// customListItemRow is one title's place on one custom list; List is the
+// list's uid and Type is movie or show.
+type customListItemRow struct {
+	Type     string `json:"type"`
+	TMDBID   int64  `json:"tmdb_id"`
+	Title    string `json:"title"`
+	List     string `json:"list"`
+	AddedAt  string `json:"added_at"`
+	Position int    `json:"position"`
+}
+
 // snapshotRows is one user's state as the database hands it over.
 type snapshotRows struct {
-	MovieWatches   []movieWatchRow    `json:"movie_watches"`
-	EpisodeWatches []episodeWatchRow  `json:"episode_watches"`
-	Ratings        []titleRatingRow   `json:"ratings"`
-	EpisodeRatings []episodeRatingRow `json:"episode_ratings"`
-	Watchlist      []listRow          `json:"watchlist"`
-	Favorites      []listRow          `json:"favorites"`
-	Dropped        []listRow          `json:"dropped"`
-	MovieCopies    []movieCopyRow     `json:"movie_copies"`
-	SeasonCopies   []seasonCopyRow    `json:"season_copies"`
+	MovieWatches   []movieWatchRow     `json:"movie_watches"`
+	EpisodeWatches []episodeWatchRow   `json:"episode_watches"`
+	Ratings        []titleRatingRow    `json:"ratings"`
+	EpisodeRatings []episodeRatingRow  `json:"episode_ratings"`
+	Watchlist      []listRow           `json:"watchlist"`
+	Favorites      []listRow           `json:"favorites"`
+	Dropped        []listRow           `json:"dropped"`
+	MovieCopies    []movieCopyRow      `json:"movie_copies"`
+	SeasonCopies   []seasonCopyRow     `json:"season_copies"`
+	Lists          []customListRow     `json:"lists"`
+	ListItems      []customListItemRow `json:"list_items"`
 }
 
 // collect runs one query and scans every row with scan.
@@ -198,6 +221,28 @@ JOIN seasons se ON se.id = c.target_id
 JOIN shows sh ON sh.id = se.show_id
 WHERE c.user_id = ? AND c.target_type = 'season'`
 
+	// Custom lists (D-048). The lists themselves are read whole — an empty one
+	// travels — and each item is joined to its list for the uid and to its
+	// title for the TMDB id, so neither local id leaves the database.
+	const customLists = `
+SELECT uid, name, description, order_by, order_dir, created_at
+FROM user_video_lists
+WHERE user_id = ?`
+
+	const movieListItems = `
+SELECT m.tmdb_id, m.title, l.uid, li.added_at, li.position
+FROM user_video_list_items li
+JOIN user_video_lists l ON l.id = li.list_id
+JOIN movies m ON m.id = li.target_id
+WHERE li.user_id = ? AND li.target_type = 'movie'`
+
+	const showListItems = `
+SELECT sh.tmdb_id, sh.title, l.uid, li.added_at, li.position
+FROM user_video_list_items li
+JOIN user_video_lists l ON l.id = li.list_id
+JOIN shows sh ON sh.id = li.target_id
+WHERE li.user_id = ? AND li.target_type = 'show'`
+
 	scanEpisodeWatch := func(r *sql.Rows, row *episodeWatchRow) error {
 		return r.Scan(&row.ShowTMDBID, &row.ShowTitle, &row.Season, &row.Episode, &row.EpisodeTMDBID, &row.WatchedAt)
 	}
@@ -264,6 +309,22 @@ WHERE c.user_id = ? AND c.target_type = 'season'`
 		return r.Scan(&row.ShowTMDBID, &row.ShowTitle, &row.Season, &row.Kind, &row.At)
 	}, seasonCopies, userID); err != nil {
 		return out, err
+	}
+	if out.Lists, err = collect(ctx, tx, func(r *sql.Rows, row *customListRow) error {
+		return r.Scan(&row.ID, &row.Name, &row.Description, &row.OrderBy, &row.Order, &row.CreatedAt)
+	}, customLists, userID); err != nil {
+		return out, err
+	}
+	for _, arm := range []struct{ kind, q string }{{"movie", movieListItems}, {"show", showListItems}} {
+		kind := arm.kind
+		rows, err := collect(ctx, tx, func(r *sql.Rows, row *customListItemRow) error {
+			row.Type = kind
+			return r.Scan(&row.TMDBID, &row.Title, &row.List, &row.AddedAt, &row.Position)
+		}, arm.q, userID)
+		if err != nil {
+			return out, err
+		}
+		out.ListItems = append(out.ListItems, rows...)
 	}
 	return out, nil
 }

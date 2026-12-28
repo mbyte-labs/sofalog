@@ -7,6 +7,7 @@
   import ImdbScore from '../common/components/ImdbScore.svelte'
   import YourScore from './YourScore.svelte'
   import CastRow from './CastRow.svelte'
+  import AddToListDialog from '../common/components/AddToListDialog.svelte'
   import ChoiceDialog from '../common/components/ChoiceDialog.svelte'
   import DetailHero from '../common/components/DetailHero.svelte'
   import HistoryTimeline from './HistoryTimeline.svelte'
@@ -125,6 +126,9 @@
     if (view.state !== 'loaded') return {}
     return view.movie.id != null ? { id: view.movie.id } : { tmdbId: view.movie.tmdb_id }
   }
+
+  /** Whether the "add to a list" picker (D-048) is up. */
+  let listsOpen = $state(false)
 
   /** Whether the "when did you watch it" dialog is up. */
   let logOpen = $state(false)
@@ -637,6 +641,22 @@
                 />
               </svg>
             </button>
+            <!-- The user's own lists (D-048): not a toggle — a title can be on
+                 several — so it opens the picker. -->
+            <button
+              class="icon-toggle"
+              onclick={() => (listsOpen = true)}
+              disabled={tracking}
+              aria-label="Add to a list"
+              title="Add to a list"
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M3 6h12v2H3V6zm0 4h12v2H3v-2zm0 4h8v2H3v-2zm15-2v3h3v2h-3v3h-2v-3h-3v-2h3v-3h2z"
+                />
+              </svg>
+            </button>
           </div>
           {#if trackError}
             <p class="demo-hint" role="alert">{trackError}</p>
@@ -698,6 +718,16 @@
         onconfirm={onRate}
         onremove={() => onRate(null)}
         oncancel={() => (rateOpen = false)}
+      />
+    {/if}
+
+    {#if listsOpen}
+      <AddToListDialog
+        targetType="movie"
+        target={{ id: view.movie.id, tmdbId: view.movie.tmdb_id }}
+        subject={view.movie.title}
+        ontracked={adoptTracked}
+        onclose={() => (listsOpen = false)}
       />
     {/if}
 
