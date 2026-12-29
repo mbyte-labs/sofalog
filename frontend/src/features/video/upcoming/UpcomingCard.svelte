@@ -222,33 +222,31 @@
     gap: 0.25rem;
   }
 
-  /* The kind chip is a neutral grey so the coloured markers keep their
-     meaning. */
-  .kind {
-    min-width: 0;
+  /* The kind and the date are one pair of chips: the same neutral scrim and
+     the same type, so the coloured markers keep their meaning. */
+  .kind,
+  .date {
     padding: 0.25rem 0.55rem;
-    border-radius: 0 0.4rem 0 0;
-    background: rgb(70 70 80 / 0.85);
+    background: rgb(0 0 0 / 0.45);
+    backdrop-filter: blur(4px);
     color: #fff;
     font-size: 0.7rem;
     font-weight: 600;
     line-height: 1.3;
     white-space: nowrap;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.85);
+  }
+
+  .kind {
+    min-width: 0;
+    border-radius: 0 0.4rem 0 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   .date {
     flex-shrink: 0;
-    padding: 0.25rem 0.55rem;
     border-radius: 0.4rem 0 0 0;
-    background: rgb(0 0 0 / 0.45);
-    backdrop-filter: blur(4px);
-    color: #fff;
-    font-size: 0.75rem;
-    font-weight: 600;
-    white-space: nowrap;
-    text-shadow: 0 1px 3px rgb(0 0 0 / 0.85);
   }
 
   /* Today and tomorrow are the two dates worth a glance, so they take the

@@ -45,6 +45,7 @@
             ? `/video/episode-details?season_id=${ep.season_id}&episode=${ep.number}`
             : null,
         artKey: ep.show.name,
+        kind: 'Episode',
         caption,
         tooltip: `${ep.show.name} — ${caption}`,
       }
@@ -54,6 +55,7 @@
     return {
       href: movie ? `/video/movie-details?id=${movie.id}` : null,
       artKey: title,
+      kind: 'Movie',
       caption: title,
       tooltip: movie?.release_date ? `${title} (${movie.release_date.slice(0, 4)})` : title,
     }
@@ -81,6 +83,9 @@
     {#if entry.user_rating != null}
       <span class="user-rating">{entry.user_rating}</span>
     {/if}
+    <!-- The kind, in the bottom-left as on the Upcoming card: a poster alone
+         does not say whether the watch was a movie or one episode. -->
+    <span class="kind">{view.kind}</span>
     {#if entry.rating != null}
       <span class="rating"><span class="heart">♥</span> {entry.rating.toFixed(1)}</span>
     {/if}
@@ -195,7 +200,7 @@
     }
   }
 
-  /* All three badges sit flush in a corner; the poster's overflow clips their
+  /* All four badges sit flush in a corner; the poster's overflow clips their
      outer corner to its radius, so only the inner corner is rounded here. */
   .check {
     position: absolute;
@@ -246,6 +251,23 @@
     color: #fff;
     font-size: 0.85rem;
     font-weight: 600;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.85);
+  }
+
+  /* The Upcoming card's kind chip, style for style. */
+  .kind {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    padding: 0.25rem 0.55rem;
+    border-radius: 0 0.4rem 0 0;
+    background: rgb(0 0 0 / 0.45);
+    backdrop-filter: blur(4px);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
     text-shadow: 0 1px 3px rgb(0 0 0 / 0.85);
   }
 
