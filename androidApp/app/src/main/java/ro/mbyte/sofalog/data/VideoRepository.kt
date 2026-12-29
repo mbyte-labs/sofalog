@@ -25,6 +25,7 @@ import ro.mbyte.sofalog.data.db.ListRow
 import ro.mbyte.sofalog.data.db.EpisodeEntity
 import ro.mbyte.sofalog.data.db.MovieEntity
 import ro.mbyte.sofalog.data.db.RatingEntity
+import ro.mbyte.sofalog.data.db.SETTING_COPIES_HIDDEN
 import ro.mbyte.sofalog.data.db.SETTING_SERVER_LINKED
 import ro.mbyte.sofalog.data.db.SETTING_SERVER_CONFIG
 import ro.mbyte.sofalog.data.db.SETTING_SERVER_OMDB_ASKED
@@ -219,6 +220,8 @@ data class AppSettings(
     val serverConfig: ServerConfig? = null,
     /** The first link's OMDb question was answered. */
     val omdbAsked: Boolean = false,
+    /** "Your copies" is shown on the detail pages; off hides the tiles and nothing else. */
+    val showCopies: Boolean = true,
 ) {
     /** The zone the day is measured in; null follows the device. */
     val effectiveZone: String? get() = ro.mbyte.sofalog.domain.effectiveZone(timeZone, linked, zoneMode, serverConfig?.timezone)
@@ -522,6 +525,15 @@ class VideoRepository(
     }
 
     /**
+     * Whether the detail pages show "Your copies". Display only: the copies themselves are kept,
+     * and still travel in a backup and to a linked server.
+     */
+    suspend fun setShowCopies(show: Boolean) {
+        if (show) settings.clear(SETTING_COPIES_HIDDEN) else settings.set(SettingEntity(SETTING_COPIES_HIDDEN, "1"))
+        loadSettings()
+    }
+
+    /**
      * The first link's zone answer (D-040). Refused while not linked: the answer belongs to a link,
      * and is cleared with it.
      */
@@ -555,6 +567,7 @@ class VideoRepository(
             zoneMode = parseZoneMode(byName[SETTING_SERVER_ZONE_MODE]),
             serverConfig = decodeServerConfig(byName[SETTING_SERVER_CONFIG]),
             omdbAsked = SETTING_SERVER_OMDB_ASKED in byName,
+            showCopies = SETTING_COPIES_HIDDEN !in byName,
         )
     }
 

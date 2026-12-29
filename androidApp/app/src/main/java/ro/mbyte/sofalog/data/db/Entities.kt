@@ -222,6 +222,13 @@ const val SETTING_TIMEZONE = "timezone"
 const val SETTING_WATCH_REGION = "watch_region"
 
 /**
+ * Present while "Your copies" is turned off in Settings → Account: the detail pages' "Watch now"
+ * section then shows streaming alone. A display choice of this phone only — the copies stay
+ * stored, backed up and synced, and a linked server never hears of it. Absent = shown.
+ */
+const val SETTING_COPIES_HIDDEN = "copies_hidden"
+
+/**
  * Present while the app is linked to a sofalog server (D-040), holding the instant it linked. The
  * link itself — address and token — lives outside the database (`ServerLinkStore`); this row is
  * its shadow inside it, so the guards that must hold in the same transaction as a write are SQL:

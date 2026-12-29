@@ -46,6 +46,9 @@ every page, each one carries the menu button in its top bar; going back is the s
   tracked title refetches its listing once, on its next view). Both live in the `settings` table
   and are read everywhere through `domain/UserZone.kt` (`UserZone`, `WatchRegion`). While linked
   the zone may follow the server's, and the country is the server's (below).
+  A **"Your copies" switch** (on by default) hides the copy tiles of the movie, show, season and
+  episode pages, leaving "Watch now" with streaming alone; it is a display choice of this phone —
+  the copies stay stored, in the backup file and on a linked server. The web app has no such switch.
 - **TMDB account** (under External services) — link your own account through TMDB's approval page (the browser returns via
   `sofalog://tmdb-link`; if it does not, coming back to the app finishes the link), answer once
   per kind whether to Pull, Push or Skip, and choose which of ratings, watchlist and favorites are

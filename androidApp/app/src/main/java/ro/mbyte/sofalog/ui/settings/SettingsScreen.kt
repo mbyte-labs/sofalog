@@ -85,7 +85,7 @@ fun SettingsScreen(
         ActionCard(
             DetailIcons.Person,
             "Account",
-            "Your time zone and the country for where-to-watch listings.",
+            "Your time zone, the country for where-to-watch listings, and whether your copies are shown.",
             onAccount,
         )
         ActionCard(

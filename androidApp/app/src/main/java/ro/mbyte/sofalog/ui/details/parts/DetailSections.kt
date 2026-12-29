@@ -859,7 +859,11 @@ data class CopyTileState(
     val caption: String? = null,
 )
 
-/** "Your copies" — the formats the user owns this on — and where it streams in one country. */
+/**
+ * "Your copies" — the formats the user owns this on — and where it streams in one country. With
+ * "Your copies" turned off in Settings the section is streaming alone, and nothing where the
+ * page has no streaming listing to show.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WatchNowSection(
@@ -878,8 +882,12 @@ fun WatchNowSection(
     // the scan's answer stays on the web, so a tile here could only read wrong. The first frame
     // starts from the settings already loaded, so the tile is never drawn and then taken back.
     val repo = repository()
-    val settable by remember(repo) { repo.observeSettings().map { it.settableCopyKinds } }
-        .collectAsStateWithLifecycle(repo.loadedSettings.settableCopyKinds)
+    val settings by remember(repo) { repo.observeSettings() }.collectAsStateWithLifecycle(repo.loadedSettings)
+    val settable = settings.settableCopyKinds
+    if (!settings.showCopies) {
+        if (streaming != null) Section("Watch now", page) { StreamingGroup(streaming, subject) }
+        return
+    }
     Section("Watch now", page) {
         Paired(
             wide && streaming != null,

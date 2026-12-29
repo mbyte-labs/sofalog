@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,7 +38,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import ro.mbyte.sofalog.data.AppSettings
 import ro.mbyte.sofalog.data.VideoRepository
 import ro.mbyte.sofalog.domain.ZoneMode
 import ro.mbyte.sofalog.domain.countries
@@ -51,7 +52,7 @@ import ro.mbyte.sofalog.ui.details.DetailScaffold
 import java.time.ZoneId
 
 class AccountViewModel(private val repo: VideoRepository) : ViewModel() {
-    val settings = repo.observeSettings().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
+    val settings = repo.observeSettings().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), repo.loadedSettings)
     val message = MutableStateFlow<String?>(null)
 
     fun setTimeZone(name: String?, then: () -> Unit = {}) = save(then) { repo.setTimeZone(name) }
@@ -59,6 +60,8 @@ class AccountViewModel(private val repo: VideoRepository) : ViewModel() {
     fun setRegion(code: String, then: () -> Unit = {}) = save(then) { repo.setWatchRegion(code) }
 
     fun setZoneMode(mode: ZoneMode) = save({}) { repo.setServerZoneMode(mode) }
+
+    fun setShowCopies(show: Boolean) = save({}) { repo.setShowCopies(show) }
 
     private fun save(then: () -> Unit, write: suspend () -> Unit) {
         viewModelScope.launch {
@@ -75,7 +78,8 @@ private fun accountViewModel(): AccountViewModel {
 
 /**
  * The web app's Account page, as far as it exists on a device: the time zone and the country are
- * the device's own; the name, sign-in and matching parts belong to a server account. While linked
+ * the device's own, and so is whether "Your copies" is shown; the name, sign-in and matching
+ * parts belong to a server account. While linked
  * (D-040) the zone may follow the server's — the user's choice, shown read-only — and the country
  * is the server's.
  */
@@ -146,6 +150,26 @@ fun AccountScreen(onMenu: () -> Unit, onPickZone: () -> Unit, onPickRegion: () -
                         Text("Change country")
                     }
                 }
+            }
+        }
+        SurfaceCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .toggleable(value = settings.showCopies, role = Role.Switch, onValueChange = vm::setShowCopies)
+                        .heightIn(min = 56.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text("Your copies", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Switch(checked = settings.showCopies, onCheckedChange = null)
+                }
+                SettingsNote(
+                    "Shows the formats you own a movie or a season on — DVD, Blu-ray, digital and the rest — " +
+                        "in the \"Watch now\" section, beside streaming. Turning this off only hides them on " +
+                        "this phone: the copies you recorded are kept, and are still part of a backup.",
+                )
             }
         }
         SurfaceCard(Modifier.fillMaxWidth().alpha(0.6f)) {

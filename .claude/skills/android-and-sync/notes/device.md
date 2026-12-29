@@ -405,6 +405,15 @@ it:
   `loadSettings` last read — at startup and on every link-owned change), never from every kind:
   the section is a lazy item that recomposes from that initial value each time it scrolls back
   into view, so starting from `CopyKind.entries` drew the tile and took it back a frame later. The show page's per-kind coverage is per tile, so it needs nothing more.
+- **"Your copies" can be turned off, on the phone only** (Settings → Account, a switch, on by
+  default; the web has none and must not gain one). The `settings` row `copies_hidden`
+  (`SETTING_COPIES_HIDDEN`, absent = shown) becomes `AppSettings.showCopies`, set by
+  `VideoRepository.setShowCopies`. It is read in ONE place, `WatchNowSection`, which then draws
+  streaming alone — and nothing at all where the page has no streaming listing. It is display
+  only: copies stay stored, in the backup file, in the snapshot and the first link's upload, and
+  no copy write is refused. The row is the phone's, not the link's (not in `LINK_SETTINGS`), so
+  linking and unlinking leave it and "Delete everything" resets it to shown. The Account page's
+  first frame starts from `loadedSettings`, so the switch is never drawn on and then taken back.
 - **Managed means linked with a stored configuration that says so** (`AppSettings.jellyfinManaged`).
   No configuration read yet is not managed: a write then is refused by the server, settled like any
   refusal, and undone by the next pull.
