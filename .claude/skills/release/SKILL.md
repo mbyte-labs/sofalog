@@ -50,15 +50,16 @@ line, and go on.
 Run these two in parallel. The Gradle build is long, so run it in the background:
 
 - `/verify` — every stage must pass.
-- `cd androidApp && ./gradlew test assembleRelease bundleRelease`
+- `cd androidApp && ./gradlew test assembleFossRelease bundlePlayRelease` — the APK is the `foss`
+  flavor (no Google service), the AAB the `play` flavor (D-049); never attach a `play` APK to GitHub
 
 Build the APK and the AAB **in one Gradle run, with no `clean` between them**, or the APK attached
 to GitHub stops matching the one on disk. Then check the build and get its hash:
 
 ```bash
 grep -o '"versionCode": [0-9]*\|"versionName": "[^"]*"' \
-  androidApp/app/build/outputs/apk/release/output-metadata.json
-cp androidApp/app/build/outputs/apk/release/app-release.apk <scratchpad>/sofalog-X.Y.Z.apk
+  androidApp/app/build/outputs/apk/foss/release/output-metadata.json
+cp androidApp/app/build/outputs/apk/foss/release/app-foss-release.apk <scratchpad>/sofalog-X.Y.Z.apk
 shasum -a 256 <scratchpad>/sofalog-X.Y.Z.apk
 ```
 
@@ -77,7 +78,7 @@ gh release create vX.Y.Z <scratchpad>/sofalog-X.Y.Z.apk \
 ```
 
 The commit message is exactly that sentence, on `main`, with no attribution line (CLAUDE.md's
-workflow rules). The release asset is named `sofalog-X.Y.Z.apk`, never `app-release.apk`.
+workflow rules). The release asset is named `sofalog-X.Y.Z.apk`, never `app-foss-release.apk`.
 
 ## 5. Release notes: three, always
 
@@ -173,5 +174,5 @@ Tell the user:
 
 - the release URL and the version (with the version code);
 - that the AAB to upload in Play Console is
-  `androidApp/app/build/outputs/bundle/release/app-release.aab` — the user uploads it, never Claude;
+  `androidApp/app/build/outputs/bundle/playRelease/app-play-release.aab` — the user uploads it, never Claude;
 - the three sets of notes, each in its own fenced block.

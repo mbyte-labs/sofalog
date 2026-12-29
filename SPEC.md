@@ -82,7 +82,7 @@ both components equally.
 | Authentication | **Local (email + password)** or **OpenID Connect** | Both end in the same server-side session cookie. API tokens for device clients. |
 | Reverse proxy / TLS | **Caddy** | Automatic HTTPS. The Go server itself speaks plain HTTP. |
 | Deployment | **Docker / docker-compose** | Two containers: app + Caddy. One volume for the database and the assets. |
-| Android app | **Kotlin + Jetpack Compose + Room** | Its own Gradle project in `androidApp/`. No Google services (§10). |
+| Android app | **Kotlin + Jetpack Compose + Room** | Its own Gradle project in `androidApp/`. No Google services outside the Google Play build (§10, D-049). |
 
 Alternatives considered and rejected are in
 [Appendix A](#rejected-stack-alternatives).
@@ -744,7 +744,12 @@ server's answer.**
 - **No background work.** No scheduled sync, no push, no notifications, no widgets. The app talks
   to anything only while it is on screen. Its catalog refresh — D-025's two cadences — runs in the
   foreground too.
-- **No Google services.** Besides Google Play the app ships as a plain APK for phones without them.
+- **No Google services outside the Google Play build** (D-049). The app is built two ways from one
+  source: the plain APK, which is also what a build from source gets and has no Google dependency,
+  and the Google Play bundle, whose one Google dependency is Google Play's billing library, for
+  the donation. No other Google service is added to either build.
+- **"Buy me a coffee"** in Settings is a donation: it unlocks nothing, and the app is the same
+  with or without one (D-049).
 - **Video only.** No games, no Jellyfin screens, no watchlist matching, no user management.
 - **IMDb scores** come from OMDb with a key the user supplies (D-041).
 
@@ -1669,3 +1674,22 @@ favorites are axes with their own rules, the dropped list a view — and custom 
 TMDB mirror and a refresh cadence a custom list must not); sorting chosen per visit (a list's order
 would then differ between the web and the phone); seasons and episodes as items (a list names
 titles, as the watchlist does); sharing a list with another account (§9).
+
+### D-049 — The Android app is built two ways: a plain APK with no Google service, and a Google Play build that may take a donation
+
+**Why:** Google Play only lets an app take money for itself through its own billing library, which
+is a Google service; the plain APK is for phones without them, and F-Droid builds nothing that
+depends on one. One source with two builds keeps both: the Google dependency exists only in the
+Play build.
+
+- **The billing library is the only Google service, and only in the Play build.** No analytics,
+  crash reporting, sign-in, in-app updates or reviews, maps or any other Google library, in either
+  build.
+- **A donation unlocks nothing.** No feature, no badge, no reminder: both builds do the same.
+- **Everything else is shared.** The two builds differ in how "Buy me a coffee" is answered and in
+  nothing a user's data touches; a backup file, a link to a server and the outbox are the same.
+- **The server and the web app know nothing about it**: no payment state, no account flag.
+
+**Rejected:** two applications or two repositories (two things to release and keep alike); taking
+the donation through a web page from the Play build (Play's payments policy); a paid tier (the
+product is free, and a linked server would then have to know who paid).

@@ -13,12 +13,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbLinkStatus
+import ro.mbyte.sofalog.donate.Donations
 import ro.mbyte.sofalog.ui.common.ActionCard
 import ro.mbyte.sofalog.ui.common.serverLink
 import ro.mbyte.sofalog.ui.common.tmdbAccount
@@ -81,7 +85,8 @@ fun SettingsScreen(
 ) {
     val server by serverLink().status.collectAsStateWithLifecycle()
     val status by tmdbAccount().status.collectAsStateWithLifecycle(TmdbLinkStatus())
-    SettingsPage("Settings", onMenu) {
+    var message by remember { mutableStateOf<String?>(null) }
+    SettingsPage("Settings", onMenu, message, { message = null }) {
         ActionCard(
             DetailIcons.Person,
             "Account",
@@ -123,6 +128,13 @@ fun SettingsScreen(
             "Delete data",
             "Remove your movies and shows, or everything sofalog keeps on this device.",
             onDelete,
+        )
+        // A donation and nothing more: it unlocks nothing. What a tap does is the build's own.
+        ActionCard(
+            DetailIcons.Coffee,
+            "Buy me a coffee",
+            "The app stays free either way",
+            { message = Donations.TAP_MESSAGE },
         )
         ActionCard(
             DetailIcons.Globe,

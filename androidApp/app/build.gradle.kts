@@ -64,6 +64,17 @@ android {
         }
     }
 
+    // Two builds of one app (SPEC D-049). `foss` is the plain APK and what a build from source
+    // (F-Droid) gets: it must never depend on a Google service. `play` is the bundle for Google
+    // Play: the Play Billing Library, as `playImplementation`, is the one Google dependency it may
+    // have, and no other Google service goes into either flavor. What
+    // differs between them lives in `src/foss` and `src/play` under the same class names.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("foss") { dimension = "distribution" }
+        create("play") { dimension = "distribution" }
+    }
+
     buildTypes {
         release {
             if (hasReleaseKeystore) signingConfig = signingConfigs.getByName("release")

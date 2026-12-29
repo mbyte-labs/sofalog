@@ -132,8 +132,12 @@ the committed `androidApp/gradle.properties`; **the server never hands its TMDB 
 runs **standalone** or **linked**, where the server is the source of truth: writes go to the local
 database plus an outbox of TMDB-addressed commands, and each time the app comes on screen it
 pushes the outbox, then replaces its user state with the server's full snapshot — it never
-merges, and nothing on the wire is a local id. **The app ships without Google services** (besides Google Play it
-is distributed as a plain APK, for phones without them) — never add a dependency that needs them; adding any Gradle
+merges, and nothing on the wire is a local id. **The app is built in two flavors** (D-049): `foss`, the plain APK and what a
+build from source (F-Droid) gets, which must **never** depend on a Google service, and `play`, the
+Google Play bundle, whose **one** permitted Google dependency is the Play Billing Library, as
+`playImplementation`, for the donation — never any other Google service, in either flavor. Code that
+differs sits in `src/foss` and `src/play` under the same class names; `src/main` imports no Google
+class; adding any Gradle
 dependency requires asking first, like a Go module or an npm package. **No background work,
 notifications or widgets; no games; no Jellyfin or matching screens.** **The Up Next / status /
 aired / upcoming / stats rules — and the backup, restore, TMDB-sync and sync-configuration

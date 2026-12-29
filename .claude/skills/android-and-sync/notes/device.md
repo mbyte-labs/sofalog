@@ -586,3 +586,21 @@ it:
   built-in key. It is shown masked, is in no backup, is never sent to a linked server, and
   "Delete everything" removes it. The committed key is one made for the app alone — never the
   server's or any other private key.
+
+## Build flavors and "Buy me a coffee" (D-049)
+
+One flavor dimension, `distribution`, in `app/build.gradle.kts`: **`foss`** (the GitHub APK, and
+what F-Droid builds: no Google dependency, ever) and **`play`** (the Google Play bundle). **The
+Play Billing Library is the only Google dependency allowed, and only as `playImplementation`** —
+no other Google service in either flavor — and `src/main` never imports a Google
+class — what differs is one object per flavor with the same name and members,
+`donate/Donations.kt` in `src/foss` and in `src/play`.
+
+Settings has a "Buy me a coffee" card (`ui/settings/SettingsScreen.kt`, above About), a donation
+that unlocks nothing. **Nothing is wired yet**: a tap shows `Donations.TAP_MESSAGE` in the page's
+message bar — "Coming soon" in `foss`, "In progress" in `play`. No billing dependency has been
+added; the Play Billing Library goes in with the real flow, and `Donations` is where it grows.
+The web app has no such entry.
+
+Variant names carry the flavor: `assembleFossDebug`, `assembleFossRelease`, `bundlePlayRelease`;
+`./gradlew test` runs both flavors' unit tests.

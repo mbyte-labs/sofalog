@@ -301,7 +301,7 @@ Report a missing doc/spec update as severity "rule" with needs_decision=false (w
 - No provider image URL reaches the browser; images go through the proxies; data/assets vs data/cache kept separate; no absolute paths stored; nothing writes into data/.
 - Secrets (TMDB key, OMDb key, session ids, API tokens, Jellyfin key, OIDC secret) never in a response (except the OMDb key on the token-only config route), never logged, never in an error string; provider errors redacted.
 - Auth: personal state filtered by user; API tokens refused on /api/v1/auth/; tokenMayReach allow-list respected; BASE_URL never derived from Host/X-Forwarded-*; cookies/CSRF assumptions intact.
-- Android: no Google services dependency; secrets kept out of Room/backups/logs; cleartext only as the rules allow.`,
+- Android (D-049): no Google dependency in the foss flavor or in a shared configuration (implementation, fossImplementation); src/main imports no Google class; the Play Billing Library as playImplementation is the only Google dependency the play flavor may have; secrets kept out of Room/backups/logs; cleartext only as the rules allow.`,
   },
   {
     key: "frontend-rules",
@@ -456,7 +456,7 @@ ${listed}`,
 phase("Gate");
 const androidGate =
   A.android || A.fixtures
-    ? '\nThe change touches Android or shared fixtures, so ALSO run, as an extra stage "android unit tests": `cd androidApp && ./gradlew testDebugUnitTest --console=plain` (it may take several minutes; run it in the background and wait if needed). If androidApp/local.properties or the SDK is missing, mark it skipped.'
+    ? '\nThe change touches Android or shared fixtures, so ALSO run, as an extra stage "android unit tests": `cd androidApp && ./gradlew testFossDebugUnitTest testPlayDebugUnitTest --console=plain` (it may take several minutes; run it in the background and wait if needed). If androidApp/local.properties or the SDK is missing, mark it skipped.'
     : "";
 const gatePrompt = `Run the full sofalog gate exactly as .claude/commands/verify.md describes (all five stages, in order, with its skip rules). Do NOT fix or edit anything.${androidGate}
 For every failure, decide caused_by_change: true if it is in, or follows from, these changed files: ${scope.files.concat(scope.untracked).join(", ")} — or from fixes applied to them; false if it is clearly pre-existing and unrelated. passed = no stage failed.`;

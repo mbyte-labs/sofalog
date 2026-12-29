@@ -33,6 +33,8 @@ watch), and three cards: Search, Trending on TMDB (the Discover page) and Settin
 
 **Settings** (`ui/settings/`, in the menu) mirrors the web app's as far as a device can. Like
 every page, each one carries the menu button in its top bar; going back is the system gesture:
+- **Buy me a coffee** — a donation that unlocks nothing. Not wired yet: a tap says "Coming soon"
+  in the plain APK and "In progress" in the Google Play build (SPEC D-049, [Build flavors](#build-flavors)).
 - **About** — the logo and version, the story, where your data lives and the community links; the one home of the TMDB notice.
 - **External services** — one entry holding the outside services you connect yourself, **IMDb
   ratings**, the **TMDB account** and the **TMDB key** (each described in this list), each card showing where it stands.
@@ -297,8 +299,8 @@ token. Where the browser cannot hand the app its code, the same screen takes an 
 created on the server's Devices page ("Enter an access code by hand instead"): it is tried
 against the server and kept only once accepted. The app follows no redirect from the server — an
 address that redirects (http to https, say) is reported as such, and the address the browser ends
-up at is the one to pair with. The app scans nothing and depends on no Google service: besides Google Play it is
-distributed as a plain APK, for phones without them.
+up at is the one to pair with. The app scans nothing, and the plain APK depends on no Google service: it is for phones
+without them (SPEC D-049).
 
 Once linked, every change made on the phone is also queued for the server, in the same
 transaction as the change itself, and sent in order when the app comes on screen and a few
@@ -408,16 +410,31 @@ androidApp/
 ## Commands
 
 ```
-Build               cd androidApp && ./gradlew assembleDebug
+Build               cd androidApp && ./gradlew assembleFossDebug   # or assemblePlayDebug
 Unit tests          cd androidApp && ./gradlew test
 Instrumented tests  cd androidApp && ./gradlew connectedAndroidTest
 Lint                cd androidApp && ./gradlew lint
-Release             cd androidApp && ./gradlew test assembleRelease bundleRelease
+Release             cd androidApp && ./gradlew test assembleFossRelease bundlePlayRelease
 ```
+
+## Build flavors
+
+The app is built two ways from one source (SPEC D-049):
+
+- **`foss`** — the plain APK on GitHub, and the flavor a build from source (F-Droid) uses. It has
+  no Google dependency and must never get one.
+- **`play`** — the bundle for Google Play. Its one permitted Google dependency is the Play Billing
+  Library, as `playImplementation`, for the donation. No other Google service is added to either
+  flavor.
+
+Code both share is in `src/main` and imports no Google class. What differs is in `src/foss` and
+`src/play`, as classes with the same name and members (today only `donate/Donations.kt`). In
+Android Studio pick the variant (`fossDebug` or `playDebug`) in Build Variants.
 
 ## Releasing
 
-A release is one signed APK for GitHub and one AAB for Google Play, both built locally and both
+A release is one signed APK for GitHub (the `foss` flavor) and one AAB for Google Play (the `play`
+flavor), both built locally and both
 signed with the same local key. On Play that key is only the **upload key**: Play App Signing
 re-signs what it delivers with an app signing key Google generated (certificate `CN=Android,
 O=Google Inc.`). A Play install and a GitHub install therefore **cannot update each other** —
@@ -435,14 +452,14 @@ release.keyPassword=…
 or set `SOFALOG_KEYSTORE_FILE`, `SOFALOG_KEYSTORE_PASSWORD`, `SOFALOG_KEYSTORE_KEY_ALIAS` and
 `SOFALOG_KEYSTORE_KEY_PASSWORD`. A relative `release.storeFile` is resolved against `androidApp/`.
 Without a keystore the release build still succeeds and is left unsigned
-(`app-release-unsigned.apk`) — never publish that one.
+(`app-foss-release-unsigned.apk`) — never publish that one.
 
 1. In `app/build.gradle.kts`, set `versionName` and **raise `versionCode`** — Play refuses a code
    it has already seen, and Android refuses to install a lower one over a higher one.
-2. Build: `./gradlew test assembleRelease bundleRelease`. The APK is
-   `app/build/outputs/apk/release/app-release.apk`, the bundle
-   `app/build/outputs/bundle/release/app-release.aab`.
-3. Check the signature: `apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk`.
+2. Build: `./gradlew test assembleFossRelease bundlePlayRelease`. The APK is
+   `app/build/outputs/apk/foss/release/app-foss-release.apk`, the bundle
+   `app/build/outputs/bundle/playRelease/app-play-release.aab`.
+3. Check the signature: `apksigner verify --print-certs app/build/outputs/apk/foss/release/app-foss-release.apk`.
 4. Install the APK on a device and walk the app. The release build is shrunk and optimised by R8
    and the debug build is not, so only this build shows what R8 broke. It cannot be installed over
    a debug build (different signature): use a device without one, or uninstall first, which
