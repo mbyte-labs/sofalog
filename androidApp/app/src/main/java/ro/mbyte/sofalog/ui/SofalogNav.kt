@@ -41,6 +41,7 @@ import androidx.navigation.navArgument
 import ro.mbyte.sofalog.BuildConfig
 import ro.mbyte.sofalog.data.ListKey
 import ro.mbyte.sofalog.data.MediaKind
+import ro.mbyte.sofalog.donate.Donations
 import ro.mbyte.sofalog.ui.about.AboutScreen
 import ro.mbyte.sofalog.ui.details.EpisodeScreen
 import ro.mbyte.sofalog.ui.details.MovieScreen
@@ -101,6 +102,7 @@ private const val SETTINGS_TMDB = "settings/tmdb"
 private const val SETTINGS_TMDB_KEY = "settings/tmdb-key"
 private const val SETTINGS_IMDB = "settings/imdb"
 private const val SETTINGS_SERVER = "settings/server"
+private const val SETTINGS_DONATE = "settings/donate"
 
 /** Titles are addressed by TMDB id everywhere: it names tracked and untracked items alike. */
 @Composable
@@ -200,6 +202,7 @@ fun SofalogNav() {
                     onServices = { push(SETTINGS_SERVICES) },
                     onAccount = { push(SETTINGS_ACCOUNT) },
                     onServer = { push(SETTINGS_SERVER) },
+                    onDonate = { push(SETTINGS_DONATE) },
                 )
             }
             composable(SETTINGS_ACCOUNT) {
@@ -312,6 +315,8 @@ fun SofalogNav() {
                 )
             }
             composable(ABOUT) { AboutScreen(onMenu = openMenu) }
+            // "Buy me a coffee": each build brings its own page (SPEC D-049).
+            composable(SETTINGS_DONATE) { Donations.screen(openMenu) }
             composable("movie/{id}", listOf(navArgument("id") { type = NavType.LongType })) {
                 MovieScreen(
                     it.arguments!!.getLong("id"),

@@ -594,13 +594,58 @@ what F-Droid builds: no Google dependency, ever) and **`play`** (the Google Play
 Play Billing Library is the only Google dependency allowed, and only as `playImplementation`** —
 no other Google service in either flavor — and `src/main` never imports a Google
 class — what differs is one object per flavor with the same name and members,
-`donate/Donations.kt` in `src/foss` and in `src/play`.
+`donate/Donations.kt` in `src/foss` and in `src/play`, and the page behind it.
 
 Settings has a "Buy me a coffee" card (`ui/settings/SettingsScreen.kt`, above About), a donation
-that unlocks nothing. **Nothing is wired yet**: a tap shows `Donations.TAP_MESSAGE` in the page's
-message bar — "Coming soon" in `foss`, "In progress" in `play`. No billing dependency has been
-added; the Play Billing Library goes in with the real flow, and `Donations` is where it grows.
-The web app has no such entry.
+that unlocks nothing. **`main` knows one member, `Donations.screen`**: a composable page taking the
+menu action, which `SofalogNav` registers as `settings/donate`. Each flavor has its own
+`DonateScreen`. The web app has no such entry.
+
+**Both pages are built from `src/main/…/donate/DonateParts.kt`**, which is why they look the same:
+`DonateIntro` (the coffee glyph under three animated strands of steam drawn on a `Canvas`, the
+title, the card that says why), `DonateSection`, `DonateRowsCard`, `DonateRow` (glyph in a tinted
+disc, title, subtitle, a trailing slot), `DonateFooter`, `donateGlyph`, `OpenExternalIcon` and
+`APP_NAME`. Change the look there, never in one flavor.
+
+**The `foss` page** (`src/foss/…/donate/DonateScreen.kt`) takes no payment in the app: its
+"Support" section is two rows that open in the browser, `SupportLink.KO_FI`
+(`ko-fi.com/bmihai`) and `SupportLink.GITHUB_SPONSORS` (`github.com/sponsors/Mihai-B`) — the same
+two accounts as `.github/FUNDING.yml`; change one, change the other. Each row carries the
+service's own mark (`SupportLogos`: Simple Icons' single-path drawings, tinted with the accent
+like every other row, but with no disc behind them — `DonateRow`'s `disc = false`). Nothing is asked back and nothing is stored.
+
+**The `play` page** (`src/play/…/donate/`), on `com.android.billingclient:billing`
+(`playImplementation`; it brings its own Google transitive libraries and the
+`com.android.vending.BILLING` permission, in the `play` build only):
+
+- `DonateModel.kt` — no Google import, so `src/testPlay` runs it: `DonateProduct` (the five
+  **Play Console product ids**: subscriptions `coffee_monthly_espresso`, `coffee_monthly_big`,
+  `coffee_monthly_pastry`, each with one auto-renewing monthly base plan; one-time products
+  `coffee_once_round`, `coffee_once_month`), `StoreState` (loading / unavailable / no response /
+  empty / ready), `storeStateOf`, the page's texts.
+- `DonateViewModel.kt` — the one file that imports a Google class. **Nothing is stored**: the
+  options, the active subscription and a pending payment are asked from Google Play on every open
+  and every resume, which is how a subscription survives a reinstall. `thanks` is set only by
+  `onPurchasesUpdated` with a paid purchase, so an old purchase never brings the card back.
+  **Every read settles what it finds** (`settle`): a subscription is acknowledged, a one-time
+  payment **consumed** — that is what lets it be bought again, and Google Play refunds a purchase
+  left unsettled for three days. A pending payment that completes while the page is closed is
+  therefore settled the next time the page opens, not before: the app does no background work.
+  Prices are always the store's formatted text; a subscription sells its base plan (the offer
+  with no offer id) and shows its last pricing phase. There is no upgrade or downgrade: with an
+  active subscription the other monthly rows are disabled (a cancelled one says they come back
+  when it ends). **An unknown subscription is not "none"**: `load` reads the purchases before it
+  publishes the options, and `DonateState.canSubscribe` (which `buy` also checks) keeps the
+  monthly rows disabled until a subscriptions read has succeeded — a failed read says Google Play
+  is unreachable and the next resume asks again — because a second subscription would be charged
+  beside the first. A resume clears the in-flight spinner,
+  since the purchase sheet is then closed whatever it answered.
+- `DonateScreen.kt` — the page, on `SettingsPage`; failures go to its message bar. "Manage or
+  cancel" and the footer link open `play.google.com/store/account/subscriptions`.
+- `DonateIcons.kt` — the Material glyphs only this flavor's rows use.
+
+No Play Store on the device (most emulators) shows the "not available" notice; the options need a
+build uploaded to a Play test track, the five products created, and a licence-tester account.
 
 Variant names carry the flavor: `assembleFossDebug`, `assembleFossRelease`, `bundlePlayRelease`;
 `./gradlew test` runs both flavors' unit tests.

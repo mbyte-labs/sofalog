@@ -13,16 +13,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ro.mbyte.sofalog.data.tmdbaccount.TmdbLinkStatus
-import ro.mbyte.sofalog.donate.Donations
 import ro.mbyte.sofalog.ui.common.ActionCard
 import ro.mbyte.sofalog.ui.common.serverLink
 import ro.mbyte.sofalog.ui.common.tmdbAccount
@@ -82,11 +78,11 @@ fun SettingsScreen(
     onServices: () -> Unit,
     onAccount: () -> Unit,
     onServer: () -> Unit,
+    onDonate: () -> Unit,
 ) {
     val server by serverLink().status.collectAsStateWithLifecycle()
     val status by tmdbAccount().status.collectAsStateWithLifecycle(TmdbLinkStatus())
-    var message by remember { mutableStateOf<String?>(null) }
-    SettingsPage("Settings", onMenu, message, { message = null }) {
+    SettingsPage("Settings", onMenu) {
         ActionCard(
             DetailIcons.Person,
             "Account",
@@ -129,12 +125,12 @@ fun SettingsScreen(
             "Remove your movies and shows, or everything sofalog keeps on this device.",
             onDelete,
         )
-        // A donation and nothing more: it unlocks nothing. What a tap does is the build's own.
+        // A donation and nothing more: it unlocks nothing. Each build has its own page (SPEC D-049).
         ActionCard(
             DetailIcons.Coffee,
             "Buy me a coffee",
             "The app stays free either way",
-            { message = Donations.TAP_MESSAGE },
+            onDonate,
         )
         ActionCard(
             DetailIcons.Globe,

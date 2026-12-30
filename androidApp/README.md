@@ -33,8 +33,10 @@ watch), and three cards: Search, Trending on TMDB (the Discover page) and Settin
 
 **Settings** (`ui/settings/`, in the menu) mirrors the web app's as far as a device can. Like
 every page, each one carries the menu button in its top bar; going back is the system gesture:
-- **Buy me a coffee** — a donation that unlocks nothing. Not wired yet: a tap says "Coming soon"
-  in the plain APK and "In progress" in the Google Play build (SPEC D-049, [Build flavors](#build-flavors)).
+- **Buy me a coffee** — a donation that unlocks nothing. In the Google Play build it is a page
+  backed by Google Play's billing: three monthly options and two one-time ones, priced in the Play
+  Console. In the plain APK the same page has no payment in the app: its Support section links to
+  Ko-fi and GitHub Sponsors, which open in the browser (SPEC D-049, [Build flavors](#build-flavors)).
 - **About** — the logo and version, the story, where your data lives and the community links; the one home of the TMDB notice.
 - **External services** — one entry holding the outside services you connect yourself, **IMDb
   ratings**, the **TMDB account** and the **TMDB key** (each described in this list), each card showing where it stands.
@@ -428,7 +430,8 @@ The app is built two ways from one source (SPEC D-049):
   flavor.
 
 Code both share is in `src/main` and imports no Google class. What differs is in `src/foss` and
-`src/play`, as classes with the same name and members (today only `donate/Donations.kt`). In
+`src/play`, as classes with the same name and members (today only `donate/Donations.kt` and the
+`DonateScreen` behind it, both built from the shared `src/main/…/donate/DonateParts.kt`). In
 Android Studio pick the variant (`fossDebug` or `playDebug`) in Build Variants.
 
 ## Releasing
